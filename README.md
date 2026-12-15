@@ -8,7 +8,7 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 ## Cómo se juega
 
-Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo; con R empiezas de nuevo y la ciudad vuelve entera. Haz clic dentro del juego una vez para que reciba el teclado.
+Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: con R repites la misma y con N o Enter pasas a otra. Haz clic dentro del juego una vez para que reciba el teclado.
 
 | Control | Acción |
 |---|---|
@@ -20,20 +20,24 @@ Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cer
 | P o Esc | pausa |
 | M | sonido |
 | V | calmar el temblor de cámara |
-| R | reiniciar |
+| R | reiniciar en la misma ciudad |
+| N | otra ciudad |
 | Enter o Espacio | empezar |
+
+También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho fuego, Start pausa, Y otra ciudad) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón y fuego; arrastrar el dedo gira la cámara.
 
 - Cada edificio se rompe pedazo a pedazo según su material: la madera arde y pasa el fuego a la siguiente, el ladrillo aguanta varios golpes y el vidrio estalla.
 - El ejército responde con soldados, tanques (el obús se avisa con una marca roja en el suelo) y helicópteros, que solo caen con fuego.
 - Golpear y pisar llena la furia, que gasta el aliento de fuego. Derribar un edificio entero cura un poco.
 - El cielo pasa de atardecer a noche y, al final, casi solo alumbran tus incendios.
-- El mejor puntaje se guarda en tu navegador.
+- La música chiptune se acelera en el último minuto.
+- Tus 5 mejores puntajes se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
 
 ## Cómo está hecho
 
-- **Todo se dibuja en código.** No hay imágenes ni modelos externos: la ciudad, el monstruo y los vehículos son bloques con materiales procedurales, la fuente es de píxeles y el sonido se sintetiza con Web Audio.
+- **Todo se dibuja en código.** No hay imágenes ni modelos externos: la ciudad, el monstruo y los vehículos son bloques con materiales procedurales, la fuente es de píxeles y el sonido y la música se sintetizan con Web Audio.
 - **El look PS1** vive en un shader propio (`ps1.js`): vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4, luz plana por vértice y niebla densa. El render se escala por números enteros, sin suavizar.
-- **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual.
+- **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
 - **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=` y `?manual=1`.
 
@@ -45,6 +49,8 @@ Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cer
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
 | `ps1.js` | shader y materiales del look PS1 |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |
+| `music.js` | música chiptune |
+| `pads.js` | control de consola y controles táctiles |
 | `config.js` | valores de ajuste |
 | `vendor/three.js` | three.js 0.186.1, empaquetado en un solo script |
 

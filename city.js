@@ -52,7 +52,7 @@ const BRICK_TINTS = [[1.0, 1.0, 1.0], [0.82, 0.72, 0.70], [0.92, 0.84, 0.86], [1
 const GLASS_TINTS = [[0.85, 1.0, 1.1], [0.95, 1.05, 1.0], [0.8, 0.95, 1.15]];
 
 const CITY = {
-  built: false, blocks: [], buildings: [], fuel: [], total: 0, tower: null,
+  built: false, blocks: [], buildings: [], fuel: [], total: 0, tower: null, num: 1,
   colH: new Uint8Array(GRID * GRID), meshes: {}, count: [0, 0, 0, 0], ground: null,
 };
 const G = {            // numbers of the run that are not part of the state tests read
@@ -73,7 +73,7 @@ function layoutItems() {
   for (const p of LAYOUT) for (const it of p[2]) {
     const a = Object.assign({}, ARCH[it[0]], { key: it[0] });
     if (it[0] === 'TOWER') a.ny = floors;
-    items.push({ a, px: p[0], pz: p[1], ox: it[1], oz: it[2] });
+    items.push({ a, px: p[0], pz: p[1], ox: it[1], oz: it[2], pi: LAYOUT.indexOf(p) });
   }
   return items;
 }
@@ -84,7 +84,7 @@ function buildCityOnce(scene) {
   items.forEach((it, id) => {
     const a = it.a;
     const b = { id, key: a.key, name: a.name, main: !!a.main, nx: a.nx, ny: a.ny, nz: a.nz, mat: a.mat, blocks: [], grid: new Array(a.nx * a.ny * a.nz).fill(null),
-      alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1] };
+      alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1], pi: it.pi, ox0: it.ox, oz0: it.oz };
     const x0 = it.px - 8 + it.ox * BS, z0 = it.pz - 8 + it.oz * BS;
     b.cx = x0 + a.nx; b.cz = z0 + a.nz;
     for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) {
@@ -145,7 +145,38 @@ function buildGround(scene) {
 }
 
 // ---- the state of a run ----------------------------------------------------------------------------
+// ---- a different city for every number ---------------------------------------------------------
+// The plots stay where they are (roads, plaza, port tower, fuel farms); the other sixteen trade their
+// buildings and may be mirrored, so every city has the same blocks of each material, in new places.
+// City 1 is the original layout.
+const FIXED_PLOTS = ['48,48', '0,0', '48,24', '48,-24'];
+function cityPlan(n) {
+  const plan = LAYOUT.map(p => ({ px: p[0], pz: p[1], mx: false, mz: false }));
+  if (n === 1) return plan;
+  let s = (n * 2654435761) | 0;
+  const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const free = [];
+  LAYOUT.forEach((p, i) => { if (!FIXED_PLOTS.includes(p[0] + ',' + p[1])) free.push(i); });
+  const spots = free.map(i => [LAYOUT[i][0], LAYOUT[i][1]]);
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = spots[i]; spots[i] = spots[j]; spots[j] = t; }
+  free.forEach((i, k) => { plan[i] = { px: spots[k][0], pz: spots[k][1], mx: r() < 0.5, mz: r() < 0.5 }; });
+  return plan;
+}
+function placeCity(n) {
+  if (CITY.num === n) return;
+  CITY.num = n;
+  const plan = cityPlan(n);
+  for (const b of CITY.buildings) {
+    const P = plan[b.pi];
+    const ox = P.mx ? 8 - b.nx - b.ox0 : b.ox0, oz = P.mz ? 8 - b.nz - b.oz0 : b.oz0;
+    const x0 = P.px - 8 + ox * BS, z0 = P.pz - 8 + oz * BS;
+    b.cx = x0 + b.nx; b.cz = z0 + b.nz;
+    for (const bl of b.blocks) { bl.x = x0 + bl.ix * BS + 1; bl.z = z0 + bl.iz * BS + 1; bl.col = colIndex(bl.x, bl.z); }
+  }
+}
+
 function resetCity() {
+  placeCity(typeof cityNum === 'number' ? cityNum : 1);
   CITY.colH.fill(0);
   burning.length = 0; settleList.length = 0;
   G.destroyed = 0; G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;

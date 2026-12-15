@@ -15,6 +15,21 @@ function logEvent(e) { events.push(e); if (events.length > 120) events.shift(); 
 function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function readBest() { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; } }
 function saveBest(v) { try { if (v > readBest()) localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* no storage */ } }
+// the five best rounds: points, how much of the city fell, which city, the day
+const TOP_KEY = 'aplasta-ciudad-top5';
+const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+function readTop() {
+  try { const a = JSON.parse(localStorage.getItem(TOP_KEY) || '[]'); return Array.isArray(a) ? a.filter(r => r && typeof r.s === 'number').slice(0, 5) : []; } catch (e) { return []; }
+}
+function addTop(st) { // returns the place this round took (1..5), or 0
+  const d = new Date(), day = d.getDate() + ' ' + MES[d.getMonth()];
+  const top = readTop(), row = { s: st.score, p: Math.floor(st.city), c: cityNum, d: day, w: st.ending === 'win' ? 1 : 0 };
+  if (st.score <= 0) return 0;
+  top.push(row); top.sort((a, b) => b.s - a.s);
+  const place = top.indexOf(row) + 1;
+  try { localStorage.setItem(TOP_KEY, JSON.stringify(top.slice(0, 5))); } catch (e) { return 0; }
+  return place <= 5 ? place : 0;
+}
 
 // ---- the world, built once ----------------------------------------------------------------------------------------
 function initWorld() {
@@ -142,7 +157,7 @@ function resetRun() {
   applyTimeOfDay(0, 0);
 }
 function newState() { // what tests read: small, plain and JSON-safe
-  HX.acted = false; HX.endT = 0; HX.why = ''; HX.best = readBest();
+  HX.acted = false; HX.endT = 0; HX.why = ''; HX.best = readBest(); HX.place = 0;
   return { t: 0, score: 0, gained: '', hp: tune.monsterHp, rage: tune.rageStart, city: 0, margin: 1, beat: 'show', ending: '', combo: 0, mult: 1, wave: 0, fire: 0,
     dn: { s: 0, t: 0, h: 0, f: 0 } }; // dn: soldiers, tanks, helicopters, fuel tanks brought down
 }
@@ -316,7 +331,7 @@ function checkEnd(dt) {
     if (st.ending) {
       st.gained = 'DESTRUISTE ' + Math.floor(st.city) + '% EN ' + fmtTime(Math.min(st.t, tune.roundTime));
       HX.why = st.ending;
-      saveBest(st.score); HX.best = readBest();
+      saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
     }
   } else {
     HX.endT -= dt;
@@ -502,28 +517,43 @@ const COL = { white: '#ffffff', yellow: '#ffd34a', orange: '#ff8a1e', red: '#ff4
 const HINTS1 = 'WASD: CAMINAR  J: GOLPE  ESPACIO: PISOTÓN  K: FUEGO';
 const HINTS2 = 'FLECHAS/RATÓN: CÁMARA  P: PAUSA  M: SONIDO  R: REINICIAR';
 const HINTS3 = 'V: CÁMARA TRANQUILA (MENOS TEMBLOR)';
+const PAD_HINTS = ['STICK: CAMINAR  A: GOLPE  B: PISOTÓN  X/RT: FUEGO', 'STICK DERECHO: CÁMARA  START: PAUSA'];
+const TOUCH_HINTS = ['ARRASTRA LA PANTALLA PARA GIRAR LA CÁMARA'];
+const FX = {
+  fire: ['#fff0a0', '#ffd34a', '#ffa02a', '#ff6a1a', '#e0401a', '#b02414'],
+  gold: ['#fffbe0', '#ffe27a', '#ffd34a', '#ffb52a', '#e08a14'],
+  white: ['#ffffff', '#ffffff', '#e6e8ff', '#c2c8f0'],
+  red: ['#ffd0c0', '#ff7a5a', '#ff4a3a', '#d0221a', '#8a0e0a'],
+};
+function bandsOf(c) { return c === COL.yellow ? FX.gold : c === COL.red ? FX.red : c === COL.orange ? FX.fire : ['#ffffff', c, c]; }
+function topShade(h, a) { // a dark band fading down from the top edge, so titles read over the sky
+  const gr = hud.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, 'rgba(8,4,16,' + a + ')'); gr.addColorStop(1, 'rgba(8,4,16,0)');
+  hud.fillStyle = gr; hud.fillRect(0, 0, RW, h);
+}
 function drawPlayHud() {
   const g = hud, st = state, m = M;
   // health and fury
-  box5(g, 2, 2, 120, 25, COL.dim);
-  text5(g, 'VIDA', 5, 5, COL.white);
+  panel5(g, 2, 2, 120, 25);
+  text5(g, 'VIDA', 5, 6, COL.white);
   const hf = m.hp / tune.monsterHp;
-  bar5(g, 38, 4, 80, 7, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : (Math.floor(uiT * 6) % 2 ? COL.red : '#ffffff'));
-  text5(g, 'FURIA', 5, 15, COL.orange);
-  bar5(g, 38, 14, 80, 7, m.rage / 100, m.rage < 20 ? '#c0541a' : COL.orange);
-  if (muted) text5(g, 'SIN SONIDO', 5, 29, COL.gray);
-  if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 38 : 29, COL.gray);
+  bar5(g, 38, 5, 80, 7, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : (Math.floor(uiT * 6) % 2 ? COL.red : '#ffffff'));
+  text5(g, 'FURIA', 5, 16, COL.orange);
+  const full = m.rage >= 99;
+  bar5(g, 38, 15, 80, 7, m.rage / 100, m.rage < 20 ? '#c0541a' : full && Math.floor(uiT * 5) % 2 ? COL.yellow : COL.orange);
+  if (muted) text5(g, 'SIN SONIDO', 5, 30, COL.gray);
+  if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 39 : 30, COL.gray);
   // the clock and the city bar
-  box5(g, 146, 2, 92, 38, COL.dim);
+  panel5(g, 146, 2, 92, 38);
   const left = Math.max(0, tune.roundTime - st.t);
-  text5(g, fmtTime(left), 192, 5, left < 30 ? (Math.floor(uiT * 4) % 2 ? COL.red : COL.white) : COL.white, { scale: 2, align: 'center' });
+  textFx(g, fmtTime(left), 192, 6, left < 30 && Math.floor(uiT * 4) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
   bar5(g, 152, 22, 80, 7, st.city / 100, '#e0e0ff', '#222');
-  g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * tune.winPercent / 100), 21, 1, 9);
+  g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * tune.winPercent / 100), 20, 1, 11);
   text5(g, 'CIUDAD ' + Math.floor(st.city) + '%', 192, 31, COL.white, { align: 'center' });
   // points and combo
-  box5(g, 262, 2, 120, 38, COL.dim);
-  text5(g, 'PUNTOS', 378, 5, COL.gray, { align: 'right' });
-  text5(g, String(st.score), 378, 14, COL.white, { scale: 2, align: 'right' });
+  panel5(g, 262, 2, 120, 38);
+  text5(g, 'PUNTOS', 378, 6, COL.gray, { align: 'right' });
+  textFx(g, String(st.score), 378, 15, FX.gold, { scale: 2, align: 'right' });
   if (HX.combo.n > 0) {
     const mu = comboMult();
     text5(g, 'COMBO ' + HX.combo.n, 266, 31, mu > 1 ? COL.yellow : COL.gray);
@@ -543,78 +573,140 @@ function drawPlayHud() {
   if (HX.banner) {
     const b = HX.banner, a = clamp(b.t / 0.4, 0, 1);
     g.globalAlpha = a;
-    const sc = b.text.length > 24 ? 1 : 2;
-    box5(g, 0, 46, RW, sc * 7 + 8, 'rgba(8,4,16,0.62)');
-    text5(g, b.text, RW / 2, 50, b.color, { scale: sc, align: 'center' });
+    const sc = b.text.length > 24 ? 1 : 2, bh = sc * 7 + 10;
+    box5(g, 0, 45, RW, bh, 'rgba(8,4,16,0.66)');
+    g.fillStyle = b.color; g.fillRect(0, 45, RW, 1); g.fillRect(0, 45 + bh - 1, RW, 1);
+    if (sc === 2) textFx(g, b.text, RW / 2, 50, bandsOf(b.color), { scale: 2, align: 'center' });
+    else text5(g, b.text, RW / 2, 50, b.color, { align: 'center' });
     g.globalAlpha = 1;
   }
   // the controls, always on screen: all of them at the start, the keys that matter afterwards
-  if (st.t < 18) {
+  if (scene !== 'play') { /* a menu is open over the game: it lists the keys itself */ }
+  else if (st.t < 18) {
     g.globalAlpha = clamp((18 - st.t) / 2, 0, 1);
-    box5(g, 24, 183, 336, 30, COL.dim);
-    text5(g, HINTS1, RW / 2, 186, COL.white, { align: 'center' });
-    text5(g, HINTS2, RW / 2, 195, COL.gray, { align: 'center' });
-    text5(g, HINTS3, RW / 2, 204, COL.gray, { align: 'center' });
+    const H = inputMode === 'pad' ? PAD_HINTS : inputMode === 'touch' ? TOUCH_HINTS : [HINTS1, HINTS2, HINTS3];
+    const y0 = 213 - H.length * 9 - 3;
+    panel5(g, 24, y0 - 4, 336, H.length * 9 + 4);
+    H.forEach((h, i) => text5(g, h, RW / 2, y0 + i * 9, i ? COL.gray : COL.white, { align: 'center' }));
     g.globalAlpha = 1;
-  } else text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
+  } else if (inputMode === 'kb') text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
+  else if (inputMode === 'pad') text5(g, 'START PAUSA  SELECT REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   // a hit on the monster: the edges go red
   if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(0, 0, RW, 3); g.fillRect(0, RH - 3, RW, 3); g.fillRect(0, 0, 3, RH); g.fillRect(RW - 3, 0, 3, RH); }
   // the last stretch: a red frame
   if (left < 15 && !st.ending) { g.fillStyle = 'rgba(255,40,20,0.35)'; if (Math.floor(uiT * 3) % 2) { g.fillRect(0, 0, RW, 1); g.fillRect(0, RH - 1, RW, 1); } }
-  if (st.ending === 'win' && scene === 'play') text5(g, '¡CIUDAD ARRASADA!', RW / 2, 90, COL.yellow, { scale: 3, align: 'center' });
+  if (st.ending === 'win' && scene === 'play') textFx(g, '¡CIUDAD ARRASADA!', RW / 2, 90, FX.gold, { scale: 3, align: 'center' });
 }
 function dimAll(a) { hud.fillStyle = 'rgba(8,4,16,' + a + ')'; hud.fillRect(0, 0, RW, RH); }
-function controlsList(g, y, gap) {
-  const rows = [['WASD', 'CAMINAR'], ['FLECHAS O RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', 'ALIENTO DE FUEGO'], ['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR']];
-  rows.forEach((r, i) => { text5(g, r[0], 186, y + i * gap, COL.yellow, { align: 'right' }); text5(g, r[1], 194, y + i * gap, COL.white); });
+function guideRows() { // the controls for what the player is using, in two columns
+  if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', 'FUEGO (MANTENER)']],
+    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['Y', 'OTRA CIUDAD']]];
+  if (inputMode === 'touch') return [[['PALANCA', 'CAMINAR'], ['ARRASTRA', 'GIRAR CÁMARA'], ['GOLPE', 'PUÑETAZO']],
+    [['PISOTÓN', 'ONDA DE CHOQUE'], ['FUEGO', 'MANTÉN PULSADO']]];
+  return [[['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', 'ALIENTO DE FUEGO']],
+    [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR'], ['N', 'OTRA CIUDAD']]];
 }
+function drawGuide(g, y) {
+  const [colA, colB] = guideRows();
+  colA.forEach((r, i) => { key5(g, r[0], 98, y + i * 12); text5(g, r[1], 104, y + i * 12, COL.white); });
+  colB.forEach((r, i) => { key5(g, r[0], 250, y + i * 12); text5(g, r[1], 256, y + i * 12, COL.white); });
+}
+function drawTop(g, y, mark) { // the five best rounds as a small table
+  const top = readTop();
+  text5(g, 'MEJORES PUNTAJES', RW / 2, y, COL.yellow, { align: 'center' });
+  for (let i = 0; i < 5; i++) {
+    const r = top[i], yy = y + 11 + i * 10, c = i + 1 === mark ? COL.yellow : i === 0 ? COL.white : COL.gray;
+    text5(g, String(i + 1), 30, yy, COL.orange);
+    if (!r) { text5(g, '-', 120, yy, '#6a6080', { align: 'right' }); continue; }
+    text5(g, String(r.s), 120, yy, c, { align: 'right' });
+    text5(g, r.p + '%' + (r.w ? '*' : ''), 176, yy, c, { align: 'right' });
+    text5(g, 'CIUDAD ' + r.c, 196, yy, c);
+    text5(g, String(r.d), 360, yy, c, { align: 'right' });
+  }
+}
+function controlsList(g, y, gap) {
+  const rows = guideRows().flat();
+  rows.forEach((r, i) => { key5(g, r[0], 186, y + i * gap); text5(g, r[1], 194, y + i * gap, COL.white); });
+}
+function pill(g, label, y, on) { // the big call to action: a lit plate that pulses
+  const w = textW(label, 2) + 20, x = Math.floor((RW - w) / 2);
+  panel5(g, x, y - 4, w, 22, { fill: on ? 'rgba(150,40,20,0.92)' : 'rgba(90,20,14,0.92)', edge: on ? '#ffd34a' : 'rgba(255,170,90,0.7)' });
+  textFx(g, label, RW / 2, y + 1, on ? FX.gold : FX.white, { scale: 2, align: 'center' });
+}
+function keyName(kb, pad) { return inputMode === 'pad' ? pad : kb; }
 function drawTitleHud() {
   const g = hud;
-  g.fillStyle = 'rgba(8,4,16,0.22)'; g.fillRect(0, 0, RW, RH);
-  const full = 'APLASTA CIUDAD', x0 = Math.floor((RW - textW(full, 4)) / 2);
-  text5(g, 'APLASTA', x0, 8, COL.orange, { scale: 4, shadowColor: '#5a1010' });
-  text5(g, 'CIUDAD', x0 + textW('APLASTA ', 4), 8, COL.yellow, { scale: 4, shadowColor: '#5a1010' });
-  text5(g, 'UN MONSTRUO · UNA CIUDAD · 4 MINUTOS', RW / 2, 42, COL.white, { align: 'center' });
-  text5(g, 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO', RW / 2, 54, COL.yellow, { align: 'center' });
-  // the controls, in two columns, over a band of the picture
-  box5(g, 8, 130, 368, 60, COL.night);
-  const colA = [['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', 'ALIENTO DE FUEGO']];
-  const colB = [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR']];
-  colA.forEach((r, i) => { text5(g, r[0], 84, 134 + i * 11, COL.yellow, { align: 'right' }); text5(g, r[1], 90, 134 + i * 11, COL.white); });
-  colB.forEach((r, i) => { text5(g, r[0], 236, 134 + i * 11, COL.yellow, { align: 'right' }); text5(g, r[1], 242, 134 + i * 11, COL.white); });
-  if (Math.floor(uiT * 2) % 2 === 0) text5(g, 'ENTER: JUGAR', RW / 2, 196, COL.white, { scale: 2, align: 'center' });
-  const best = readBest();
-  if (best > 0) text5(g, 'MEJOR: ' + best, RW - 4, 4, COL.gray, { align: 'right' });
+  g.fillStyle = 'rgba(8,4,16,0.16)'; g.fillRect(0, 0, RW, RH);
+  topShade(80, 0.8);
+  const gr = g.createLinearGradient(0, 112, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.3, 'rgba(8,4,16,0.55)'); gr.addColorStop(1, 'rgba(8,4,16,0.85)');
+  g.fillStyle = gr; g.fillRect(0, 112, RW, RH - 112);
+  const full = 'APLASTA CIUDAD', x0 = Math.floor((RW - textW(full, 4)) / 2), ty = 9 + (Math.floor(uiT * 1.5) % 2);
+  textFx(g, 'APLASTA', x0, ty, FX.fire, { scale: 4, outline: '#2a0610' });
+  textFx(g, 'CIUDAD', x0 + textW('APLASTA ', 4), ty, FX.gold, { scale: 4, outline: '#2a0610' });
+  text5(g, 'UN MONSTRUO · UNA CIUDAD · 4 MINUTOS', RW / 2, 45, COL.white, { align: 'center' });
+  const goal = 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO', gw = textW(goal) + 12;
+  box5(g, Math.floor((RW - gw) / 2), 55, gw, 12, 'rgba(160,30,18,0.88)', '#2a0610');
+  g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.floor((RW - gw) / 2) + 1, 56, gw - 2, 1);
+  text5(g, goal, RW / 2, 58, COL.yellow, { align: 'center', shadowColor: '#4a0a08' });
+  // which city this is, and how to get another
+  const cl = 'CIUDAD ' + cityNum + (inputMode === 'touch' ? '' : '  ·  ' + keyName('N', 'Y') + ': OTRA CIUDAD');
+  text5(g, cl, RW / 2, 72, COL.white, { align: 'center' });
+  // the controls and the best rounds take turns in the panel
+  const showTop = readTop().length > 0 && Math.floor(uiT / 6) % 2 === 1;
+  panel5(g, 8, 124, 368, 66);
+  if (showTop) drawTop(g, 129, 0); else drawGuide(g, 131);
+  if (inputMode !== 'touch') pill(g, keyName('ENTER', 'START') + ': JUGAR', 198, Math.floor(uiT * 2) % 2 === 0);
 }
 function drawPauseHud() {
   dimAll(0.6);
-  text5(hud, 'PAUSA', RW / 2, 24, COL.white, { scale: 5, align: 'center' });
-  controlsList(hud, 70, 11);
-  box5(hud, 84, 184, 216, 14, 'rgba(8,4,16,0.9)');
-  text5(hud, 'P: SEGUIR JUGANDO', RW / 2, 188, COL.yellow, { scale: 1, align: 'center' });
+  textFx(hud, 'PAUSA', RW / 2, 18, FX.white, { scale: 5, align: 'center' });
+  const rows = guideRows().flat(), gap = 11, h = rows.length * gap + 10;
+  panel5(hud, 60, 57, 264, h);
+  controlsList(hud, 64, gap);
+  text5(hud, 'CIUDAD ' + cityNum, RW / 2, 57 + h + 4, COL.gray, { align: 'center' });
+  if (inputMode !== 'touch') pill(hud, keyName('P', 'START') + ': SEGUIR', 197, Math.floor(uiT * 2) % 2 === 0);
 }
 function downLine() { const d = state.dn; return 'SOLDADOS ' + d.s + ' · TANQUES ' + d.t + ' · HELICÓPTEROS ' + d.h; }
+function statCard(y0, rows) { // a panel with the round's figures
+  panel5(hud, 30, y0, 324, 92);
+  rows.forEach(r => r());
+}
+function bestLine(st) {
+  if (HX.place > 0) return () => text5(hud, '¡NUEVO RÉCORD! PUESTO ' + HX.place + ' DE 5', RW / 2, 118, Math.floor(uiT * 4) % 2 ? COL.yellow : COL.white, { align: 'center' });
+  return () => text5(hud, 'MEJOR ' + Math.max(HX.best, st.score), RW / 2, 118, COL.gray, { align: 'center' });
+}
+function endButtons() { // what to do next: a new city, or this one again
+  if (inputMode === 'touch') return;
+  text5(hud, keyName('R', 'SELECT') + ': REPETIR CIUDAD ' + cityNum, RW / 2, 168, COL.gray, { align: 'center' });
+  pill(hud, keyName('ENTER', 'START') + ': CIUDAD NUEVA', 188, Math.floor(uiT * 2) % 2 === 0);
+}
 function drawOverHud() {
   const st = state;
   dimAll(0.55);
-  text5(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!', RW / 2, 40, COL.red, { scale: 3, align: 'center' });
-  text5(hud, st.gained, RW / 2, 84, COL.white, { scale: 1, align: 'center' });
-  text5(hud, 'PUNTOS ' + st.score, RW / 2, 104, COL.yellow, { scale: 2, align: 'center' });
-  text5(hud, 'MEJOR ' + Math.max(HX.best, st.score), RW / 2, 128, COL.gray, { align: 'center' });
-  text5(hud, downLine(), RW / 2, 142, COL.gray, { align: 'center' });
-  text5(hud, 'META: ' + tune.winPercent + '% DE LA CIUDAD', RW / 2, 154, COL.gray, { align: 'center' });
-  if (Math.floor(uiT * 2) % 2 === 0) text5(hud, 'R: REINTENTAR · LA CIUDAD VUELVE ENTERA', RW / 2, 180, COL.white, { align: 'center' });
+  topShade(80, 0.6);
+  textFx(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!', RW / 2, 30, FX.red, { scale: 3, align: 'center' });
+  statCard(68, [
+    () => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
+    () => textFx(hud, 'PUNTOS ' + st.score, RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
+    bestLine(st),
+    () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
+    () => text5(hud, 'META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
+  ]);
+  endButtons();
 }
 function drawResultsHud() {
   const st = state;
   dimAll(0.5);
-  text5(hud, '¡CIUDAD ARRASADA!', RW / 2, 28, COL.yellow, { scale: 3, align: 'center' });
-  text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' });
-  text5(hud, 'PUNTOS ' + st.score, RW / 2, 98, COL.orange, { scale: 2, align: 'center' });
-  text5(hud, 'MEJOR ' + Math.max(HX.best, st.score), RW / 2, 124, COL.gray, { align: 'center' });
-  text5(hud, downLine(), RW / 2, 138, COL.gray, { align: 'center' });
-  text5(hud, 'VIDA QUE TE QUEDÓ: ' + Math.round(M.hp) + '%', RW / 2, 150, COL.gray, { align: 'center' });
-  if (Math.floor(uiT * 2) % 2 === 0) text5(hud, 'ENTER: OTRA VEZ', RW / 2, 180, COL.white, { scale: 2, align: 'center' });
+  topShade(80, 0.6);
+  textFx(hud, '¡CIUDAD ARRASADA!', RW / 2, 30, FX.gold, { scale: 3, align: 'center' });
+  statCard(68, [
+    () => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
+    () => textFx(hud, 'PUNTOS ' + st.score, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }),
+    bestLine(st),
+    () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
+    () => text5(hud, 'VIDA QUE TE QUEDÓ: ' + Math.round(M.hp) + '%  ·  CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
+  ]);
+  endButtons();
 }
 function drawNoGL() {
   const g = hud;

@@ -83,5 +83,69 @@ function bar5(g, x, y, w, h, frac, fill, back, border) {
   frac = Math.max(0, Math.min(1, frac));
   box5(g, x, y, w, h, back || '#222', border || '#000');
   const iw = Math.round((w - 2) * frac);
-  if (iw > 0) { g.fillStyle = fill; g.fillRect(x + 1, y + 1, iw, h - 2); }
+  if (iw > 0) {
+    g.fillStyle = fill; g.fillRect(x + 1, y + 1, iw, h - 2);
+    if (h >= 5) { // a lit top row and a shaded bottom row, so the bar reads as a tube
+      g.fillStyle = 'rgba(255,255,255,0.38)'; g.fillRect(x + 1, y + 1, iw, 1);
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + 1, y + h - 2, iw, 1);
+    }
+  }
+  if (h >= 6) { g.fillStyle = 'rgba(0,0,0,0.35)'; for (let t = x + 9; t < x + w - 2; t += 8) g.fillRect(t, y + 1, 1, h - 2); }
+}
+
+// ---- dressed-up text and panels for the HUD -------------------------------------------------------------
+// textFx: pixel text with a dark outline, a drop shadow and colour bands down the letters (a PS1 title look).
+const fxCache = new Map();
+function fxRun(s, color, sc, w, h, pad) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  drawRun(c.getContext('2d'), s, pad, pad + 2 * sc, color, sc);
+  return c;
+}
+function textFx(g, s, x, y, bands, o) {
+  o = o || {};
+  const sc = o.scale || 1, out = o.outline || '#1a0610', sh = o.shadow || '#000000';
+  s = String(s).toUpperCase();
+  const tw = textW(s, sc), pad = 2 * sc;
+  const key = s + '|' + bands.join(',') + '|' + sc + '|' + out + '|' + sh;
+  let c = fxCache.get(key);
+  if (!c) {
+    if (fxCache.size > 240) fxCache.clear();
+    const W2 = tw + pad * 2 + sc, H2 = 9 * sc + pad * 2 + 2 * sc;
+    const fill = fxRun(s, '#fff', sc, W2, H2, pad), fg = fill.getContext('2d');
+    fg.globalCompositeOperation = 'source-atop';
+    for (let r = -2; r < 7; r++) { // the letter body is rows 0..6; accents sit above in the first band
+      fg.fillStyle = bands[Math.min(bands.length - 1, Math.floor(Math.max(0, r) * bands.length / 7))];
+      fg.fillRect(0, pad + (r + 2) * sc, W2, sc);
+    }
+    const ol = fxRun(s, out, sc, W2, H2, pad), shd = fxRun(s, sh, sc, W2, H2, pad);
+    c = document.createElement('canvas'); c.width = W2; c.height = H2;
+    const cg = c.getContext('2d');
+    cg.globalAlpha = 0.7; cg.drawImage(shd, sc, 2 * sc); cg.globalAlpha = 1;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) cg.drawImage(ol, dx * sc, dy * sc);
+    cg.drawImage(fill, 0, 0);
+    fxCache.set(key, c);
+  }
+  x = Math.round(x); y = Math.round(y);
+  if (o.align === 'center') x -= Math.floor(tw / 2); else if (o.align === 'right') x -= tw;
+  g.drawImage(c, x - pad, y - 2 * sc - pad);
+}
+// panel5: a dark glass panel with a bevel: a warm lit top edge and a black frame
+function panel5(g, x, y, w, h, o) {
+  o = o || {};
+  g.fillStyle = '#05020a'; g.fillRect(x, y, w, h);
+  g.fillStyle = o.fill || 'rgba(26,12,40,0.86)'; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+  g.fillStyle = o.edge || 'rgba(255,170,90,0.55)'; g.fillRect(x + 1, y + 1, w - 2, 1);
+  g.fillStyle = 'rgba(255,170,90,0.18)'; g.fillRect(x + 1, y + 2, 1, h - 3);
+  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x + 1, y + h - 2, w - 2, 1);
+}
+// key5: a key cap drawn around a key's name, right-aligned at xr
+function key5(g, label, xr, y, color) {
+  label = String(label).toUpperCase();
+  const w = textW(label) + 6, x = xr - w;
+  g.fillStyle = '#05020a'; g.fillRect(x, y - 3, w, 12);
+  g.fillStyle = '#3a2650'; g.fillRect(x + 1, y - 2, w - 2, 10);
+  g.fillStyle = '#5e4580'; g.fillRect(x + 1, y - 2, w - 2, 1);
+  g.fillStyle = '#1c1028'; g.fillRect(x + 1, y + 7, w - 2, 1);
+  text5(g, label, x + 3, y - 1, color || '#ffd34a', { shadow: false });
+  return x;
 }
