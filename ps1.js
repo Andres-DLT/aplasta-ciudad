@@ -23,12 +23,36 @@ const SHARED = {
   uLevels: { value: 24 },
   uBlack: { value: new THREE.Vector3(0, 0, 40) },   // x, z, radius of the zone whose windows go dark
   uBlackAmt: { value: 0 },                          // 0 none .. 1 all dark
+  // up to eight point lights (fires, the breath, explosions), lighting each vertex: x, y, z, radius
+  uPL: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 1)) },
+  uPC: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, 0, 0)) },        // colour times strength
 };
 
 const GLSL_COMMON = `
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+`;
+// the point lights, summed at a vertex; flat faces still catch a little from behind (wrap)
+const GLSL_LIGHTS = `
+uniform vec4 uPL[8];
+uniform vec3 uPC[8];
+vec3 pointLights(vec3 p, vec3 n, float wrap) {
+  vec3 s = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec3 L = uPL[i].xyz - p;
+    float d = length(L);
+    float att = clamp(1.0 - d / max(uPL[i].w, 0.001), 0.0, 1.0);
+    float ndl = max(dot(n, L / max(d, 0.001)), 0.0) * (1.0 - wrap) + wrap;
+    s += uPC[i] * (att * att * ndl);
+  }
+  return s;
+}
 `;
 
 // ---- the standard material: world blocks, figures, ground ------------------------------------
@@ -51,6 +75,7 @@ varying vec4 vTint;
 varying float vBurn;
 varying vec3 vWorld;
 varying float vUp;
+${GLSL_LIGHTS}
 void main() {
   mat4 m = modelMatrix;
 #ifdef USE_INSTANCING
@@ -66,7 +91,7 @@ void main() {
   gl_Position = clip;
   vec3 n = normalize(mat3(m) * normal);
   float nl = max(dot(n, uLightDir), 0.0);
-  vLight = min(uAmbient + uSun * nl, vec3(1.3));
+  vLight = min(uAmbient + uSun * nl + pointLights(wp.xyz, n, 0.3), vec3(1.7));
   vUp = n.y;
   vUvW = vec3(uv * clip.w, clip.w);
   vDepth = -mv.z;
@@ -98,6 +123,10 @@ uniform float uAlpha;
 uniform vec3 uBase;
 uniform vec3 uBlack;
 uniform float uBlackAmt;
+uniform vec3 uSun;
+uniform vec3 uLightDir;
+uniform vec4 uPL[8];
+uniform vec3 uPC[8];
 varying vec3 vUvW;
 varying vec3 vLight;
 varying float vDepth;
@@ -112,6 +141,7 @@ void main() {
   vec2 q = floor(tx);
   float seed = vTint.a;
   vec3 col = uBase * vTint.rgb;
+  vec3 addC = vec3(0.0);   // light added after shading: the sea's glitter and the fires it mirrors
   float side = 1.0 - step(0.6, abs(vUp));
   float winE = 0.0;
   vec3 winC = vec3(1.0, 0.82, 0.42);
@@ -213,11 +243,26 @@ void main() {
     col = mix(vec3(0.18, 0.40, 0.20), vec3(0.28, 0.52, 0.24), n);
     if (abs(l.x) < 1.6 || abs(l.y) < 1.6) col = vec3(0.58, 0.50, 0.38) * (0.92 + 0.14 * n);
   } else if (m < 7.5) {
-    // the sea
+    // the sea: a swell, the sun's (or the moon's) glitter, foam along the quay, the fires mirrored
     vec2 w = floor(vWorld.xz * 0.5);
     float wv = sin(w.x * 0.7 + uTime * 0.9) + sin(w.y * 0.6 - uTime * 0.7) + sin((w.x + w.y) * 0.4 + uTime * 0.5);
     col = mix(vec3(0.06, 0.12, 0.26), vec3(0.22, 0.34, 0.52), smoothstep(-1.5, 2.2, wv));
     if (hash21(w + floor(uTime * 2.0)) > 0.985) col = mix(vec3(0.62, 0.66, 0.80), uFogColor, 0.3);
+    vec3 vv = normalize(vWorld - cameraPosition);
+    vec3 nw = normalize(vec3(0.17 * sin(w.x * 1.3 + uTime * 1.7), 1.0, 0.17 * sin(w.y * 1.1 - uTime * 1.3)));
+    float glit = pow(max(dot(reflect(vv, nw), uLightDir), 0.0), 40.0);
+    addC += uSun * glit * (1.5 - uNight * 0.9);
+    float fz = vWorld.z - 78.0;
+    if (fz > 0.0 && fz < 3.2) {
+      float fn = hash21(floor(vWorld.xz * 1.5) + vec2(floor(uTime * 4.0), 3.0));
+      if (fn > 0.28 + fz * 0.22) col = mix(col, vec3(0.86, 0.90, 0.96), 0.7);
+    }
+    vec2 w2 = floor(vWorld.xz * 1.5);
+    float shim = step(0.45, hash21(w2 + vec2(floor(uTime * 6.0), 1.0)));
+    for (int i = 0; i < 8; i++) {
+      float dd = distance(vWorld.xz, uPL[i].xz);
+      addC += uPC[i] * (0.20 * clamp(1.0 - dd / (uPL[i].w * 1.5), 0.0, 1.0) * shim);
+    }
   } else if (m < 8.5) {
     // monster skin: rows of scales
     float row = floor(q.y * 0.5);
@@ -250,10 +295,13 @@ void main() {
   vec3 lit = col * vLight;
   lit = mix(lit, col, uGlow);
   lit = mix(lit, winC, winE);
+  lit += addC;
   if (vBurn > 0.01) {
+    // burning wood: charred, with texels that glow and flicker like embers
     float fl = 0.5 + 0.5 * sin(uTime * 13.0 + seed * 40.0);
+    float ember = step(0.55, hash21(q + vec2(floor(uTime * 7.0 + seed * 9.0), seed * 31.0)));
     vec3 fire = mix(vec3(0.85, 0.22, 0.05), vec3(1.0, 0.78, 0.22), fl);
-    lit = mix(lit * 0.55, fire, clamp(vBurn, 0.0, 1.0));
+    lit = mix(lit * 0.30, fire, clamp(vBurn, 0.0, 1.0) * (0.30 + 0.70 * ember));
   }
   float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   lit = mix(lit, uFogColor, f);
@@ -281,6 +329,7 @@ uniform vec3 uSun;
 uniform vec3 uLightDir;
 uniform float uNight;
 uniform float uLevels;
+uniform float uTime;
 varying vec3 vDir;
 ${GLSL_COMMON}
 void main() {
@@ -289,11 +338,31 @@ void main() {
   float hb = floor(h * 10.0 + 0.5) / 10.0;
   vec3 c = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.25, hb));
   c = mix(c, uSkyTop, smoothstep(0.2, 0.9, hb));
-  float sd = max(dot(d, normalize(uLightDir)), 0.0);
-  c += uSun * (pow(sd, 6.0) * 0.30 * (1.0 - uNight) + step(0.9985, sd) * (1.0 - uNight));
+  // the sun: a halo in steps and a big flat disc, sinking with the light
+  vec3 ld = normalize(uLightDir);
+  float sd = max(dot(d, ld), 0.0);
+  float halo = floor((pow(sd, 7.0) * 0.32 + pow(sd, 60.0) * 0.35) * 8.0) / 8.0;
+  c += uSun * (halo + step(0.9972, sd) * 1.1) * (1.0 - uNight);
+  // a pale moon at night, across the sky from where the sun went down
+  float md = max(dot(d, normalize(vec3(-0.55, 0.42, -0.72))), 0.0);
+  c += vec3(0.80, 0.84, 1.0) * (step(0.9988, md) * 0.9 + floor(pow(md, 90.0) * 4.0) / 4.0 * 0.18) * uNight;
+  // stars that twinkle once night falls
   vec2 sp = floor(d.xz / (abs(d.y) + 0.35) * 60.0);
-  float star = step(0.992, hash21(sp)) * step(0.15, d.y) * uNight;
+  float sh = hash21(sp);
+  float star = step(0.992, sh) * step(0.15, d.y) * uNight * (0.55 + 0.45 * sin(uTime * 3.0 + sh * 90.0));
   c += star * 0.9;
+  // clouds: one drifting layer, lit warm on the sun's side, dark and fire-lit from below at night
+  if (d.y > 0.0) {
+    vec2 cp = d.xz / (d.y + 0.10) * 1.4 + vec2(uTime * 0.010, uTime * 0.004);
+    float n = vnoise(cp) * 0.55 + vnoise(cp * 2.3 + 7.1) * 0.30 + vnoise(cp * 5.1 + 3.7) * 0.15;
+    float cov = smoothstep(0.50, 0.70, n) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.50, 0.85, d.y));
+    float side = 0.5 + 0.5 * dot(normalize(d.xz + vec2(0.0001)), normalize(ld.xz + vec2(0.0001)));
+    float rim = smoothstep(0.50, 0.62, n) - smoothstep(0.62, 0.78, n);
+    vec3 cc = mix(uSkyTop * 0.9 + vec3(0.06, 0.02, 0.06), uSun * 0.85 + uHorizon * 0.35, side * (1.0 - uNight));
+    cc += uSun * rim * 0.35 * (1.0 - uNight);
+    cc = mix(cc, mix(vec3(0.05, 0.04, 0.10), uHorizon * 0.8, 1.0 - smoothstep(0.0, 0.35, d.y)), uNight * 0.85);
+    c = mix(c, cc, cov * 0.88);
+  }
   float dd = bayer4(gl_FragCoord.xy);
   c = floor(clamp(c, 0.0, 1.0) * uLevels + dd) / uLevels;
   gl_FragColor = vec4(c, 1.0);
@@ -307,65 +376,112 @@ const SKY_U = {
   uLightDir: SHARED.uLightDir,
   uNight: SHARED.uNight,
   uLevels: SHARED.uLevels,
+  uTime: SHARED.uTime,
 };
 
-// ---- particles: flat sprites that always face the camera, dissolving with the dither ---------------
-const PART_VERT = `
-attribute vec4 aTint;
-attribute float aType;
-varying vec2 vP;
-varying vec4 vT;
-varying float vTy;
+// ---- sprites: quads cut from the effects atlas (fx.js), facing the camera or lying on the ground ------------
+// aPS: x, y, z, half size · aCR: atlas cell, rotation, mode, brightness · aCol: rgb, alpha
+// mode 0 dithered and shaded (smoke, dust) · 1 fire colours, added · 2 tint, added · 3 dithered, flat · 4 added, flat
+const SPR_VERT = `
+uniform vec2 uRes;
+uniform float uSnap;
+uniform vec3 uAmbient;
+uniform vec3 uSun;
+attribute vec4 aPS;
+attribute vec4 aCR;
+attribute vec4 aCol;
+varying vec2 vQ;
+varying vec4 vCol;
+varying vec3 vInfo;
 varying float vDepth;
+varying vec3 vLit;
+${GLSL_LIGHTS}
 void main() {
-  vec4 c = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  float s = length(instanceMatrix[0].xyz);
-  vec4 mv = c + vec4(position.xy * s, 0.0, 0.0);
-  gl_Position = projectionMatrix * mv;
-  vP = position.xy;
-  vT = aTint;
-  vTy = aType;
+  float c = cos(aCR.y), s = sin(aCR.y);
+  vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aPS.w;
+  vec4 mv;
+  if (aCR.z > 2.5) mv = viewMatrix * vec4(aPS.x + p.x, aPS.y, aPS.z + p.y, 1.0);
+  else { mv = viewMatrix * vec4(aPS.xyz, 1.0); mv.xy += p; }
+  vec4 clip = projectionMatrix * mv;
+  if (uSnap > 0.5 && clip.w > 0.2) {
+    vec2 grid = uRes * 0.5;
+    clip.xy = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;
+  }
+  gl_Position = clip;
+  vQ = clamp(position.xy * 0.5 + 0.5, 0.03, 0.97);
+  vCol = aCol;
+  vInfo = vec3(aCR.x, aCR.z, aCR.w);
   vDepth = -mv.z;
+  vLit = min(uAmbient * 1.15 + uSun * 0.35 + pointLights(aPS.xyz, vec3(0.0, 1.0, 0.0), 1.0) * 1.25, vec3(1.6));
 }
 `;
-const PART_FRAG = `
+const SPR_FRAG = `
+uniform sampler2D uAtlas;
+uniform float uAdd;
 uniform vec3 uFogColor;
 uniform float uFogNear;
 uniform float uFogFar;
 uniform float uLevels;
-varying vec2 vP;
-varying vec4 vT;
-varying float vTy;
+varying vec2 vQ;
+varying vec4 vCol;
+varying vec3 vInfo;
 varying float vDepth;
+varying vec3 vLit;
+${GLSL_COMMON}
+vec3 fireRamp(float h) {
+  vec3 c = mix(vec3(0.30, 0.02, 0.02), vec3(0.92, 0.22, 0.04), smoothstep(0.02, 0.32, h));
+  c = mix(c, vec3(1.0, 0.58, 0.10), smoothstep(0.30, 0.62, h));
+  c = mix(c, vec3(1.0, 0.90, 0.50), smoothstep(0.60, 0.92, h));
+  return mix(c, vec3(1.0, 1.0, 0.92), smoothstep(0.92, 1.25, h));
+}
+void main() {
+  float cell = vInfo.x;
+  float cx = mod(cell, 8.0), cy = floor(cell / 8.0 + 0.01);
+  vec4 t = texture2D(uAtlas, vec2((cx + vQ.x) / 8.0, (7.0 - cy + vQ.y) / 8.0));
+  float a = t.a * vCol.a;
+  float d = bayer4(gl_FragCoord.xy);
+  float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+  vec3 col;
+  if (uAdd > 0.5) {
+    if (a < 0.03 + d * 0.30) discard;
+    if (vInfo.y < 1.5) col = fireRamp(t.r * vInfo.z);
+    else col = vCol.rgb * t.r * vInfo.z;
+    col *= a * (1.0 - 0.55 * f);
+  } else {
+    if (a <= d * 0.94 + 0.02) discard;
+    col = vCol.rgb * t.r * vLit;
+    col = mix(col, uFogColor, f * 0.85);
+  }
+  col = floor(clamp(col, 0.0, 1.0) * uLevels + d) / uLevels;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+// ---- a searchlight's beam: a cone added on top, fading down its length, cut by the dither -------------------
+const BEAM_VERT = `
+uniform vec2 uRes;
+uniform float uSnap;
+varying float vH;
+void main() {
+  vH = -position.y;
+  vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  if (uSnap > 0.5 && clip.w > 0.2) {
+    vec2 grid = uRes * 0.5;
+    clip.xy = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;
+  }
+  gl_Position = clip;
+}
+`;
+const BEAM_FRAG = `
+uniform float uBeam;
+uniform float uLevels;
+varying float vH;
 ${GLSL_COMMON}
 void main() {
-  vec2 p = floor(vP * 3.0 + 0.5) / 3.0;
-  float r = length(p);
-  vec3 col = vT.rgb;
-  float shape = 0.0;
-  if (vTy < 0.5) {
-    shape = 1.0 - step(1.0, r + 0.25 * (hash21(p * 7.0 + vT.r * 5.0) - 0.5));
-    col *= 0.85 + 0.3 * (1.0 - r);
-  } else if (vTy < 1.5) {
-    vec2 e = vec2(p.x * 1.5, p.y * 0.9 + 0.2);
-    shape = 1.0 - step(1.0, length(e));
-    col = mix(vec3(1.0, 0.95, 0.5), col, smoothstep(-0.6, 0.8, p.y));
-  } else if (vTy < 2.5) {
-    shape = 1.0 - step(0.9, max(abs(p.x), abs(p.y)));
-    col = vT.rgb;
-  } else if (vTy < 3.5) {
-    shape = 1.0 - step(1.0, r);
-    col = mix(vec3(1.0, 0.95, 0.7), vec3(1.0, 0.5, 0.1), r);
-  } else {
-    shape = 1.0 - step(1.0, r);
-    col = vec3(0.80, 0.90, 1.0);
-  }
-  if (shape < 0.5) discard;
   float d = bayer4(gl_FragCoord.xy);
-  if (d >= vT.a * 0.94) discard;
-  float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
-  col = mix(col, uFogColor, f * 0.8);
-  col = floor(clamp(col, 0.0, 1.0) * uLevels + d) / uLevels;
+  float a = uBeam * (1.0 - vH * 0.75);
+  if (a < d * 0.7 + 0.03) discard;
+  vec3 col = floor(vec3(0.95, 0.92, 0.78) * a * 0.30 * uLevels + d) / uLevels;
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -389,8 +505,17 @@ function ps1Mat(o) {
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
   return m;
 }
-function particleMat() {
-  return new THREE.ShaderMaterial({ uniforms: Object.assign({}, SHARED), vertexShader: PART_VERT, fragmentShader: PART_FRAG, side: THREE.DoubleSide });
+function beamMat() {
+  const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ uBeam: { value: 0 } }, SHARED), vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG,
+    side: THREE.DoubleSide, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending });
+  return m;
+}
+// add: the additive pool (fire, sparks, glows), drawn after the rest and never writing depth
+function spriteMat(atlas, add) {
+  const u = Object.assign({ uAtlas: { value: atlas }, uAdd: { value: add ? 1 : 0 } }, SHARED);
+  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SPR_VERT, fragmentShader: SPR_FRAG, side: THREE.DoubleSide, depthWrite: !add, transparent: !!add });
+  if (add) m.blending = THREE.AdditiveBlending;
+  return m;
 }
 function makeSky() {
   const mat = new THREE.ShaderMaterial({ uniforms: SKY_U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false });

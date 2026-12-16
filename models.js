@@ -29,6 +29,8 @@ const MA = {
   glass: ps1Mat({ mat: 0, base: [0.16, 0.30, 0.42], glow: 0.35 }),
   red: ps1Mat({ mat: 0, base: [1.0, 0.10, 0.06], glow: 1.0 }),
   fuel: ps1Mat({ mat: 12, base: [1, 1, 1], glow: 0.05 }),
+  burnt: ps1Mat({ mat: 0, base: [0.12, 0.10, 0.09], glow: 0.0 }),               // a wreck, burnt black
+  blur: ps1Mat({ mat: 0, base: [0.10, 0.11, 0.13], glow: 0.0, alpha: 0.30 }),   // a spinning rotor's blur
 };
 
 // ---- the monster -----------------------------------------------------------------------------
@@ -62,8 +64,7 @@ function makeMonster() {
   const head = addGroup(neck, 0, 1.3, 0.8);
   addBox(head, 3.6, 2.7, 3.5, MM.skin, 0, 0.9, 0.6);
   addBox(head, 2.5, 1.4, 2.6, MM.skin, 0, 0.35, 2.9);
-  addBox(head, 0.5, 0.35, 0.3, MM.eye, 1.15, 1.55, 2.4);
-  addBox(head, 0.5, 0.35, 0.3, MM.eye, -1.15, 1.55, 2.4);
+  const eyes = [addBox(head, 0.5, 0.35, 0.3, MM.eye, 1.15, 1.55, 2.4), addBox(head, 0.5, 0.35, 0.3, MM.eye, -1.15, 1.55, 2.4)];
   const jaw = addGroup(head, 0, -0.35, 1.9);
   addBox(jaw, 2.3, 0.6, 3.0, MM.mouth, 0, -0.15, 1.2);
   for (const cx of [-0.8, 0, 0.8]) addBox(jaw, 0.35, 0.5, 0.35, MM.bone, cx, 0.3, 2.5);
@@ -92,7 +93,7 @@ function makeMonster() {
     tail.push(g); parent = g;
   });
   const tip = meshAt(spikeGeo(0.9, 2.0, 0.9), MM.plate, 0, 0, -2.4); tip.rotation.x = -Math.PI / 2; parent.add(tip);
-  return { root, body, hips, spine, neck, head, jaw, mouth, arms, legs, tail, plates };
+  return { root, body, hips, spine, neck, head, jaw, mouth, arms, legs, tail, plates, eyes };
 }
 
 // ---- soldiers: five parts each, shared by the game's instanced draw and the figures scene ---------
@@ -119,10 +120,10 @@ function makeTank() {
   addBox(root, 3.9, 0.7, 1.6, MA.olive, 0, 1.25, 3.7);
   const turret = addGroup(root, 0, 2.2, -0.4);
   addBox(turret, 2.8, 1.1, 3.0, MA.oliveDark, 0, 0.55, 0);
-  addBox(turret, 0.5, 0.5, 4.6, MA.steel, 0, 0.6, 3.6);
+  const barrel = addBox(turret, 0.5, 0.5, 4.6, MA.steel, 0, 0.6, 3.6);
   addBox(turret, 0.5, 0.6, 0.5, MA.steel, 0.8, 1.3, -0.6);
   addBox(turret, 0.36, 0.36, 0.36, MA.red, -0.8, 1.4, -0.9);
-  return { root, turret };
+  return { root, turret, barrel };
 }
 
 // ---- the helicopter -------------------------------------------------------------------------------
@@ -139,6 +140,8 @@ function makeHeli() {
   const rotor = addGroup(tilt, 0, 1.95, 0);
   addBox(rotor, 11.5, 0.12, 0.6, MA.steel, 0, 0, 0);
   addBox(rotor, 0.6, 0.12, 11.5, MA.steel, 0, 0, 0);
+  const blur = meshAt(_geo.blur || (_geo.blur = new THREE.CylinderGeometry(5.9, 5.9, 0.06, 16, 1)), MA.blur, 0, 1.95, 0);
+  tilt.add(blur);
   addBox(tilt, 0.2, 0.2, 4.4, MA.steel, 1.3, -1.7, 0.3);
   addBox(tilt, 0.2, 0.2, 4.4, MA.steel, -1.3, -1.7, 0.3);
   addBox(tilt, 0.18, 0.8, 0.18, MA.steel, 1.3, -1.25, 1.4);

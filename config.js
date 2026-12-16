@@ -95,4 +95,9 @@ window.CONFIG = {
   camDist: { value: 44, min: 20, max: 70, step: 1 },              // distance behind the monster
   camPitch: { value: 0.55, min: 0.25, max: 1.15, step: 0.05 },    // height of the view, radians above the ground
   camFov: { value: 60, min: 40, max: 85, step: 1 },               // degrees
+  touchCam: { value: 1, min: 0.3, max: 3, step: 0.1 },            // how fast a thumb or a gamepad's right stick turns the camera
+
+  // ---- the look
+  fireLight: { value: 1, min: 0, max: 2, step: 0.1 },             // how strongly fires, the breath and explosions light the city
+  stepShake: { value: 0.14, min: 0, max: 0.6, step: 0.02 },       // the camera's jolt at each footstep
 };

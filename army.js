@@ -4,12 +4,13 @@
 
 const SMAX = 44;
 const ARMY = {
-  soldiers: [], tanks: [], helis: [], bullets: [], shells: [], rockets: [], marks: [],
-  sm: [], scene: null, markMat: null,
+  soldiers: [], tanks: [], helis: [], bullets: [], shells: [], rockets: [], marks: [], wrecks: [],
+  sm: [], scene: null, markMat: null, beamMat: null, beamGeo: null,
   w: { soldierNext: 0, tankNext: 0, heliNext: 0, soldierWave: 0, final: false },
 };
 const _ms = new THREE.Matrix4(), _mp = new THREE.Matrix4(), _mr = new THREE.Matrix4();
 const _qa = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vs = new THREE.Vector3(), _ea = new THREE.Euler();
+const _down = new THREE.Vector3(0, -1, 0);
 
 function initArmy(scene) {
   ARMY.scene = scene;
@@ -21,6 +22,8 @@ function initArmy(scene) {
   const mm = ps1Mat({ mat: 20, base: [1.0, 0.12, 0.08], glow: 1, alpha: 0.62, offset: true });
   mm.depthTest = false; mm.depthWrite = false;
   ARMY.markMat = mm;
+  ARMY.beamMat = beamMat();
+  ARMY.beamGeo = new THREE.ConeGeometry(1, 1, 12, 1, true); ARMY.beamGeo.translate(0, -0.5, 0); // apex at the lamp, pointing down
   const disc = new THREE.CircleGeometry(1, 18); disc.rotateX(-Math.PI / 2);
   const line = new THREE.PlaneGeometry(1, 1); line.rotateX(-Math.PI / 2);
   for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(disc, mm); m.visible = false; m.renderOrder = 20; m.frustumCulled = false; scene.add(m); ARMY.marks.push({ mesh: m, kind: 'disc', used: false }); }
@@ -28,7 +31,9 @@ function initArmy(scene) {
 }
 function resetArmy() {
   for (const t of ARMY.tanks) ARMY.scene.remove(t.root);
-  for (const h of ARMY.helis) ARMY.scene.remove(h.root);
+  for (const h of ARMY.helis) { ARMY.scene.remove(h.root); if (h.beam) ARMY.scene.remove(h.beam); }
+  for (const w of ARMY.wrecks) ARMY.scene.remove(w.root);
+  ARMY.wrecks.length = 0;
   ARMY.soldiers.length = 0; ARMY.tanks.length = 0; ARMY.helis.length = 0; ARMY.bullets.length = 0; ARMY.shells.length = 0; ARMY.rockets.length = 0;
   ARMY.marks.forEach(m => { m.used = false; m.mesh.visible = false; });
   const w = ARMY.w;
@@ -124,6 +129,7 @@ function updateSoldiers(dt) {
         const tx = M.x + (rng() - 0.5) * 4, ty = 5 + rng() * 6, tz = M.z + (rng() - 0.5) * 4;
         const ex = tx - s.x, ey = ty - 1.8, ez = tz - s.z, el = Math.hypot(ex, ey, ez) || 1, v = 52;
         ARMY.bullets.push({ x: s.x, y: 1.8, z: s.z, vx: ex / el * v, vy: ey / el * v, vz: ez / el * v, life: el / v + 0.4 });
+        fxMuzzle(s.x + Math.sin(s.yaw) * 1.0, 1.8, s.z + Math.cos(s.yaw) * 1.0, 0.5, false);
         sfx('shot', 0.5);
       }
     }
@@ -135,9 +141,12 @@ function shellPos(s) { const u = Math.min(1, s.t / s.dur); return [s.sx + (s.tx 
 function rocketPos(r) { const u = Math.min(1, r.t / r.dur); return [r.sx + (r.tx - r.sx) * u, r.sy * (1 - u) * (1 - u) + 0.4, r.sz + (r.tz - r.sz) * u]; }
 // the shots as one-frame sprites, rebuilt at every drawing from the lists
 function collectSprites() {
-  for (const b of ARMY.bullets) sprites.push([b.x, b.y, b.z, 0.5, 2, 1.0, 0.18, 0.12]);
-  for (const s of ARMY.shells) { const p = shellPos(s); sprites.push([p[0], p[1], p[2], 1.1, 2, 1.0, 0.7, 0.25]); }
-  for (const r of ARMY.rockets) { const p = rocketPos(r); sprites.push([p[0], p[1], p[2], 0.8, 2, 1.0, 0.6, 0.2]); }
+  for (const b of ARMY.bullets) { // a tracer: a hot head and a dimmer tail
+    fxNow('ember', b.x, b.y, b.z, 0.42, 1.0, 0.36, 0.18, 1, 1.4);
+    fxNow('ember', b.x - b.vx * 0.014, b.y - b.vy * 0.014, b.z - b.vz * 0.014, 0.3, 1.0, 0.22, 0.12, 0.8, 1.0);
+  }
+  for (const s of ARMY.shells) { const p = shellPos(s); fxNow('glow', p[0], p[1], p[2], 1.3, 1.0, 0.7, 0.3, 1, 1.2); fxNow('ember', p[0], p[1], p[2], 0.6, 1.0, 0.95, 0.7, 1, 1.5); }
+  for (const r of ARMY.rockets) { const p = rocketPos(r); fxNow('glow', p[0], p[1], p[2], 1.0, 1.0, 0.6, 0.2, 1, 1.1); fxNow('ember', p[0], p[1], p[2], 0.5, 1.0, 0.9, 0.6, 1, 1.4); }
 }
 function updateShots(dt) {
   const bs = ARMY.bullets;
@@ -146,10 +155,10 @@ function updateShots(dt) {
     b.life -= dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     let dead = b.life <= 0 || b.y < 0;
-    if (!dead && wallHeightAt(b.x, b.z) > b.y) { dead = true; puff(2, b.x, b.y, b.z, 0, 2, 0, 0.3, 0.5, 0.2, 1, 0.5, 0.2, -10, 1); }
+    if (!dead && wallHeightAt(b.x, b.z) > b.y) { dead = true; fxSparks(b.x, b.y, b.z, 2, 5); }
     if (!dead && Math.hypot(b.x - M.x, b.z - M.z) < 3.2 && b.y < 16 && M.y > -6) {
       dead = true; hurtMonster(tune.soldierDamage, 'shot');
-      puff(2, b.x, b.y, b.z, (rng() - 0.5) * 6, 3 + rng() * 4, (rng() - 0.5) * 6, 0.35, 0.5, 0.2, 1, 0.5, 0.2, -18, 0.5);
+      fxSparks(b.x, b.y, b.z, 3, 6);
     }
     if (dead) bs.splice(i, 1);
   }
@@ -159,7 +168,7 @@ function updateShots(dt) {
     s.t += dt;
     const u = Math.min(1, s.t / s.dur);
     const p = shellPos(s);
-    puff(0, p[0], p[1], p[2], 0, 0.5, 0, 0.6, 0.9, 1.6, 0.5, 0.45, 0.45, 0, 0.5);
+    fx('smoke', p[0], p[1], p[2], 0, 0.5, 0, 0.7, 0.45, 1.5, 0.52, 0.48, 0.48);
     if (u >= 1) {
       sh.splice(i, 1); freeMark(s.mark);
       boom(s.tx, 0.6, s.tz, tune.tankSplash, 'shell', { dmg: 3, monsterDamage: tune.tankDamage, shake: 0.7 });
@@ -172,7 +181,7 @@ function updateShots(dt) {
     r.t += dt;
     const u = Math.min(1, r.t / r.dur);
     const p = rocketPos(r);
-    puff(0, p[0], p[1], p[2], 0, 0.5, 0, 0.5, 0.6, 1.4, 0.55, 0.5, 0.5, 0, 0.5);
+    fx('smoke', p[0], p[1], p[2], 0, 0.5, 0, 0.55, 0.35, 1.2, 0.56, 0.52, 0.52);
     if (u >= 1) { rk.splice(i, 1); boom(r.tx, 0.5, r.tz, 3.6, 'shell', { dmg: 3, monsterDamage: tune.heliDamage, shake: 0.4 }); }
   }
 }
@@ -181,7 +190,7 @@ function updateShots(dt) {
 function spawnTank() {
   const p = edgePoint(), m = makeTank();
   ARMY.scene.add(m.root);
-  const t = { x: p[0], z: p[1], yaw: Math.atan2(M.x - p[0], M.z - p[1]), hp: tune.tankHp, root: m.root, turret: m.turret, tur: 0, fireT: 2 + rng() * 1.5,
+  const t = { x: p[0], z: p[1], yaw: Math.atan2(M.x - p[0], M.z - p[1]), hp: tune.tankHp, root: m.root, turret: m.turret, barrel: m.barrel, recoil: 0, tur: 0, fireT: 2 + rng() * 1.5,
     shell: null, lx: p[0], lz: p[1], stuckT: 0, side: 0, sideT: 0, phase: 0, hurt: 0 };
   m.root.position.set(t.x, 0, t.z); m.root.rotation.y = t.yaw;
   ARMY.tanks.push(t);
@@ -191,10 +200,10 @@ function hurtTank(t, dmg, how) {
   t.hp -= dmg; t.hurt = 0.25;
   if (t.hp <= 0) {
     boom(t.x, 1.8, t.z, 4.2, 'boom', { dmg: 1, monsterDamage: 0, shake: 0.5, soft: true });
-    for (let k = 0; k < 7; k++) spawnPiece(t.x, 2 + rng() * 2, t.z, (rng() - 0.5) * 16, 8 + rng() * 9, (rng() - 0.5) * 16, 0.9 + rng() * 0.8, 0.22, 0.26, 0.17, 0);
+    for (let k = 0; k < 7; k++) spawnPiece(t.x, 2 + vrng() * 2, t.z, vspread(8), vrand(8, 17), vspread(8), vrand(0.9, 1.7), 0.22, 0.26, 0.17, 0);
     award(tune.pointsTank, t.x, 4, t.z, how, 't');
     M.rage = Math.min(100, M.rage + tune.rageTank);
-    ARMY.scene.remove(t.root);
+    makeWreck(t.root, t.turret, t.x, t.z, null);
     if (t.shell) { freeMark(t.shell.mark); const k = ARMY.shells.indexOf(t.shell); if (k >= 0) ARMY.shells.splice(k, 1); t.shell = null; }
     ARMY.tanks.splice(ARMY.tanks.indexOf(t), 1);
   }
@@ -209,6 +218,7 @@ function updateTanks(dt) {
       if (Math.abs(diff) < 1.0) {
         const sp = tune.tankSpeed * dt;
         moveSlide(t, Math.sin(t.yaw) * sp, Math.cos(t.yaw) * sp, 2.6); clampArena(t); t.phase += sp;
+        if (vrng() < 0.16) fx('dust', t.x - Math.sin(t.yaw) * 3.4 + vspread(1.5), 0.5, t.z - Math.cos(t.yaw) * 3.4 + vspread(1.5), vspread(0.6), 0.5, vspread(0.6), vrand(0.7, 1.0), 0.6, 1.8);
       }
       t.sideT -= dt; t.stuckT += dt;
       if (t.stuckT > 1.6) {
@@ -220,6 +230,7 @@ function updateTanks(dt) {
     const rel = angDiff(t.yaw + t.tur, want);
     t.tur += Math.max(-2 * dt, Math.min(2 * dt, rel));
     t.root.position.set(t.x, 0, t.z); t.root.rotation.y = t.yaw; t.turret.rotation.y = t.tur;
+    t.recoil = Math.max(0, t.recoil - dt); t.barrel.position.z = 3.6 - 1.3 * (t.recoil / 0.25);
     if (d < tune.tankRange * 1.2 && !t.shell) {
       t.fireT -= dt;
       if (t.fireT <= 0) {
@@ -230,7 +241,8 @@ function updateTanks(dt) {
         const s = { sx: t.x + Math.sin(ang) * 4.6, sy: 3, sz: t.z + Math.cos(ang) * 4.6, tx, tz, t: 0, dur: tune.tankWarn, mark, owner: t };
         ARMY.shells.push(s); t.shell = s;
         t.fireT = tune.tankFire * (0.85 + 0.3 * rng());
-        puff(3, s.sx, 3, s.sz, Math.sin(ang) * 6, 1, Math.cos(ang) * 6, 0.25, 1.4, 2.2, 1, 0.7, 0.3, 0, 2);
+        fxMuzzle(s.sx, 3, s.sz, 1.7, true); t.recoil = 0.25;
+        for (let k = 0; k < 4; k++) fx('smoke', s.sx, 3, s.sz, Math.sin(ang) * vrand(3, 8) + vspread(1.5), vrand(0.5, 2), Math.cos(ang) * vrand(3, 8) + vspread(1.5), vrand(0.8, 1.4), 0.8, 2.6, 0.45, 0.42, 0.42);
         sfx('shell', 0.8); sfx('beep', 0.5);
       }
     }
@@ -240,9 +252,10 @@ function updateTanks(dt) {
 // ---- helicopters ---------------------------------------------------------------------------------------------------------------------------
 function spawnHeli() {
   const m = makeHeli(); ARMY.scene.add(m.root);
+  const beam = new THREE.Mesh(ARMY.beamGeo, ARMY.beamMat); beam.visible = false; beam.frustumCulled = false; beam.renderOrder = 7; ARMY.scene.add(beam);
   const a = rng() * 6.28, R = 130;
   const h = { x: M.x + Math.sin(a) * R, y: 19, z: M.z + Math.cos(a) * R, yaw: 0, hp: tune.heliHp, st: 'rest', t: 0.9, root: m.root, tilt: m.tilt, rotor: m.rotor, tailRotor: m.tailRotor,
-    dx: 0, dz: 1, sx: 0, sz: 0, ex: 0, ez: 0, rocketT: 0, mark: null, hurt: 0 };
+    dx: 0, dz: 1, sx: 0, sz: 0, ex: 0, ez: 0, rocketT: 0, mark: null, hurt: 0, beam };
   m.root.position.set(h.x, h.y, h.z);
   ARMY.helis.push(h);
 }
@@ -260,11 +273,12 @@ function hurtHeli(h, dmg) {
   h.hp -= dmg; h.hurt = 0.2;
   if (h.hp <= 0) {
     boom(h.x, h.y, h.z, 5, 'boom', { dmg: 0, monsterDamage: 0, shake: 0.6, air: true });
-    for (let k = 0; k < 9; k++) spawnPiece(h.x, h.y, h.z, (rng() - 0.5) * 18, 2 + rng() * 8, (rng() - 0.5) * 18, 0.7 + rng() * 0.9, 0.22, 0.26, 0.17, 0);
+    for (let k = 0; k < 9; k++) spawnPiece(h.x, h.y, h.z, vspread(9), vrand(2, 10), vspread(9), vrand(0.7, 1.6), 0.22, 0.26, 0.17, 0);
     award(tune.pointsHeli, h.x, h.y, h.z, 'fire', 'h');
     M.rage = Math.min(100, M.rage + tune.rageHeli);
     freeMark(h.mark);
-    ARMY.scene.remove(h.root);
+    ARMY.scene.remove(h.beam);
+    makeWreck(h.root, null, h.x, h.z, h);
     ARMY.helis.splice(ARMY.helis.indexOf(h), 1);
   }
 }
@@ -302,10 +316,7 @@ function updateHelis(dt) {
 // o: dmg (to blocks, default 3), monsterDamage, shake, soft (no fire), air (in the sky: no blocks)
 function boom(x, y, z, r, cause, o) {
   o = o || {};
-  const k = r / 6;
-  for (let i = 0; i < 12; i++) { const a = rng() * 6.28, sp = (3 + rng() * 9) * k; puff(3, x, y + 1, z, Math.cos(a) * sp, 2 + rng() * 7 * k, Math.sin(a) * sp, 0.5 + rng() * 0.45, 2.4 * k + 0.6, 5 * k + 0.8, 1, 0.55 + rng() * 0.2, 0.15, 2, 0.8); }
-  for (let i = 0; i < 7; i++) puff(0, x + (rng() - 0.5) * r * 0.6, y + 1, z + (rng() - 0.5) * r * 0.6, (rng() - 0.5) * 4, 3 + rng() * 5, (rng() - 0.5) * 4, 1.8 + rng() * 1.2, 2.4 * k + 0.8, 6.5 * k + 1, 0.22, 0.2, 0.22, 1, 0.3);
-  for (let i = 0; i < 9; i++) puff(2, x, y, z, (rng() - 0.5) * 22, 6 + rng() * 12, (rng() - 0.5) * 22, 0.8, 0.5, 0.3, 1, 0.75, 0.25, -24, 0.1);
+  fxExplosion(x, y, z, r, !o.air);
   G.shake = Math.max(G.shake, (o.shake !== undefined ? o.shake : 0.5));
   sfx('boom', Math.min(1, 0.4 + r / 12));
   if (!o.air) {
@@ -331,7 +342,8 @@ function updateFuel(dt) {
     if (!f.alive) continue;
     if (f.boomT >= 0) {
       f.boomT -= dt;
-      if (rng() < 0.4) puff(1, f.x + (rng() - 0.5) * 2, FUEL_H, f.z + (rng() - 0.5) * 2, 0, 5, 0, 0.5, 1.6, 0.6, 1, 0.5, 0.1, 2, 0.5);
+      if (vrng() < 0.6) fx('fire', f.x + vspread(1.2), FUEL_H, f.z + vspread(1.2), 0, vrand(4, 6.5), 0, vrand(0.4, 0.6), vrand(1.2, 1.9), 0.5);
+      if (vrng() < 0.3) fxSparks(f.x, FUEL_H, f.z, 1, 8);
       if (f.boomT <= 0) {
         f.alive = 0; f.mesh.visible = false; fuelCells(f, -1);
         award(tune.pointsFuel, f.x, 4, f.z, 'boom', 'f');
@@ -407,8 +419,71 @@ function updateWaves() {
 
 function updateArmy(dt) {
   updateWaves();
-  updateSoldiers(dt); updateTanks(dt); updateHelis(dt); updateShots(dt); updateFuel(dt);
+  updateSoldiers(dt); updateTanks(dt); updateHelis(dt); updateShots(dt); updateFuel(dt); updateWrecks(dt);
   for (const m of ARMY.marks) if (m.used && m.kind === 'disc') m.mesh.scale.y = 1;
+}
+
+// ---- wrecks: a dead tank burns black a while, its turret thrown off; a helicopter falls burning and crashes ----
+function makeWreck(root, turret, x, z, h) {
+  root.traverse(o => { if (o.isMesh && o.material !== MA.blur) o.material = MA.burnt; });
+  ARMY.wrecks.push({ root, turret, x, z, y: h ? h.y : 0, down: !h, rotor: h ? h.rotor : null, t: 0, life: 11, vy: 0, spin: vspread(1.5) + (h ? 3 : 0),
+    tp: turret ? { vy: vrand(11, 15), vx: vspread(3), vz: vspread(3), r: vspread(8), landed: false } : null });
+}
+function updateWrecks(dt) {
+  for (let i = ARMY.wrecks.length - 1; i >= 0; i--) {
+    const w = ARMY.wrecks[i];
+    w.t += dt;
+    if (!w.down) { // falling, spinning, trailing smoke and fire
+      w.vy -= 22 * dt; w.y += w.vy * dt;
+      w.root.position.y = w.y; w.root.rotation.y += w.spin * dt; w.root.rotation.z = Math.min(0.5, w.root.rotation.z + dt * 0.4);
+      if (w.rotor) w.rotor.rotation.y += 9 * dt;
+      if (vrng() < 0.6) fx('smoke', w.x + vspread(1), w.y + 1, w.z + vspread(1), vspread(1), 1, vspread(1), vrand(1.2, 1.8), 1.0, 3.0, 0.18, 0.16, 0.17);
+      if (vrng() < 0.5) fx('fire', w.x + vspread(1), w.y + 0.5, w.z + vspread(1), 0, 2, 0, 0.4, 1.1, 0.4);
+      if (w.y <= 1.2) {
+        w.y = 1.2; w.root.position.y = 1.2; w.down = true; w.t = 0; w.life = 9;
+        fxExplosion(w.x, 1, w.z, 4.5, true); sfx('boom', 0.7); G.shake = Math.max(G.shake, 0.45);
+      }
+      continue;
+    }
+    if (w.tp && !w.tp.landed) { // the turret in the air
+      const tp = w.tp, o = w.turret.position;
+      tp.vy -= 30 * dt; o.y += tp.vy * dt; o.x += tp.vx * dt; o.z += tp.vz * dt; w.turret.rotation.x += tp.r * dt;
+      if (o.y < -1.0 && tp.vy < 0) { o.y = -1.0; tp.landed = true; for (let k = 0; k < 3; k++) puffDust(w.x + o.x, 0.6, w.z + o.z, 0.9); }
+    }
+    const burn = Math.max(0, 1 - w.t / (w.life - 2));
+    if (vrng() < 0.16 + 0.3 * burn) fx('billow', w.x + vspread(1.2), 2.6, w.z + vspread(1.2), 0.6 + vspread(0.3), vrand(2, 3.4), -0.2 + vspread(0.3), vrand(2.4, 3.6), 1.0, vrand(3.5, 5));
+    if (burn > 0 && vrng() < 0.45 * burn) fx('fire', w.x + vspread(1.4), 1.6 + vrng(), w.z + vspread(1.4), 0, vrand(2, 3.5), 0, vrand(0.4, 0.7), vrand(0.8, 1.3), 0.3);
+    if (w.t > w.life - 1.5) w.root.position.y -= dt * 1.6; // sinks out of sight
+    if (w.t >= w.life) { ARMY.scene.remove(w.root); ARMY.wrecks.splice(i, 1); }
+  }
+}
+// the light of burning wrecks, for uploadLights
+function armyLights(out) {
+  for (const w of ARMY.wrecks) {
+    const b = w.down ? Math.max(0, 1 - w.t / Math.max(1, w.life - 2)) : 1;
+    if (b > 0.05) out.push([w.x, (w.down ? 2 : w.y) + 1, w.z, 11, 1.0 * b, 0.42 * b, 0.12 * b]);
+  }
+}
+// searchlights once night falls: on the monster while a helicopter waits, ahead of it on a pass
+function syncBeams() {
+  const beam = Math.max(0, Math.min(1, (SHARED.uNight.value - 0.25) / 0.35));
+  ARMY.beamMat.uniforms.uBeam.value = beam;
+  for (const h of ARMY.helis) {
+    h.beam.visible = beam > 0.01;
+    if (!h.beam.visible) continue;
+    let tx, tz;
+    if (h.st === 'rest') { tx = M.x + Math.sin(state.t * 1.3 + h.x) * 4; tz = M.z + Math.cos(state.t * 1.1 + h.z) * 4; }
+    else { tx = h.x + h.dx * 10; tz = h.z + h.dz * 10; }
+    let ddx = tx - h.x, ddz = tz - h.z, dd = Math.hypot(ddx, ddz);
+    if (dd > 45) { tx = h.x + ddx / dd * 45; tz = h.z + ddz / dd * 45; }
+    const sy = h.y - 1.4;
+    _va.set(tx - h.x, -sy, tz - h.z);
+    const L = _va.length(); _va.divideScalar(L);
+    h.beam.position.set(h.x, sy, h.z);
+    h.beam.quaternion.setFromUnitVectors(_down, _va);
+    h.beam.scale.set(L * 0.2, L, L * 0.2);
+    fxNow('spot', tx, 0.2, tz, L * 0.25, 1.0, 0.95, 0.78, 1, 0.6 * beam, 0);
+  }
 }
 
 // ---- drawing: soldiers are instanced parts ---------------------------------------------------------------------------------------------------------------------
@@ -433,6 +508,7 @@ function syncArmy() {
     }
   }
   for (let p = 0; p < SOLDIER_PARTS.length; p++) ARMY.sm[p].instanceMatrix.needsUpdate = true;
+  syncBeams();
   const pulse = 0.7 + 0.3 * Math.sin(state.t * 14);
   ARMY.markMat.uniforms.uAlpha.value = 0.45 + 0.2 * pulse;
 }

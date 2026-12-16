@@ -119,8 +119,11 @@ function buildCityOnce(scene) {
 function buildGround(scene) {
   const groundMat = ps1Mat({ mat: 5, base: [1, 1, 1], texel: 8 });
   const ground = new THREE.Mesh(makeBox(400, 1.6, 280, 2), groundMat);
-  ground.position.set(0, -0.8, -62); // top face at y = 0, the quay edge at z = 78
+  ground.position.set(0, -0.86, -62); // its sides make the quay wall; the quay edge at z = 78
   scene.add(ground);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(400, 280, 100, 70), groundMat);
+  top.rotation.x = -Math.PI / 2; top.position.set(0, 0, -62); // the top at y = 0, a vertex every 4 units
+  scene.add(top);
   const grassMat = ps1Mat({ mat: 6, base: [1, 1, 1], texel: 8, offset: true });
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), grassMat);
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.04, 0);
@@ -255,7 +258,7 @@ function settleColumns() {
     for (let iy = 0; iy < b.ny; iy++) {
       const bl = b.grid[(iy * b.nz + k.iz) * b.nx + k.ix];
       if (!bl.alive) { if (gapY < 0) gapY = iy; }
-      else if (gapY >= 0) killBlock(bl, 'fall', 0, 0, 0, 0.10 + (iy - gapY) * 0.06 + rng() * 0.12);
+      else if (gapY >= 0) killBlock(bl, 'fall', 0, 0, 0, 0.10 + (iy - gapY) * 0.06 + vrng() * 0.12);
     }
   }
   G.noSettle = false;
@@ -280,9 +283,9 @@ function hitBlocks(cx, cy, cz, r, dmg, o) {
     if (bl.hp <= 0) {
       let tx = o.dx || 0, tz = o.dz || 0;
       if (o.radial) { const d = Math.sqrt(dx * dx + dz * dz) || 1; tx = tx * 0.4 + dx / d; tz = tz * 0.4 + dz / d; }
-      killBlock(bl, o.cause, tx, tz, (o.speed || 10) * (0.6 + 0.8 * rng()), 0);
+      killBlock(bl, o.cause, tx, tz, (o.speed || 10) * (0.6 + 0.8 * vrng()), 0);
       killed++;
-    } else { darken(bl, 0.78); hurt++; if (bl.mat === 2 && rng() < 0.4) puffDust(bl.x, bl.y, bl.z, 0.6); }
+    } else { darken(bl, 0.78); hurt++; if (bl.mat === 2 && vrng() < 0.4) puffDust(bl.x, bl.y, bl.z, 0.6); }
   }
   if (killed || o.settle !== false) settleColumns();
   return killed + hurt * 0;
@@ -301,7 +304,7 @@ function updateFire(dt) {
     const bl = burning[k];
     if (!bl.alive) { burning.splice(k, 1); continue; }
     bl.burn -= dt;
-    if (bl.burn <= 0) { burning.splice(k, 1); G.curCause = 'fire'; killBlock(bl, 'fire', 0, 0, 0, 0.05 + rng() * 0.3); }
+    if (bl.burn <= 0) { burning.splice(k, 1); G.curCause = 'fire'; killBlock(bl, 'fire', 0, 0, 0, 0.05 + vrng() * 0.3); }
   }
   // it jumps to near wooden blocks; and now and then an ember lands further off
   G.fireClock += dt;
@@ -326,19 +329,11 @@ function updateFire(dt) {
           const t = CITY.blocks[Math.floor(rng() * CITY.blocks.length)];
           if (!t.alive || t.mat !== 1 || t.burn > 0) continue;
           const dx = s.x - t.x, dz = s.z - t.z;
-          if (dx * dx + dz * dz < R3) { ignite(t); puff(2, s.x, s.y + 2, s.z, (t.x - s.x) * 1.5, 7, (t.z - s.z) * 1.5, 0.7, 0.5, 0.3, 1, 0.8, 0.3, -14, 0.1); break; }
+          if (dx * dx + dz * dz < R3) { ignite(t); fx('ember', s.x, s.y + 2, s.z, (t.x - s.x) * 1.5, 7, (t.z - s.z) * 1.5, 0.9, 0.45, 0.3); break; }
         }
       }
     }
   }
-  // flames and smoke over burning blocks
-  const n = Math.min(burning.length, 160);
-  for (let k = 0; k < n; k++) {
-    const bl = burning[(k + (G.fireTick | 0)) % burning.length];
-    if (rng() < 0.10) puff(1, bl.x + (rng() - 0.5) * 1.6, bl.y + 1 + rng(), bl.z + (rng() - 0.5) * 1.6, (rng() - 0.5), 3.5 + rng() * 3, (rng() - 0.5), 0.55 + rng() * 0.4, 1.7, 0.5, 1.0, 0.45 + rng() * 0.3, 0.1, 2, 0.5);
-    if (rng() < 0.03 && PT.live < 800) puff(0, bl.x + (rng() - 0.5) * 1.5, bl.y + 1.5, bl.z + (rng() - 0.5) * 1.5, (rng() - 0.5) * 1.5, 3.5, (rng() - 0.5) * 1.5, 2.2 + rng(), 1.6, 4.2, 0.20, 0.17, 0.2, 0.5, 0.4);
-  }
-  G.fireTick = (G.fireTick | 0) + 7;
 }
 
 // ---- debris and rubble --------------------------------------------------------------------------------------
@@ -372,30 +367,32 @@ function debSlot() {
 function spawnPiece(x, y, z, vx, vy, vz, size, tr, tg, tb, hold) {
   const i = debSlot();
   DB.x[i] = x; DB.y[i] = y; DB.z[i] = z; DB.vx[i] = vx; DB.vy[i] = vy; DB.vz[i] = vz;
-  DB.rx[i] = rng() * 6.28; DB.ry[i] = rng() * 6.28; DB.rz[i] = rng() * 6.28;
-  DB.vrx[i] = (rng() - 0.5) * 12; DB.vry[i] = (rng() - 0.5) * 12; DB.vrz[i] = (rng() - 0.5) * 12;
+  DB.rx[i] = vrng() * 6.28; DB.ry[i] = vrng() * 6.28; DB.rz[i] = vrng() * 6.28;
+  DB.vrx[i] = vspread(6); DB.vry[i] = vspread(6); DB.vrz[i] = vspread(6);
   DB.sz[i] = size; DB.hold[i] = hold; DB.bounce[i] = 0; DB.flat[i] = 1; DB.st[i] = hold > 0 ? 1 : 2;
   const t = DB.mesh.geometry.attributes.aTint.array, k = i * 4;
-  t[k] = tr; t[k + 1] = tg; t[k + 2] = tb; t[k + 3] = rng();
+  t[k] = tr; t[k + 1] = tg; t[k + 2] = tb; t[k + 3] = vrng();
   DB.mesh.geometry.attributes.aTint.needsUpdate = true;
   DB.dirty = true;
   return i;
 }
 function spawnDebris(bl, c, dx, dz, sp, hold) {
   let vx, vy, vz;
-  const r = rng();
-  if (c === 'punch') { vx = dx * sp + (rng() - 0.5) * 5; vz = dz * sp + (rng() - 0.5) * 5; vy = 4 + r * 9; }
+  const r = vrng();
+  if (c === 'punch') { vx = dx * sp + vspread(2.5); vz = dz * sp + vspread(2.5); vy = 4 + r * 9; }
   else if (c === 'stomp') { vx = dx * sp * 0.9; vz = dz * sp * 0.9; vy = 6 + r * 8; }
   else if (c === 'boom' || c === 'shell') { vx = dx * sp * 1.3; vz = dz * sp * 1.3; vy = 9 + r * 10; }
-  else { vx = (rng() - 0.5) * 3; vz = (rng() - 0.5) * 3; vy = r * 2; }
+  else { vx = vspread(1.5); vz = vspread(1.5); vy = r * 2; }
   let tr = bl.tr * 0.85, tg = bl.tg * 0.85, tb = bl.tb * 0.85;
   if (bl.mat === 3) { tr = 0.62; tg = 0.85; tb = 0.98; }
-  spawnPiece(bl.x, bl.y, bl.z, vx, vy, vz, 1.55 + rng() * 0.5, tr, tg, tb, hold);
-  if (bl.mat === 3) {
-    for (let k = 0; k < 2; k++) puff(2, bl.x, bl.y, bl.z, (rng() - 0.5) * 12 + dx * sp * 0.5, 3 + rng() * 9, (rng() - 0.5) * 12 + dz * sp * 0.5, 0.7 + rng() * 0.5, 0.45, 0.2, 0.8, 0.95, 1.0, -26, 0.1);
+  spawnPiece(bl.x, bl.y, bl.z, vx, vy, vz, 1.55 + vrng() * 0.5, tr, tg, tb, hold);
+  if (bl.mat === 3) { // glass: glints that catch the light, a shard or two
+    for (let k = 0; k < 3; k++) fx('glint', bl.x, bl.y, bl.z, vspread(6) + dx * sp * 0.5, vrand(3, 12), vspread(6) + dz * sp * 0.5, vrand(0.6, 1.1), 0.42, 0.25);
+    if (vrng() < 0.6) fx('chip', bl.x, bl.y, bl.z, vspread(5) + dx * sp * 0.4, vrand(4, 10), vspread(5) + dz * sp * 0.4, 1.2, 0.4, 0.4, 0.62, 0.86, 1.0);
   } else if (c === 'punch' || c === 'stomp' || c === 'boom' || c === 'shell') {
-    if (rng() < 0.5) puffDust(bl.x, bl.y, bl.z, 1);
-  } else if (rng() < 0.15) puffDust(bl.x, bl.y, bl.z, 0.7);
+    if (vrng() < 0.5) puffDust(bl.x, bl.y, bl.z, 1);
+    if (vrng() < 0.35) fx('chip', bl.x, bl.y, bl.z, vx * 0.8 + vspread(3), vy + 2, vz * 0.8 + vspread(3), 1.1, 0.35, 0.35, tr, tg, tb);
+  } else if (vrng() < 0.15) puffDust(bl.x, bl.y, bl.z, 0.7);
 }
 function updateDebris(dt) {
   for (let i = 0; i < DN; i++) {
@@ -411,7 +408,7 @@ function updateDebris(dt) {
       if (DB.z[i] > 80) { DB.st[i] = 0; hideDebris(i); continue; } // fell in the sea
       if (DB.vy[i] < -7 && DB.bounce[i] < 2) {
         DB.vy[i] = -DB.vy[i] * 0.28; DB.vx[i] *= 0.55; DB.vz[i] *= 0.55; DB.vrx[i] *= 0.5; DB.vry[i] *= 0.5; DB.vrz[i] *= 0.5; DB.bounce[i]++;
-        if (rng() < 0.4) puffDust(DB.x[i], 0.5, DB.z[i], 0.9);
+        if (vrng() < 0.4) puffDust(DB.x[i], 0.5, DB.z[i], 0.9);
       } else {
         DB.st[i] = 3; DB.flat[i] = 0.6; DB.rx[i] = Math.round(DB.rx[i] / 1.5708) * 1.5708; DB.rz[i] = Math.round(DB.rz[i] / 1.5708) * 1.5708;
         DB.y[i] = DB.sz[i] * 0.3;
@@ -433,82 +430,6 @@ function syncDebris() {
   if (!DB.dirty) return;
   for (let i = 0; i < DN; i++) { const s = DB.st[i]; if (s === 1 || s === 2) writeDebris(i); }
   DB.mesh.instanceMatrix.needsUpdate = true; DB.dirty = false;
-}
-
-// ---- particles: flat sprites that always face the camera -----------------------------------------------------------
-const PN = 1100;
-const PT = {
-  x: new Float32Array(PN), y: new Float32Array(PN), z: new Float32Array(PN),
-  vx: new Float32Array(PN), vy: new Float32Array(PN), vz: new Float32Array(PN),
-  life: new Float32Array(PN), max: new Float32Array(PN), s0: new Float32Array(PN), s1: new Float32Array(PN),
-  r: new Float32Array(PN), g: new Float32Array(PN), b: new Float32Array(PN), gy: new Float32Array(PN), drag: new Float32Array(PN),
-  ty: new Uint8Array(PN), alive: new Uint8Array(PN), next: 0, live: 0, mesh: null,
-};
-const sprites = []; // one-frame sprites for things that are entities (shots, shells): [x, y, z, size, type, r, g, b]
-function initParticles(scene) {
-  const geo = new THREE.PlaneGeometry(2, 2);
-  const tint = new THREE.InstancedBufferAttribute(new Float32Array(PN * 4), 4); tint.setUsage(THREE.DynamicDrawUsage);
-  const type = new THREE.InstancedBufferAttribute(new Float32Array(PN), 1); type.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('aTint', tint); geo.setAttribute('aType', type);
-  const mesh = new THREE.InstancedMesh(geo, particleMat(), PN);
-  mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.renderOrder = 5;
-  scene.add(mesh); PT.mesh = mesh;
-}
-function clearParticles() { PT.alive.fill(0); PT.live = 0; sprites.length = 0; }
-// ty: 0 smoke or dust, 1 flame, 2 spark or shard, 3 fireball, 4 water
-function puff(ty, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, gy, drag) {
-  let i = -1;
-  for (let k = 0; k < PN; k++) { const j = (PT.next + k) % PN; if (!PT.alive[j]) { i = j; break; } }
-  if (i < 0) return;
-  PT.next = (i + 1) % PN; PT.alive[i] = 1; PT.live++;
-  PT.x[i] = x; PT.y[i] = y; PT.z[i] = z; PT.vx[i] = vx; PT.vy[i] = vy; PT.vz[i] = vz;
-  PT.life[i] = life; PT.max[i] = life; PT.s0[i] = s0; PT.s1[i] = s1; PT.r[i] = r; PT.g[i] = g; PT.b[i] = b; PT.gy[i] = gy; PT.drag[i] = drag; PT.ty[i] = ty;
-}
-let _dustBudget = 0;
-function puffDust(x, y, z, k) {
-  if (_dustBudget <= 0) return;
-  _dustBudget--;
-  puff(0, x + (rng() - 0.5), y, z + (rng() - 0.5), (rng() - 0.5) * 3, 1 + rng() * 3, (rng() - 0.5) * 3, 1.0 + rng() * 1.1, 1.8 * k, 4.8 * k, 0.60, 0.50, 0.46, 0, 0.9);
-}
-function updateParticles(dt) {
-  _dustBudget = 70;
-  for (let i = 0; i < PN; i++) {
-    if (!PT.alive[i]) continue;
-    PT.life[i] -= dt;
-    if (PT.life[i] <= 0) { PT.alive[i] = 0; PT.live--; continue; }
-    PT.vy[i] += PT.gy[i] * dt;
-    const d = Math.max(0, 1 - PT.drag[i] * dt);
-    PT.vx[i] *= d; PT.vz[i] *= d; if (PT.ty[i] !== 2) PT.vy[i] *= d;
-    PT.x[i] += PT.vx[i] * dt; PT.y[i] += PT.vy[i] * dt; PT.z[i] += PT.vz[i] * dt;
-    if (PT.y[i] < 0.2 && PT.ty[i] === 2) { PT.y[i] = 0.2; PT.vy[i] *= -0.3; }
-  }
-}
-function syncParticles() {
-  const mesh = PT.mesh, m = mesh.instanceMatrix.array, t = mesh.geometry.attributes.aTint.array, ty = mesh.geometry.attributes.aType.array;
-  let n = 0;
-  for (let i = 0; i < PN && n < PN; i++) {
-    if (!PT.alive[i]) continue;
-    const u = 1 - PT.life[i] / PT.max[i];
-    const s = PT.s0[i] + (PT.s1[i] - PT.s0[i]) * u;
-    const a = Math.min(1, (1 - u) * 1.7);
-    const o = n * 16;
-    m[o] = s; m[o + 1] = 0; m[o + 2] = 0; m[o + 3] = 0; m[o + 4] = 0; m[o + 5] = s; m[o + 6] = 0; m[o + 7] = 0;
-    m[o + 8] = 0; m[o + 9] = 0; m[o + 10] = s; m[o + 11] = 0; m[o + 12] = PT.x[i]; m[o + 13] = PT.y[i]; m[o + 14] = PT.z[i]; m[o + 15] = 1;
-    t[n * 4] = PT.r[i]; t[n * 4 + 1] = PT.g[i]; t[n * 4 + 2] = PT.b[i]; t[n * 4 + 3] = a;
-    ty[n] = PT.ty[i];
-    n++;
-  }
-  for (let k = 0; k < sprites.length && n < PN; k++, n++) {
-    const sp = sprites[k], o = n * 16, s = sp[3];
-    m[o] = s; m[o + 1] = 0; m[o + 2] = 0; m[o + 3] = 0; m[o + 4] = 0; m[o + 5] = s; m[o + 6] = 0; m[o + 7] = 0;
-    m[o + 8] = 0; m[o + 9] = 0; m[o + 10] = s; m[o + 11] = 0; m[o + 12] = sp[0]; m[o + 13] = sp[1]; m[o + 14] = sp[2]; m[o + 15] = 1;
-    t[n * 4] = sp[5]; t[n * 4 + 1] = sp[6]; t[n * 4 + 2] = sp[7]; t[n * 4 + 3] = 1;
-    ty[n] = sp[4];
-  }
-  sprites.length = 0;
-  mesh.count = n;
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.geometry.attributes.aTint.needsUpdate = true; mesh.geometry.attributes.aType.needsUpdate = true;
 }
 
 // ---- the blocks' buffers, once per drawing -----------------------------------------------------------------------------

@@ -2,7 +2,8 @@
 // Aplasta Ciudad: the monster, the round, the camera, the HUD and the screens.
 // The look is ps1.js, the city city.js, the army army.js; index.html keeps the test hooks.
 
-const HX = { acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { n: 0, t: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9 };
+const HX = { acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { n: 0, t: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9,
+  hpShow: 100, cityFlash: 0, lastCity: 0, multPop: 0, lastMult: 1, introB: 0, screenT: 0, trail: [] };
 let M = null, worldReady = false, worldScene = null, camera = null, monster = null;
 const cam = { yaw: Math.PI, pitch: 0.42, tx: 0, ty: 9, tz: 86, pos: [0, 20, 120], prev: [0, 20, 120], look: [0, 8, 86], lprev: [0, 8, 86], shx: 0, shy: 0, shz: 0, fov: 0 };
 let uiT = 0, calm = false; // calm: the camera shakes a quarter as much (V)
@@ -44,7 +45,8 @@ function initWorld() {
 }
 function newMonster() {
   return { x: 0, z: 86, y: -18, yaw: Math.PI, vx: 0, vz: 0, hp: tune.monsterHp, rage: tune.rageStart, act: null, actT: 0, arm: 0, hitDone: false, stompCd: 0,
-    bufJ: 0, bufS: 0, breathing: false, aim: tune.breathPitch, phase: 0, speed: 0, hurtT: 0, dead: false, deadT: 0, px: 0, pz: 0, pyaw: Math.PI, splash: 0, empty: false, wasBreathing: false };
+    bufJ: 0, bufS: 0, breathing: false, aim: tune.breathPitch, phase: 0, speed: 0, hurtT: 0, dead: false, deadT: 0, px: 0, pz: 0, pyaw: Math.PI, splash: 0, empty: false, wasBreathing: false,
+    stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1] };
 }
 
 // ---- sound: all synthesised, all guarded (tests may inject their own audio context) --------------------------------------
@@ -90,6 +92,9 @@ function sfx(name, v) {
       case 'hit': tone(240, 0.04, 'square', 0.06 * v); break;
       case 'empty': tone(190, 0.1, 'square', 0.1 * v); break;
       case 'roar': thump(110, 55, 1.0, 0.8 * v); noiseBurst(1.1, 0.5 * v, 900); tone(70, 0.9, 'sawtooth', 0.2 * v); break;
+      case 'step': thump(58, 26, 0.32, 0.42 * v); noiseBurst(0.16, 0.10 * v, 280); break;
+      case 'splash': noiseBurst(0.9, 0.5 * v, 1500, 180); thump(80, 30, 0.5, 0.4 * v); break;
+      case 'collapse': thump(62, 20, 1.2, 0.75 * v); noiseBurst(1.4, 0.5 * v, 450); break;
       case 'win': [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'square', 0.12), i * 130)); break;
       case 'lose': [330, 262, 196, 130].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'sawtooth', 0.14), i * 190)); break;
       default: break;
@@ -141,7 +146,7 @@ function hurtMonster(a, why) {
   if (M.dead || state.ending === 'win') return;
   M.hp = Math.max(0, M.hp - a);
   HX.hurtT = a >= 5 ? 0.35 : 0.12; M.hurtT = Math.max(M.hurtT, 0.25);
-  if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); }
+  if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); M.flinchT = 0.35; }
   else if (state.t - HX.lastHit > 0.12) { sfx('hit', 0.5); HX.lastHit = state.t; }
 }
 
@@ -151,6 +156,8 @@ function resetRun() {
   M = newMonster();
   resetCity(); resetArmy();
   HX.banner = null; HX.popups.length = 0; HX.combo.n = 0; HX.combo.t = 0; HX.hurtT = 0; HX.blackT = 0;
+  HX.hpShow = tune.monsterHp; HX.cityFlash = 0; HX.lastCity = 0; HX.multPop = 0; HX.lastMult = 1; HX.introB = 0; HX.trail.length = 0;
+  vreset(seed);
   cam.yaw = Math.PI; cam.pitch = tune.camPitch; cam.tx = M.x + Math.sin(cam.yaw) * 9; cam.ty = 9; cam.tz = M.z + Math.cos(cam.yaw) * 9;
   computeCamera(); cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice();
   SHARED.uBlackAmt.value = 0;
@@ -165,12 +172,14 @@ function newState() { // what tests read: small, plain and JSON-safe
 // ---- input to the monster ------------------------------------------------------------------------------------------------
 function control(dt, ctl) {
   const m = M;
-  let ix = 0, iz = 0;
-  if (ctl) { ix = (down.has('KeyD') ? 1 : 0) - (down.has('KeyA') ? 1 : 0); iz = (down.has('KeyW') ? 1 : 0) - (down.has('KeyS') ? 1 : 0); }
+  let ix = 0, iz = 0, amt = 1;
+  if (ctl) {
+    ix = (down.has('KeyD') ? 1 : 0) - (down.has('KeyA') ? 1 : 0); iz = (down.has('KeyW') ? 1 : 0) - (down.has('KeyS') ? 1 : 0);
+  }
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   let wx = sy * iz - cy * ix, wz = cy * iz + sy * ix;
   const len = Math.hypot(wx, wz), busy = m.act !== null;
-  const cap = tune.walkSpeed * (busy ? 0.25 : m.breathing ? 0.6 : 1);
+  const cap = tune.walkSpeed * (busy ? 0.25 : m.breathing ? 0.6 : 1) * amt;
   let tvx = 0, tvz = 0;
   if (len > 0) {
     wx /= len; wz /= len;
@@ -196,33 +205,39 @@ function startStomp() {
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' });
 }
 function doPunch() {
-  const m = M, fx = Math.sin(m.yaw), fz = Math.cos(m.yaw);
-  const cx = m.x + fx * tune.punchReach, cz = m.z + fz * tune.punchReach, cy = tune.punchHeight;
+  const m = M, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
+  const cx = m.x + fwx * tune.punchReach, cz = m.z + fwz * tune.punchReach, cy = tune.punchHeight;
   const before = G.destroyed;
-  hitBlocks(cx, cy, cz, tune.punchRadius, tune.punchDamage, { cause: 'punch', dx: fx, dz: fz, speed: 17 });
-  const n = meleeArmy(cx, cz, tune.punchRadius + 1.2, fx, fz, 'punch');
+  hitBlocks(cx, cy, cz, tune.punchRadius, tune.punchDamage, { cause: 'punch', dx: fwx, dz: fwz, speed: 17 });
+  const n = meleeArmy(cx, cz, tune.punchRadius + 1.2, fwx, fwz, 'punch');
   const dk = G.destroyed - before;
   if (dk > 0 || n > 0) {
     G.shake = Math.max(G.shake, 0.3 + Math.min(0.4, dk * 0.02));
     if (dk > 3 || n > 0) G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60));
     sfx('punchHit', 0.8);
     for (let k = 0; k < 4; k++) puffDust(cx, cy - 1, cz, 1.3);
+    fx('flash', cx, cy, cz, 0, 0, 0, 0.1, 1.6, 3.4);
+    fxSparks(cx, cy, cz, 7, 12);
   } else { G.shake = Math.max(G.shake, 0.08); }
 }
 function doStomp() {
-  const m = M, fx = Math.sin(m.yaw), fz = Math.cos(m.yaw);
-  const cx = m.x + fx * 3, cz = m.z + fz * 3;
+  const m = M, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
+  const cx = m.x + fwx * 3, cz = m.z + fwz * 3;
   hitBlocks(cx, 0, cz, tune.stompRadius, tune.stompDamage, { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight, radial: true, speed: 13 });
   meleeArmy(cx, cz, tune.stompRadius, 0, 0, 'stomp');
   G.shake = Math.max(G.shake, 0.9); G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60 * 1.5));
   sfx('stomp');
-  // a ring of dust running out over the ground
+  // a ring of dust running out over the ground, a ring of force, cracks left in the street
   const R = tune.stompRadius;
-  for (let k = 0; k < 30; k++) {
-    const a = k / 30 * 6.283 + rng() * 0.2, sp = R / 0.5 * (0.7 + 0.5 * rng());
-    puff(0, cx + Math.cos(a) * 2, 0.8, cz + Math.sin(a) * 2, Math.cos(a) * sp, 1 + rng() * 2, Math.sin(a) * sp, 0.55 + rng() * 0.4, 1.4, 4.2, 0.62, 0.52, 0.46, 0, 2.2);
+  for (let k = 0; k < 20; k++) {
+    const a = k / 20 * 6.283 + vrng() * 0.2, sp = R / 0.5 * vrand(0.7, 1.2);
+    fx('dust', cx + Math.cos(a) * 2, 0.8, cz + Math.sin(a) * 2, Math.cos(a) * sp, vrand(1, 3), Math.sin(a) * sp, vrand(0.55, 0.95), 1.3, 3.4);
   }
-  for (let k = 0; k < 10; k++) puff(2, cx, 0.5, cz, (rng() - 0.5) * 20, 5 + rng() * 9, (rng() - 0.5) * 20, 0.7, 0.4, 0.2, 0.8, 0.7, 0.55, -26, 0.1);
+  fx('ring', cx, 0.12, cz, 0, 0, 0, 0.5, 1.5, R * 1.2);
+  fx('shock', cx, 0.14, cz, 0, 0, 0, 0.28, 1, R * 0.95);
+  fx('cracks', cx, 0.08, cz, 0, 0, 0, 22, R * 0.55, R * 0.6);
+  for (let k = 0; k < 10; k++) fx('chip', cx + vspread(2), 0.5, cz + vspread(2), vspread(10), vrand(5, 14), vspread(10), 0.9, 0.35, 0.3);
+  m.squashT = 0.3;
 }
 function breath(dt, ctl) {
   const m = M;
@@ -231,8 +246,8 @@ function breath(dt, ctl) {
     if (!m.wasBreathing) { HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); }
     m.breathing = true; m.wasBreathing = true;
     m.rage = Math.max(0, m.rage - tune.breathCost * dt);
-    const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw);
-    const mx = m.x + fx * 4.4, my = m.y + 15.0, mz = m.z + fz * 4.4;
+    const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
+    const mx = m.x + fwx * 4.4, my = m.y + 15.0, mz = m.z + fwz * 4.4;
     // aim: up at a helicopter in front of the monster, otherwise down at the roofs
     let pitch = tune.breathPitch, best = 1e9, chase = false;
     for (const h of ARMY.helis) {
@@ -240,12 +255,9 @@ function breath(dt, ctl) {
       if ((a < 1.4 || hd < 6) && Math.hypot(hd, h.y - my) < tune.breathRange * 1.5 && hd < best) { best = hd; chase = true; pitch = clamp(Math.atan2(h.y - my, Math.max(hd, 0.5)), -0.3, 1.3); }
     }
     m.aim += (pitch - m.aim) * Math.min(1, dt * (chase ? 12 : 5));
-    const cp = Math.cos(m.aim), dx = cp * fx, dy = Math.sin(m.aim), dz = cp * fz;
-    for (let k = 0; k < 3; k++) {
-      const sp = 20 + rng() * 7, sx = (rng() - 0.5) * 3, sy = (rng() - 0.5) * 3, sz = (rng() - 0.5) * 3;
-      puff(1, mx + (rng() - 0.5) * 0.8, my + (rng() - 0.5) * 0.6, mz + (rng() - 0.5) * 0.8, dx * sp + sx, dy * sp + sy, dz * sp + sz, 0.5 + rng() * 0.25, 1.1, 3.4, 1.0, 0.5 + rng() * 0.35, 0.08, 1.5, 1.0);
-    }
-    if (rng() < 0.3) puff(0, mx + dx * 8, my + dy * 8, mz + dz * 8, dx * 6, 2 + rng() * 2, dz * 6, 1.2, 1.5, 4, 0.25, 0.2, 0.2, 1, 0.5);
+    const cp = Math.cos(m.aim), dx = cp * fwx, dy = Math.sin(m.aim), dz = cp * fwz;
+    fxFlameJet(mx, my, mz, dx, dy, dz, tune.breathRange);
+    m.mouth[0] = mx; m.mouth[1] = my; m.mouth[2] = mz; m.fdir[0] = dx; m.fdir[1] = dy; m.fdir[2] = dz;
     flameArmy(mx, my, mz, dx, dy, dz, tune.breathRange, tune.breathAngle, dt);
     // heat on the blocks in the cone: wood catches, glass shatters
     const cosA = Math.cos(tune.breathAngle), R2 = tune.breathRange * tune.breathRange;
@@ -257,7 +269,7 @@ function breath(dt, ctl) {
       if (d2 < R2 && d2 > 0.01) { const d = Math.sqrt(d2); inCone = (vx * dx + vy * dy + vz * dz) / d >= cosA - 0.08; }
       if (inCone) {
         if (bl.mat === 1) { bl.heat += dt; if (bl.heat > 0.12) ignite(bl); }
-        else if (bl.mat === 3) { bl.heat += dt; if (bl.heat > tune.breathGlassTime) killBlock(bl, 'fire', fx, fz, 5, 0); }
+        else if (bl.mat === 3) { bl.heat += dt; if (bl.heat > tune.breathGlassTime) killBlock(bl, 'fire', fwx, fwz, 5, 0); }
         else if (rng() < 0.015) darken(bl, 0.96);
       } else if (bl.heat > 0) bl.heat = Math.max(0, bl.heat - dt * 0.8);
     }
@@ -274,6 +286,11 @@ function breath(dt, ctl) {
 // ---- buildings, score, the end ----------------------------------------------------------------------------------------------
 function onBuildingDown(b) {
   const mine = PLAYER_CAUSES[b.lastCause] === 1;
+  const sz = Math.min(1.6, 0.6 + b.total / 40);
+  for (let k = 0; k < 12; k++) fx('dust', b.cx + vspread(5), vrand(0.5, 3), b.cz + vspread(5), vspread(5), vrand(1, 3), vspread(5), vrand(1.3, 2.2), 1.8 * sz, 5.2 * sz);
+  fx('ring', b.cx, 0.12, b.cz, 0, 0, 0, 0.7, 3, 12 * sz);
+  sfx('collapse', Math.min(1, 0.4 + b.total / 60));
+  if (mine && b.total >= 18) startRoar(0.8);
   if (mine) {
     const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total);
     M.hp = Math.min(tune.monsterHp, M.hp + heal * tune.monsterHp / 100);
@@ -335,7 +352,7 @@ function checkEnd(dt) {
     }
   } else {
     HX.endT -= dt;
-    if (HX.endT <= 0) scene = st.ending === 'win' ? 'results' : 'over';
+    if (HX.endT <= 0) { scene = st.ending === 'win' ? 'results' : 'over'; HX.screenT = uiT; }
   }
 }
 function mirror() {
@@ -356,18 +373,47 @@ function computeCamera() {
 function updateCamera(dt) {
   const ay = (down.has('ArrowLeft') ? 1 : 0) - (down.has('ArrowRight') ? 1 : 0), ap = (down.has('ArrowDown') ? 1 : 0) - (down.has('ArrowUp') ? 1 : 0);
   cam.yaw += ay * 2.2 * dt; cam.pitch = clamp(cam.pitch + ap * 1.1 * dt, 0.12, 1.25);
+  if (state.ending) { cam.yaw += dt * 0.45; cam.pitch += (0.42 - cam.pitch) * Math.min(1, dt); } // the end: a slow turn round the monster
   const k = 1 - Math.exp(-8 * dt);
   // aim a little ahead of the monster, so it sits low in the picture and does not hide what it hits
   const ax = M.x + Math.sin(cam.yaw) * 9, az = M.z + Math.cos(cam.yaw) * 9;
   cam.tx += (ax - cam.tx) * k; cam.tz += (az - cam.tz) * k; cam.ty = 9 + Math.min(0, M.y) * 0.4;
   G.shake *= Math.exp(-5 * dt); if (G.shake < 0.01) G.shake = 0;
   const s = G.shake * tune.shake * 1.7 * (calm ? 0.25 : 1);
-  cam.shx = (rng() - 0.5) * s; cam.shy = (rng() - 0.5) * s; cam.shz = (rng() - 0.5) * s;
+  cam.shx = vspread(s / 2); cam.shy = vspread(s / 2); cam.shz = vspread(s / 2);
   computeCamera();
+  // the opening shot: low on the quay, looking up at the monster as it rises, then swinging round behind it
+  if (HX.introB < 1) {
+    HX.introB = Math.max(HX.introB, clamp((state.t - 1.5) / 1.5, 0, 1));
+    if (M.speed > 2 && state.t > 0.4) HX.introB = Math.min(1, HX.introB + dt * 2.5); // walking cuts it short
+    const b = HX.introB * HX.introB * (3 - 2 * HX.introB);
+    const angI = M.yaw + 0.38, angN = Math.atan2(cam.pos[0] - M.x, cam.pos[2] - M.z);
+    const ang = angI + angDiff(angI, angN) * b, r = lerp(24, Math.hypot(cam.pos[0] - M.x, cam.pos[2] - M.z), b);
+    cam.pos = [M.x + Math.sin(ang) * r, lerp(2.6, cam.pos[1], b), M.z + Math.cos(ang) * r];
+    cam.look = [lerp(M.x, cam.look[0], b), lerp(M.y + 12.5, cam.look[1], b), lerp(M.z, cam.look[2], b)];
+  }
 }
-function splashes(x, z, n) {
-  for (let k = 0; k < n; k++) { const a = rng() * 6.283, sp = 4 + rng() * 9; puff(4, x + Math.cos(a) * 3, 0, z + Math.sin(a) * 3, Math.cos(a) * sp, 6 + rng() * 9, Math.sin(a) * sp, 0.9 + rng() * 0.5, 1.2, 0.6, 0.8, 0.9, 1.0, -22, 0.2); }
+// a foot comes down: dust or water, a small shake, a thud
+function footstep(side) {
+  const m = M, s = side ? 1 : -1, x = m.x + Math.cos(m.yaw) * 1.8 * s, z = m.z - Math.sin(m.yaw) * 1.8 * s;
+  fxStep(x, z, z > 78.5);
+  G.shake = Math.max(G.shake, tune.stepShake);
+  sfx('step', 0.55);
 }
+function startRoar(v) {
+  const m = M;
+  if (m.roarCd > 0 || m.dead || state.ending) return;
+  m.roarT = 1.25; m.roarCd = 6;
+  sfx('roar', v || 1);
+  G.shake = Math.max(G.shake, 0.45);
+}
+// the end screens stay alive: the fires keep burning and the camera keeps turning
+function endScreenTick(dt) {
+  cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice();
+  cam.yaw += dt * 0.12; computeCamera();
+  fireVisuals(); updateParticles(dt); updateWrecks(dt);
+}
+function splashes(x, z, n) { fxSplash(x, z, n); }
 function updatePlay(dt) {
   if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
   if (pressed('KeyR')) { reset(); scene = 'play'; return; }
@@ -385,12 +431,21 @@ function updatePlay(dt) {
   }
   st.t += dt;
   m.bufJ -= dt; m.bufS -= dt; m.stompCd -= dt; m.hurtT = Math.max(0, m.hurtT - dt);
+  m.roarT = Math.max(0, m.roarT - dt); m.roarCd -= dt; m.flinchT = Math.max(0, m.flinchT - dt); m.squashT = Math.max(0, m.squashT - dt);
+  m.blinkT -= dt; if (m.blinkT < -0.13) m.blinkT = vrand(2.2, 5);
+  if (m.roarT > 0.25 && vrng() < 0.5) { // a roar's hot breath in the air
+    const fx0 = Math.sin(m.yaw), fz0 = Math.cos(m.yaw);
+    fx('steam', m.x + fx0 * 4.6, m.y + 15.2, m.z + fz0 * 4.6, fx0 * 4 + vspread(1), vrand(1.5, 3), fz0 * 4 + vspread(1), vrand(0.8, 1.2), 0.8, 2.6);
+  }
   // the rise from the sea, at the pier
   m.y = -18 * (1 - ease3(st.t / 2.4));
-  if (m.splash === 0 && st.t > 0.05) { m.splash = 1; splashes(m.x, m.z, 26); sfx('roar'); G.shake = 0.6; }
-  if (m.splash === 1 && st.t > 0.9) { m.splash = 2; splashes(m.x, m.z, 18); }
+  if (m.splash === 0 && st.t > 0.05) { m.splash = 1; splashes(m.x, m.z, 26); sfx('splash'); G.shake = 0.6; }
+  if (m.splash === 1 && st.t > 0.9) { m.splash = 2; splashes(m.x, m.z, 18); sfx('splash', 0.6); }
   if (m.splash === 2 && st.t > 1.7) { m.splash = 3; splashes(m.x, m.z, 14); G.shake = 0.5; }
+  if (m.splash === 3 && st.t > 2.45) { m.splash = 4; startRoar(1); }
   control(dt, ctl);
+  const si = Math.floor(m.phase / Math.PI);
+  if (si !== m.stepIdx) { m.stepIdx = si; if (m.speed > 2.5 && m.y > -2 && !m.dead) footstep(si & 1); }
   if (ctl && m.act === null) {
     if (m.bufJ > 0) startPunch(); else if (m.bufS > 0 && m.stompCd <= 0) startStomp();
   }
@@ -405,7 +460,8 @@ function updatePlay(dt) {
   }
   breath(dt, ctl);
   if (m.dead) m.deadT += dt;
-  updateFire(dt); settleColumns(); updateBuildings(dt);
+  updateFire(dt); fireVisuals(); settleColumns(); updateBuildings(dt);
+  if (m.rage >= 99.5 && !m.rageFull) { m.rageFull = true; startRoar(0.7); } else if (m.rage < 90) m.rageFull = false;
   updateDebris(dt); updateParticles(dt);
   updateArmy(dt); settleColumns();
   scoring(dt);
@@ -418,10 +474,16 @@ function updatePlay(dt) {
   ambience(true, m.breathing);
   checkEnd(dt);
   mirror();
+  // what the HUD eases toward: the health bar's white tail, a flash when the city drops, the multiplier's pop
+  HX.hpShow = M.hp > HX.hpShow ? M.hp : Math.max(M.hp, HX.hpShow - dt * 30);
+  if (st.city > HX.lastCity + 0.4) HX.cityFlash = 0.35;
+  HX.lastCity = st.city; HX.cityFlash = Math.max(0, HX.cityFlash - dt);
+  const mu = comboMult(); if (mu > HX.lastMult) HX.multPop = 0.6;
+  HX.lastMult = mu; HX.multPop = Math.max(0, HX.multPop - dt);
 }
 
 // ---- drawing the world ---------------------------------------------------------------------------------------------------------------
-const _pv = new THREE.Vector3();
+const _pv = new THREE.Vector3(), _fist = new THREE.Vector3(), _eye = new THREE.Vector3();
 const SKIN = { r: 0.50, g: 0.93, b: 0.20 };
 function poseMonster() {
   const m = M, R = monster, a = ALPHA;
@@ -437,6 +499,10 @@ function poseMonster() {
   R.body.rotation.x = 0;
   R.spine.rotation.set(0.14 + idle * 0.02, Math.sin(ph) * 0.12 * walk, 0);
   R.neck.rotation.x = 0.35; R.jaw.rotation.x = 0.05 + (m.breathing ? 0.0 : 0);
+  R.spine.rotation.z = Math.sin(ph) * 0.06 * walk;                               // the weight rolls from foot to foot
+  const br = 1 + 0.025 * Math.sin(uiT * 1.8); R.spine.scale.set(br, 1, br);        // breathing
+  R.neck.rotation.y = Math.sin(uiT * 0.45) * 0.18 * (1 - walk);                    // looking about when still
+  R.head.rotation.z = 0;
   for (let i = 0; i < 2; i++) {
     const s = i === 0 ? 1 : -1;
     R.legs[i].hp.rotation.x = -Math.sin(ph) * 0.62 * walk * s;
@@ -473,6 +539,19 @@ function poseMonster() {
     R.arms[0].sh.rotation.x = -0.6 * lift; R.arms[1].sh.rotation.x = -0.6 * lift;
     R.arms[0].sh.rotation.z = -0.5 * lift; R.arms[1].sh.rotation.z = 0.5 * lift;
   }
+  // a roar: head up, jaw wide, arms out, the head shaking
+  if (m.roarT > 0 && !m.act && !m.breathing && !m.dead) {
+    const u = 1 - m.roarT / 1.25, w = clamp(Math.min(u / 0.18, (1 - u) / 0.25), 0, 1);
+    R.neck.rotation.x = lerp(R.neck.rotation.x, -0.25, w); R.jaw.rotation.x = lerp(R.jaw.rotation.x, 0.95, w);
+    R.spine.rotation.x = lerp(R.spine.rotation.x, -0.16, w);
+    R.head.rotation.z = Math.sin(uiT * 32) * 0.045 * w;
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? -1 : 1;
+      R.arms[i].sh.rotation.z = lerp(R.arms[i].sh.rotation.z, s * 0.75, w);
+      R.arms[i].sh.rotation.x = lerp(R.arms[i].sh.rotation.x, -0.7, w);
+      R.arms[i].el.rotation.x = lerp(R.arms[i].el.rotation.x, -0.9, w);
+    }
+  }
   // fire: the head tips to aim and the jaw opens
   if (m.breathing) {
     R.neck.rotation.x = 0.35 - m.aim * 0.9; R.jaw.rotation.x = 0.7;
@@ -480,6 +559,20 @@ function poseMonster() {
     R.arms[0].sh.rotation.x = 0.4; R.arms[1].sh.rotation.x = 0.4;
   }
   if (m.dead) { const u = clamp(m.deadT / 1.3, 0, 1); R.body.rotation.x = -1.35 * ease3(u); R.body.position.y -= 3 * ease3(u); R.jaw.rotation.x = 0.8; }
+  // a heavy hit knocks the body back; a stomp squashes it
+  if (m.flinchT > 0) { const k = m.flinchT / 0.35; R.spine.rotation.x -= 0.28 * k; R.neck.rotation.x -= 0.2 * k; }
+  const sq = m.squashT > 0 ? m.squashT / 0.3 : 0;
+  R.body.scale.set(1 + 0.07 * sq, 1 - 0.11 * sq, 1 + 0.07 * sq);
+  const blink = m.blinkT < 0 && m.blinkT > -0.13;
+  R.eyes.forEach(e => { e.scale.y = blink ? 0.15 : 1; });
+  // where the fist and the eyes are now: a light trail behind a swing, eyes that glow at night
+  R.root.updateMatrixWorld(true);
+  const pu = m.act === 'punch' ? clamp(tt / tune.punchTime, 0, 1) : 0;
+  if (pu > 0.22 && pu < 0.62) { R.arms[m.arm].el.localToWorld(_fist.set(0, -3.3, 0.6)); HX.trail.push([_fist.x, _fist.y, _fist.z]); if (HX.trail.length > 7) HX.trail.shift(); }
+  else if (HX.trail.length) HX.trail.shift();
+  HX.trail.forEach((p, i) => fxNow('glow', p[0], p[1], p[2], 0.7 + i * 0.12, 1.0, 0.95, 0.75, (i + 1) / HX.trail.length, 0.8));
+  const nt = SHARED.uNight.value, lit = Math.max(nt, m.roarT > 0 ? 1 : 0, m.breathing ? 1 : 0);
+  if (lit > 0.2 && !blink && !m.dead) for (const e of R.eyes) { e.getWorldPosition(_eye); fxNow('glow', _eye.x, _eye.y, _eye.z, 0.75, 1.0, 0.9, 0.35, 1, 0.3 + 0.8 * lit); }
   // hurt: the skin goes white
   const f = m.hurtT > 0 ? Math.min(1, m.hurtT * 4) : 0;
   MM.skin.uniforms.uBase.value.set(lerp(SKIN.r, 1, f), lerp(SKIN.g, 0.45, f), lerp(SKIN.b, 0.4, f));
@@ -500,9 +593,18 @@ function titleCamera() { // a slow look over the city from the sea, before the m
 function renderWorld(showMonster) {
   if (!renderer) return;
   syncBlocks(); syncDebris(); syncArmy();
-  collectSprites(); syncParticles();
+  collectSprites();
   monster.root.visible = showMonster;
   if (showMonster) poseMonster();
+  // the lights of this drawing: the breath (at the mouth and down the flame), burning wrecks, then fx.js's own
+  const given = [];
+  if (showMonster && M.breathing) {
+    const p = M.mouth, d = M.fdir, r = tune.breathRange * 0.5;
+    given.push([p[0], p[1], p[2], 15, 1.5, 0.8, 0.28], [p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r, 22, 1.7, 0.75, 0.22]);
+  }
+  armyLights(given);
+  uploadLights(given);
+  syncParticles();
   SHARED.uTime.value = uiT;
   placeCamera();
   renderer.render(worldScene, camera);
@@ -531,23 +633,39 @@ function topShade(h, a) { // a dark band fading down from the top edge, so title
   gr.addColorStop(0, 'rgba(8,4,16,' + a + ')'); gr.addColorStop(1, 'rgba(8,4,16,0)');
   hud.fillStyle = gr; hud.fillRect(0, 0, RW, h);
 }
+// ?poster=1: no HUD, only the title over the picture, for a clean image of the game (the link's preview)
+function posterMode() { return params.get('poster') === '1'; }
+function drawTitleWord(g, y) { // each letter drops in, then the title bobs as if it floated on the sea
+  const full = 'APLASTA CIUDAD', x0 = Math.floor((RW - textW(full, 4)) / 2);
+  const word = (w, x, bands, i0) => {
+    for (let i = 0; i < w.length; i++) {
+      const k = i0 + i, d = clamp((uiT - 0.1 - k * 0.06) / 0.5, 0, 1);
+      textFx(g, w[i], x + i * 24, y + Math.round(-60 * (1 - ease3(d)) + Math.sin(uiT * 2.6 + k * 0.6) * 1.4 * d), bands, { scale: 4, outline: '#2a0610' });
+    }
+  };
+  word('APLASTA', x0, FX.fire, 0); word('CIUDAD', x0 + textW('APLASTA ', 4), FX.gold, 7);
+}
 function drawPlayHud() {
   const g = hud, st = state, m = M;
+  if (posterMode()) { drawTitleWord(g, 10); return; }
   // health and fury
   panel5(g, 2, 2, 120, 25);
   text5(g, 'VIDA', 5, 6, COL.white);
   const hf = m.hp / tune.monsterHp;
   bar5(g, 38, 5, 80, 7, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : (Math.floor(uiT * 6) % 2 ? COL.red : '#ffffff'));
+  const hx0 = 39 + Math.round(78 * clamp(hf, 0, 1)), hx1 = 39 + Math.round(78 * clamp(HX.hpShow / tune.monsterHp, 0, 1));
+  if (hx1 > hx0) { g.fillStyle = '#ffffff'; g.fillRect(hx0, 6, hx1 - hx0, 5); } // the health just lost, draining away
   text5(g, 'FURIA', 5, 16, COL.orange);
   const full = m.rage >= 99;
   bar5(g, 38, 15, 80, 7, m.rage / 100, m.rage < 20 ? '#c0541a' : full && Math.floor(uiT * 5) % 2 ? COL.yellow : COL.orange);
+  if (full) { g.fillStyle = '#fff2a0'; g.fillRect(39 + Math.floor((uiT * 90) % 75), 16, 3, 5); } // full: a glint runs along it
   if (muted) text5(g, 'SIN SONIDO', 5, 30, COL.gray);
   if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 39 : 30, COL.gray);
   // the clock and the city bar
   panel5(g, 146, 2, 92, 38);
   const left = Math.max(0, tune.roundTime - st.t);
   textFx(g, fmtTime(left), 192, 6, left < 30 && Math.floor(uiT * 4) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
-  bar5(g, 152, 22, 80, 7, st.city / 100, '#e0e0ff', '#222');
+  bar5(g, 152, 22, 80, 7, st.city / 100, HX.cityFlash > 0 && Math.floor(uiT * 20) % 2 ? COL.yellow : '#e0e0ff', '#222');
   g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * tune.winPercent / 100), 20, 1, 11);
   text5(g, 'CIUDAD ' + Math.floor(st.city) + '%', 192, 31, COL.white, { align: 'center' });
   // points and combo
@@ -560,24 +678,31 @@ function drawPlayHud() {
     if (mu > 1) text5(g, 'X' + mu, 378, 31, COL.yellow, { align: 'right' });
     bar5(g, 330, 33, 36, 4, HX.combo.t / tune.comboWindow, COL.yellow, '#222');
   }
+  if (HX.multPop > 0) { // the multiplier goes up: it pops under the score
+    g.globalAlpha = clamp(HX.multPop / 0.3, 0, 1);
+    text5(g, '¡X' + comboMult() + '!', 322, 46 - Math.round(Math.max(0, HX.multPop - 0.45) * 30), COL.yellow, { scale: 2, align: 'center', shadowColor: '#5a1010' });
+    g.globalAlpha = 1;
+  }
   // popups over where the points came from
   for (const p of HX.popups) {
     const s = project(p.x, p.y + p.age * 5, p.z);
     if (!s) continue;
     g.globalAlpha = clamp(1.6 - p.age * 1.2, 0, 1);
     const txt = p.label ? p.label + ' +' + p.val : '+' + p.val + (p.mult > 1 ? ' X' + p.mult : '');
-    text5(g, txt, clamp(s[0], 30, RW - 30), clamp(s[1], 44, RH - 18), p.label ? COL.green : p.mult > 2 ? COL.yellow : COL.white, { align: 'center' });
+    const big = p.val >= 300, hop = p.age < 0.16 ? Math.round((0.16 - p.age) * 40) : 0; // it hops in; the big ones are drawn big
+    text5(g, txt, clamp(s[0], 40, RW - 40), clamp(s[1] - hop, 44, RH - 22), p.label ? COL.green : p.mult > 2 || p.val >= 300 ? COL.yellow : COL.white, { align: 'center', scale: big ? 2 : 1, shadowColor: big ? '#3a1010' : undefined });
     g.globalAlpha = 1;
   }
   // a banner for what is arriving
   if (HX.banner) {
-    const b = HX.banner, a = clamp(b.t / 0.4, 0, 1);
+    const b = HX.banner, a = clamp(b.t / 0.4, 0, 1), off = Math.round((1 - ease3((b.max - b.t) / 0.22)) * -RW); // it slides in
     g.globalAlpha = a;
     const sc = b.text.length > 24 ? 1 : 2, bh = sc * 7 + 10;
-    box5(g, 0, 45, RW, bh, 'rgba(8,4,16,0.66)');
-    g.fillStyle = b.color; g.fillRect(0, 45, RW, 1); g.fillRect(0, 45 + bh - 1, RW, 1);
-    if (sc === 2) textFx(g, b.text, RW / 2, 50, bandsOf(b.color), { scale: 2, align: 'center' });
-    else text5(g, b.text, RW / 2, 50, b.color, { align: 'center' });
+    box5(g, off, 45, RW, bh, 'rgba(8,4,16,0.66)');
+    g.fillStyle = b.color; g.fillRect(off, 45, RW, 1); g.fillRect(off, 45 + bh - 1, RW, 1);
+    if (sc === 2) textFx(g, b.text, RW / 2 + off, 50, bandsOf(b.color), { scale: 2, align: 'center' });
+    else text5(g, b.text, RW / 2 + off, 50, b.color, { align: 'center' });
+    if (b.max - b.t < 0.1) { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0, 45, RW, bh); }
     g.globalAlpha = 1;
   }
   // the controls, always on screen: all of them at the start, the keys that matter afterwards
@@ -593,6 +718,11 @@ function drawPlayHud() {
   else if (inputMode === 'pad') text5(g, 'START PAUSA  SELECT REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   // a hit on the monster: the edges go red
   if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(0, 0, RW, 3); g.fillRect(0, RH - 3, RW, 3); g.fillRect(0, 0, 3, RH); g.fillRect(RW - 3, 0, 3, RH); }
+  // low on health: the edges beat red like a heart
+  if (hf < 0.3 && !st.ending) {
+    const beat = Math.pow(Math.max(0, Math.sin(uiT * 6.5)), 6);
+    if (beat > 0.05) { const w = 2 + Math.round(4 * beat); g.fillStyle = 'rgba(255,20,10,' + (0.35 * beat).toFixed(2) + ')'; g.fillRect(0, 0, RW, w); g.fillRect(0, RH - w, RW, w); g.fillRect(0, 0, w, RH); g.fillRect(RW - w, 0, w, RH); }
+  }
   // the last stretch: a red frame
   if (left < 15 && !st.ending) { g.fillStyle = 'rgba(255,40,20,0.35)'; if (Math.floor(uiT * 3) % 2) { g.fillRect(0, 0, RW, 1); g.fillRect(0, RH - 1, RW, 1); } }
   if (st.ending === 'win' && scene === 'play') textFx(g, '¡CIUDAD ARRASADA!', RW / 2, 90, FX.gold, { scale: 3, align: 'center' });
@@ -638,11 +768,10 @@ function drawTitleHud() {
   const g = hud;
   g.fillStyle = 'rgba(8,4,16,0.16)'; g.fillRect(0, 0, RW, RH);
   topShade(80, 0.8);
+  if (posterMode()) { drawTitleWord(g, 9); return; }
   const gr = g.createLinearGradient(0, 112, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.3, 'rgba(8,4,16,0.55)'); gr.addColorStop(1, 'rgba(8,4,16,0.85)');
   g.fillStyle = gr; g.fillRect(0, 112, RW, RH - 112);
-  const full = 'APLASTA CIUDAD', x0 = Math.floor((RW - textW(full, 4)) / 2), ty = 9 + (Math.floor(uiT * 1.5) % 2);
-  textFx(g, 'APLASTA', x0, ty, FX.fire, { scale: 4, outline: '#2a0610' });
-  textFx(g, 'CIUDAD', x0 + textW('APLASTA ', 4), ty, FX.gold, { scale: 4, outline: '#2a0610' });
+  drawTitleWord(g, 9);
   text5(g, 'UN MONSTRUO · UNA CIUDAD · 4 MINUTOS', RW / 2, 45, COL.white, { align: 'center' });
   const goal = 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO', gw = textW(goal) + 12;
   box5(g, Math.floor((RW - gw) / 2), 55, gw, 12, 'rgba(160,30,18,0.88)', '#2a0610');
@@ -666,6 +795,7 @@ function drawPauseHud() {
   text5(hud, 'CIUDAD ' + cityNum, RW / 2, 57 + h + 4, COL.gray, { align: 'center' });
   if (inputMode !== 'touch') pill(hud, keyName('P', 'START') + ': SEGUIR', 197, Math.floor(uiT * 2) % 2 === 0);
 }
+function countUp(v) { return Math.round(v * ease3((uiT - HX.screenT) / 1.1)); }
 function downLine() { const d = state.dn; return 'SOLDADOS ' + d.s + ' · TANQUES ' + d.t + ' · HELICÓPTEROS ' + d.h; }
 function statCard(y0, rows) { // a panel with the round's figures
   panel5(hud, 30, y0, 324, 92);
@@ -687,7 +817,7 @@ function drawOverHud() {
   textFx(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!', RW / 2, 30, FX.red, { scale: 3, align: 'center' });
   statCard(68, [
     () => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
-    () => textFx(hud, 'PUNTOS ' + st.score, RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
+    () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
     () => text5(hud, 'META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
@@ -701,7 +831,7 @@ function drawResultsHud() {
   textFx(hud, '¡CIUDAD ARRASADA!', RW / 2, 30, FX.gold, { scale: 3, align: 'center' });
   statCard(68, [
     () => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
-    () => textFx(hud, 'PUNTOS ' + st.score, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }),
+    () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
     () => text5(hud, 'VIDA QUE TE QUEDÓ: ' + Math.round(M.hp) + '%  ·  CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
@@ -751,4 +881,19 @@ function drawFigures() {
     text5(hud, it.name, sx, clamp(sy + 6, 0, RH - 12), COL.white, { align: 'center' });
   });
   text5(hud, 'CADA FIGURA A SU PROPIA ESCALA', RW / 2, 8, COL.gray, { align: 'center' });
+}
+
+// ---- the page's icon: the monster's head in 16 x 16 pixels, drawn in code -------------------------------
+function makeFavicon() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'), px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+    px(0, 0, 16, 16, '#1a0d24');
+    px(3, 1, 2, 3, '#ff7a10'); px(7, 0, 2, 4, '#ff7a10'); px(11, 1, 2, 3, '#ff7a10');   // plates
+    px(2, 4, 12, 9, '#7fe33a'); px(2, 4, 12, 2, '#4f9a2a');                              // head and brow
+    px(4, 7, 2, 2, '#fff04a'); px(10, 7, 2, 2, '#fff04a');                               // eyes
+    px(3, 11, 10, 3, '#9a1418'); px(4, 11, 1, 1, '#f4ecd0'); px(7, 11, 1, 1, '#f4ecd0'); px(10, 11, 1, 1, '#f4ecd0'); // jaw, teeth
+    const link = document.createElement('link'); link.rel = 'icon'; link.type = 'image/png'; link.href = c.toDataURL('image/png');
+    document.head.appendChild(link);
+  } catch (e) { /* no icon */ }
 }
