@@ -200,7 +200,7 @@ function knock(it, dx, dz, how) {
     for (let k = 0; k < 4; k++) spawnPiece(it.x, 1, it.z, vspread(6), vrand(4, 9), vspread(6), vrand(0.4, 0.8), 0.45, 0.4, 0.38, 0);
     sfx('crash', 0.3);
   }
-  if (how !== 'army') award(ST_POINTS[it.kind] || 5, it.x, 2, it.z, how, null);
+  if (how !== 'army') { const v = ST_POINTS[it.kind] || 5; state.score += v; addPopup(it.x, 2, it.z, v, 1); }   // a few points, outside the combo
   writeItem(it);
 }
 // a blow on the ground at a point: everything in reach is thrown away from it
@@ -223,7 +223,7 @@ function streetCone(test, dt) { // the special's cone: trees catch fire and fall
 function updateStreet(dt) {
   if (!ST.ready) return;
   // the monster's feet, and the boss's, flatten whatever they walk over
-  if (M.y > -3) { const rad = MK().rad + 0.6; for (const it of ST.items) if (it.st === 'ok') { const dx = it.x - M.x, dz = it.z - M.z; if (dx * dx + dz * dz < (rad + it.r) * (rad + it.r)) knock(it, dx, dz, 'trample'); } }
+  streetTrample();
   if (BOSS.b && BOSS.b.st === 'fight') streetHit(BOSS.b.x, BOSS.b.z, 3.5 * BOSS.b.K.scale, 'army');
   for (const t of ARMY.tanks) for (const it of ST.items) if (it.st === 'ok' && (it.kind === 'car' || it.kind === 'bench' || it.kind === 'hydrant') && Math.abs(it.x - t.x) < 2.6 && Math.abs(it.z - t.z) < 2.6) knock(it, it.x - t.x, it.z - t.z, 'army');
   for (const it of ST.items) {
@@ -261,6 +261,11 @@ function updateStreet(dt) {
     if (vrng() < 0.8) fx('drop', w.x + vspread(0.2), 0.8, w.z + vspread(0.2), vspread(1.4), vrand(9, 14), vspread(1.4), vrand(0.8, 1.3), 0.45, 0.3);
     if (w.t <= 0) ST.spray.splice(i, 1);
   }
+}
+function streetTrample() {
+  if (!ST.ready || M.y <= -3) return;
+  const rad = MK().rad + 0.6;
+  for (const it of ST.items) if (it.st === 'ok') { const dx = it.x - M.x, dz = it.z - M.z; if (dx * dx + dz * dz < (rad + it.r) * (rad + it.r)) knock(it, dx, dz, 'trample'); }
 }
 // once per drawing: the buffers, the lights that blink, the fountain's water
 function syncStreet() {

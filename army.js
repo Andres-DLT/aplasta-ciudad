@@ -98,6 +98,7 @@ function updateSoldiers(dt) {
   const arr = ARMY.soldiers;
   for (let i = arr.length - 1; i >= 0; i--) {
     const s = arr[i];
+    armyAim(s);   // with two players, each soldier goes after the nearest monster
     s.blink += dt * 5; s.phase += dt * 11;
     if (s.st === 2) {
       s.vy -= 34 * dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; s.rx += 9 * dt; s.rz += 5 * dt;
@@ -105,9 +106,10 @@ function updateSoldiers(dt) {
       continue;
     }
     const dx = M.x - s.x, dz = M.z - s.z, d = Math.hypot(dx, dz);
+    if (d < 3.6 && M.y > -4) { killSoldier(s, -dx, -dz, 9, 'trample'); continue; }
+    if (s.frozenT > 0) { s.frozenT -= dt; if (vrng() < 0.02) fx('glint', s.x, 2, s.z, 0, 2, 0, 0.5, 0.3, 0.2, 0.8, 0.95, 1.0); continue; }   // frozen stiff
     const want = Math.atan2(dx, dz);
     s.yaw += angDiff(s.yaw, want) * Math.min(1, dt * 8);
-    if (d < 3.6 && M.y > -4) { killSoldier(s, -dx, -dz, 9, 'trample'); continue; }
     if (s.st === 0) {
       if (d <= tune.soldierRange) s.st = 1;
       else {
@@ -156,10 +158,9 @@ function updateShots(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     let dead = b.life <= 0 || b.y < 0;
     if (!dead && wallHeightAt(b.x, b.z) > b.y) { dead = true; fxSparks(b.x, b.y, b.z, 2, 5); }
-    if (!dead && Math.hypot(b.x - M.x, b.z - M.z) < 3.2 && b.y < 16 && M.y > -6) {
-      dead = true; hurtMonster(tune.soldierDamage, 'shot');
-      fxSparks(b.x, b.y, b.z, 3, 6);
-    }
+    if (!dead) forPlayers(() => {
+      if (!dead && Math.hypot(b.x - M.x, b.z - M.z) < 3.2 && b.y < 16 && M.y > -6) { dead = true; hurtMonster(tune.soldierDamage, 'shot'); fxSparks(b.x, b.y, b.z, 3, 6); }
+    });
     if (dead) bs.splice(i, 1);
   }
   const sh = ARMY.shells;
@@ -210,8 +211,10 @@ function hurtTank(t, dmg, how) {
 }
 function updateTanks(dt) {
   for (const t of ARMY.tanks.slice()) {
+    armyAim(t);
     const dx = M.x - t.x, dz = M.z - t.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
     t.hurt = Math.max(0, t.hurt - dt);
+    if (t.frozenT > 0) { t.frozenT -= dt; if (vrng() < 0.1) fx('glint', t.x + vspread(2), 2.5, t.z + vspread(2), 0, 2, 0, 0.5, 0.4, 0.2, 0.8, 0.95, 1.0); continue; }   // iced over: it cannot move or fire
     const diff = angDiff(t.yaw, want + (t.sideT > 0 ? t.side : 0));
     t.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, diff));
     if (d > tune.tankRange) {
@@ -284,6 +287,7 @@ function hurtHeli(h, dmg) {
 }
 function updateHelis(dt) {
   for (const h of ARMY.helis.slice()) {
+    armyAim(h);
     h.hurt = Math.max(0, h.hurt - dt);
     h.rotor.rotation.y += 26 * dt; h.tailRotor.rotation.x += 32 * dt;
     if (h.st === 'rest') {
@@ -331,7 +335,7 @@ function boom(x, y, z, r, cause, o) {
   for (const s of ARMY.soldiers) if (s.st !== 2) { const dx = s.x - x, dz = s.z - z; if (dx * dx + dz * dz < r * r * 1.5) killSoldier(s, dx, dz, 14, cause); }
   for (const t of ARMY.tanks.slice()) { const dx = t.x - x, dz = t.z - z; if (!o.soft && dx * dx + dz * dz < r * r) hurtTank(t, 5, cause); }
   for (const f of CITY.fuel) if (f.alive && f.boomT < 0) { const dx = f.x - x, dz = f.z - z; if (dx * dx + dz * dz < r * r * 1.1) startFuelBoom(f, 0.2 + rng() * 0.3); }
-  if (o.monsterDamage) { const d = Math.hypot(M.x - x, M.z - z); if (d < r + 2.6 && M.y > -6) hurtMonster(o.monsterDamage, cause); }
+  if (o.monsterDamage) forPlayers(() => { const d = Math.hypot(M.x - x, M.z - z); if (d < r + 2.6 && M.y > -6) hurtMonster(o.monsterDamage, cause); });
 }
 
 // ---- fuel tanks --------------------------------------------------------------------------------------------------------------------------------------------
@@ -391,6 +395,7 @@ function flameArmy(mx, my, mz, dx, dy, dz, range, half, dt) {
   for (const f of CITY.fuel) if (f.alive && test(f.x, 2.3, f.z, 2)) { f.heat += dt; if (f.heat > 0.55) startFuelBoom(f, 0.05); }
   bossInCone(test, dt);
   streetCone(test, dt);
+  vsCone(M, test, dt);
 }
 
 // ---- the waves -------------------------------------------------------------------------------------------------------------------------------------------------
@@ -422,8 +427,10 @@ function updateWaves() {
 }
 
 function updateArmy(dt) {
+  const m0 = M, k0 = monKind;
   updateWaves();
   updateSoldiers(dt); updateTanks(dt); updateHelis(dt); updateShots(dt); updateFuel(dt); updateWrecks(dt);
+  M = m0; monKind = k0;
   for (const m of ARMY.marks) if (m.used && m.kind === 'disc') m.mesh.scale.y = 1;
 }
 

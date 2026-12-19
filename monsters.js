@@ -321,3 +321,203 @@ function restPose(R, t) {
   R.tail.forEach((g, i) => { g.rotation.y = Math.sin(t * 1.6 + i * 0.7) * 0.15; g.rotation.x = i === 0 ? -0.12 : 0.04; });
   if (R.extra) R.extra(null, 0, 0);
 }
+
+// ---- three more monsters, each with its own special, blow and way of moving -------------------------------------------
+Object.assign(MON, {
+  ala: {
+    name: 'ALA RELÁMPAGO', tag: 'ALA', line: 'RÁPIDA Y FRÁGIL · SU RAYO SALTA DE UN EDIFICIO A OTRO',
+    hp: 0.8, armor: 1.1, walk: 1.25, water: 1.3, rad: 2.4, stepShake: 0.5, stomp: 0.85,
+    punch: { kind: 'wing', reach: 0.9, radius: 1.45, dmg: 1 },
+    special: 'shock', spName: 'RAYOS', spLong: 'DESCARGA EN CADENA', range: 1.25, angle: 0.9, cost: 1.0,
+    mouthY: 15.5, mouthF: 4.2, startZ: 86, fist: [0, -3.0, 0],
+    beam: [0.75, 0.85, 1.0], beamHex: '#b8c8ff', roar: [300, 120, 640, 'sawtooth'], hiss: 4200,
+    stats: [2, 2, 5],
+  },
+  escarabajo: {
+    name: 'ESCARABAJO TITÁN', tag: 'ESCARABAJO', line: 'BLINDADO · EMBISTE Y ATRAVIESA MANZANAS ENTERAS',
+    hp: 1.3, armor: 0.6, walk: 0.9, water: 0.9, rad: 3.0, stepShake: 1.2, stomp: 0.9,
+    punch: { kind: 'horn', reach: 1.0, radius: 0.85, dmg: 2 },
+    special: 'charge', spName: 'EMBESTIDA', spLong: 'EMBESTIDA CON EL CUERNO', range: 1, angle: 1, cost: 1.3,
+    mouthY: 5.0, mouthF: 6.0, startZ: 86, fist: [0, 0, 3.6],
+    beam: [0.6, 1.0, 0.5], beamHex: '#a0ff80', roar: [90, 40, 180, 'square'], hiss: 260,
+    stats: [5, 4, 2],
+  },
+  gorila: {
+    name: 'GORILA GLACIAR', tag: 'GORILA', line: 'PESADO · SU ALIENTO CONGELA: LO HELADO SE ROMPE DE UN GOLPE',
+    hp: 1.2, armor: 0.9, walk: 0.95, water: 0.9, rad: 2.9, stepShake: 1.8, stomp: 1.35,
+    punch: { kind: 'slam', reach: 0.85, radius: 1.2, dmg: 1.5 },
+    special: 'ice', spName: 'HIELO', spLong: 'ALIENTO DE HIELO', range: 0.95, angle: 1.1, cost: 0.9,
+    mouthY: 13.4, mouthF: 3.6, startZ: 86, fist: [0, -4.4, 0.6],
+    beam: [0.7, 0.95, 1.0], beamHex: '#a8f0ff', roar: [70, 30, 110, 'sawtooth'], hiss: 5200,
+    stats: [4, 4, 2],
+  },
+});
+MON_ORDER.push('ala', 'escarabajo', 'gorila');
+{
+  const base = monMatsFor('golem');   // fills the cache with the first three
+  void base;
+  _monMats.ala = monMats({ skin: [0.24, 0.32, 0.66], belly: [0.98, 0.90, 0.55], dark: [0.14, 0.18, 0.40], plate: [0.55, 0.95, 1.0], plateGlow: 1.0,
+    eye: [1.0, 1.0, 0.7], mouth: [0.30, 0.10, 0.20], bone: [1.0, 0.85, 0.35] });
+  _monMats.escarabajo = monMats({ skin: [0.16, 0.42, 0.30], belly: [0.62, 0.50, 0.25], dark: [0.08, 0.20, 0.16], plate: [0.55, 1.0, 0.45], plateGlow: 0.9,
+    eye: [1.0, 0.35, 0.15], mouth: [0.25, 0.12, 0.08], bone: [0.90, 0.80, 0.50] });
+  _monMats.gorila = monMats({ skin: [0.86, 0.90, 0.98], belly: [0.34, 0.38, 0.48], dark: [0.62, 0.68, 0.80], plate: [0.55, 0.92, 1.0], plateGlow: 1.0,
+    eye: [0.5, 0.95, 1.0], mouth: [0.30, 0.10, 0.16], bone: [0.90, 0.96, 1.0] });
+}
+
+// ---- the lightning bird: thin and fast, wings on its arms, a glowing crest that sparks -----------------------------------
+function makeAla() {
+  const C = monMatsFor('ala');
+  const root = new THREE.Group(), body = addGroup(root, 0, 0, 0), hips = addGroup(body, 0, 7.4, 0);
+  addBox(hips, 3.6, 1.8, 2.8, C.dark, 0, 0.2, 0);
+  const spine = addGroup(hips, 0, 1.0, 0);
+  addBox(spine, 4.4, 5.0, 3.4, C.skin, 0, 2.6, 0);
+  addBox(spine, 3.0, 3.8, 0.4, C.belly, 0, 2.4, 1.75);
+  const crest = [];
+  for (const p of [[4.6, 1.6], [3.4, 2.0], [2.2, 1.6]]) { const f = meshAt(finGeo(0.5, p[1], 1.8), C.plate, 0, p[0], -1.7); f.rotation.x = -0.7; spine.add(f); crest.push(f); }
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = addGroup(spine, s * 2.8, 4.3, -0.2);
+    addBox(sh, 1.2, 3.0, 1.2, C.skin, 0, -1.4, 0);
+    const el = addGroup(sh, 0, -2.8, 0);
+    addBox(el, 1.0, 3.0, 1.0, C.dark, 0, -1.4, 0);
+    const wing = addBox(el, 0.2, 5.2, 4.8, C.dark, s * 0.5, -0.6, -2.6); wing.rotation.x = 0.25;   // the membrane
+    addBox(el, 0.25, 0.4, 4.6, C.plate, s * 0.55, 1.9, -2.2);                                      // its glowing edge
+    for (const cz of [-0.35, 0.35]) addBox(el, 0.35, 0.35, 0.9, C.bone, cz, -3.1, 0.5);
+    arms.push({ sh, el });
+  }
+  const neck = addGroup(spine, 0, 5.0, 0.6); neck.rotation.x = 0.35;
+  addBox(neck, 1.4, 2.6, 1.4, C.dark, 0, 1.1, 0);
+  const head = addGroup(neck, 0, 2.3, 0.2);
+  addBox(head, 2.4, 1.8, 2.6, C.skin, 0, 0.6, 0.3);
+  const beak = meshAt(spikeGeo(1.4, 3.0, 1.0), C.bone, 0, 0.4, 1.5); beak.rotation.x = Math.PI / 2; head.add(beak);
+  const hc = meshAt(finGeo(0.4, 2.4, 2.6), C.plate, 0, 1.5, -0.8); hc.rotation.x = -0.9; head.add(hc); crest.push(hc);
+  const eyes = [addBox(head, 0.2, 0.45, 0.6, C.eye, 1.22, 0.9, 1.0), addBox(head, 0.2, 0.45, 0.6, C.eye, -1.22, 0.9, 1.0)];
+  const jaw = addGroup(head, 0, -0.2, 1.3);
+  addBox(jaw, 1.0, 0.35, 2.0, C.bone, 0, -0.1, 0.6);
+  const mouth = addGroup(head, 0, 0.3, 3.0);
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hp = addGroup(hips, s * 1.5, -0.5, 0);
+    addBox(hp, 1.6, 3.2, 1.8, C.skin, 0, -1.5, 0);
+    const kn = addGroup(hp, 0, -3.0, 0);
+    addBox(kn, 0.9, 3.0, 0.9, C.dark, 0, -1.5, -0.3);
+    for (const cx of [-0.6, 0, 0.6]) { const t = addBox(kn, 0.35, 0.3, 1.6, C.bone, cx, -3.3, 0.4); t.rotation.y = cx * 0.5; }
+    legs.push({ hp, kn });
+  }
+  const tail = [];
+  let par = addGroup(hips, 0, 0.2, -1.2);
+  [[1.4, 1.2, 2.6], [1.0, 0.9, 2.4], [0.7, 0.6, 2.2]].forEach((sg, i) => {
+    const g = i === 0 ? par : addGroup(par, 0, 0, -[2.6, 2.4][i - 1]);
+    addBox(g, sg[0], sg[1], sg[2], i ? C.dark : C.skin, 0, 0, -sg[2] / 2);
+    tail.push(g); par = g;
+  });
+  const tip = meshAt(finGeo(1.6, 0.3, 1.8), C.plate, 0, 0, -2.4); par.add(tip);
+  const R = rigOf({ root, body, hips, spine, neck, head, jaw, mouth, arms, legs, tail, plates: [], eyes });
+  R.skin = { mat: C.skin, rgb: [0.24, 0.32, 0.66] };
+  R.extra = (m) => { // the crest crackles; the wings beat a little as it walks, hard while it shoots lightning
+    const k = 0.75 + 0.25 * Math.sin(uiT * 13) + (m && m.breathing ? 0.4 : 0);
+    C.plate.uniforms.uBase.value.set(0.55 * k, 0.95 * k, 1.0 * k);
+    crest.forEach((c, i) => { c.scale.y = 1 + 0.1 * Math.sin(uiT * 9 + i); });
+    if (m && m.breathing) arms.forEach((a, i) => { a.sh.rotation.z = (i ? 1 : -1) * (0.9 + 0.3 * Math.sin(uiT * 22)); });
+  };
+  return R;
+}
+
+// ---- the titan beetle: a heavy shell on six legs, a horn to ram with, jaws that pinch ------------------------------------
+function makeEscarabajo() {
+  const C = monMatsFor('escarabajo');
+  const root = new THREE.Group(), body = addGroup(root, 0, 0, 0), hips = addGroup(body, 0, 4.8, 0);
+  const spine = addGroup(hips, 0, 0, 0);
+  addBox(spine, 7.2, 3.6, 9.0, C.skin, 0, 1.6, -0.6);             // the shell
+  addBox(spine, 0.4, 3.8, 9.2, C.dark, 0, 1.7, -0.6);              // the seam down its middle
+  addBox(spine, 6.0, 1.0, 7.6, C.belly, 0, -0.6, -0.4);            // the underside
+  const plates = [];
+  for (const p of [[-2.2, 1.0], [2.2, 1.0], [-2.2, -2.6], [2.2, -2.6]]) { const g = addBox(spine, 1.6, 0.25, 2.4, C.plate, p[0], 3.5, p[1]); plates.push(g); }
+  const neck = addGroup(spine, 0, 1.2, 3.9);
+  const head = addGroup(neck, 0, 0, 0.6);
+  addBox(head, 3.8, 2.4, 2.6, C.dark, 0, 0.3, 0.8);
+  const horn = addGroup(head, 0, 1.2, 1.6);                          // the great horn: forward, then up
+  const h1 = addBox(horn, 1.0, 1.0, 3.4, C.bone, 0, 0.4, 1.4); h1.rotation.x = -0.35;
+  const h2 = meshAt(spikeGeo(0.9, 2.8, 0.9), C.bone, 0, 1.4, 3.1); h2.rotation.x = 0.35; horn.add(h2);
+  const eyes = [addBox(head, 0.5, 0.5, 0.3, C.eye, 1.4, 0.7, 2.15), addBox(head, 0.5, 0.5, 0.3, C.eye, -1.4, 0.7, 2.15)];
+  const jaw = addGroup(head, 0, -0.6, 2.0);
+  for (const s of [-1, 1]) { const m = addBox(jaw, 0.5, 0.4, 1.6, C.bone, s * 0.9, 0, 0.6); m.rotation.y = -s * 0.35; }
+  const mouth = addGroup(head, 0, 0, 2.4);
+  const arms = [], legs = [];
+  const leg = (parent, s, z) => {
+    const hp = addGroup(parent, s * 3.4, 0.2, z);
+    const up = addBox(hp, 3.0, 0.8, 0.8, C.dark, s * 1.3, 0.5, 0); up.rotation.z = s * 0.45;
+    const kn = addGroup(hp, s * 2.6, 1.0, 0);
+    const sh = addBox(kn, 0.8, 4.4, 0.8, C.skin, s * 0.6, -2.0, 0); sh.rotation.z = s * 0.25;
+    addBox(kn, 0.5, 0.6, 1.0, C.bone, s * 1.2, -4.2, 0.3);
+    return { hp, kn };
+  };
+  const front = [leg(spine, -1, 2.6), leg(spine, 1, 2.6)];
+  for (const f of front) arms.push({ sh: f.hp, el: f.kn });
+  legs.push(leg(hips, -1, -0.6), leg(hips, 1, -0.6));
+  const rear = [leg(hips, -1, -3.6), leg(hips, 1, -3.6)];
+  const R = rigOf({ root, body, hips, spine, neck, head, jaw, mouth, arms, legs, plates: [], eyes });
+  R.skin = { mat: C.skin, rgb: [0.16, 0.42, 0.30] };
+  R.horn = horn;
+  R.extra = (m, tt, walk) => { // the back legs follow the walk; ramming, the head drops and the horn points ahead
+    rear.forEach((l, i) => { l.hp.rotation.x = Math.sin((m ? m.phase : uiT) + i * Math.PI) * 0.5 * walk; });
+    plates.forEach((p, i) => { p.scale.x = 1 + 0.1 * Math.sin(uiT * 5 + i); });
+    if (m && m.charging) { neck.rotation.x = 0.35; horn.rotation.x = 0.4; R.body.position.y -= 0.6; R.spine.rotation.x = 0.2; }
+    else { neck.rotation.x = 0; horn.rotation.x = 0; }
+    if (m && m.act === 'punch') { const u = clamp(tt / tune.punchTime, 0, 1); horn.rotation.x = u < 0.35 ? 0.5 * u / 0.35 : u < 0.5 ? 0.5 - 1.6 * (u - 0.35) / 0.15 : -1.1 * (1 - (u - 0.5) / 0.5); }
+  };
+  return R;
+}
+
+// ---- the glacier gorilla: white fur, long arms, fists like boulders, ice growing out of its back ---------------------------
+function makeGorila() {
+  const C = monMatsFor('gorila');
+  const root = new THREE.Group(), body = addGroup(root, 0, 0, 0), hips = addGroup(body, 0, 5.6, 0);
+  addBox(hips, 5.0, 2.2, 3.4, C.dark, 0, 0.2, 0);
+  const spine = addGroup(hips, 0, 1.0, 0);
+  addBox(spine, 7.4, 6.0, 4.6, C.skin, 0, 3.4, -0.2);
+  addBox(spine, 4.6, 4.0, 0.4, C.belly, 0, 3.2, 2.15);              // the bare chest
+  const plates = [], ice = [];
+  for (const p of [[-1.8, 6.6, -1.6, 0.3], [0.4, 7.0, -2.0, -0.2], [2.2, 6.2, -1.4, -0.4], [-0.6, 5.0, -2.4, 0.2], [1.4, 4.2, -2.4, 0.5]]) {
+    const c = meshAt(spikeGeo(0.9, 2.4, 0.9), C.plate, p[0], p[1], p[2]); c.rotation.set(-0.7, 0, p[3]); spine.add(c); ice.push(c);
+  }
+  const neck = addGroup(spine, 0, 6.2, 0.8); neck.rotation.x = 0.35;
+  addBox(neck, 2.0, 1.0, 2.0, C.skin, 0, 0.2, 0);
+  const head = addGroup(neck, 0, 0.8, 0.2);
+  addBox(head, 3.2, 2.8, 2.8, C.skin, 0, 1.0, 0.2);
+  addBox(head, 2.6, 1.8, 0.5, C.belly, 0, 0.7, 1.6);                // the face
+  addBox(head, 3.0, 0.6, 0.8, C.dark, 0, 1.8, 1.5);                 // the brow
+  const eyes = [addBox(head, 0.6, 0.3, 0.2, C.eye, 0.7, 1.3, 1.9), addBox(head, 0.6, 0.3, 0.2, C.eye, -0.7, 1.3, 1.9)];
+  const jaw = addGroup(head, 0, 0.2, 1.4);
+  addBox(jaw, 2.0, 0.7, 0.9, C.mouth, 0, -0.2, 0.3);
+  for (const s of [-1, 1]) addBox(jaw, 0.3, 0.5, 0.3, C.bone, s * 0.7, 0.2, 0.7);
+  const mouth = addGroup(head, 0, 0.4, 2.0);
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = addGroup(spine, s * 4.6, 5.4, 0);
+    addBox(sh, 2.8, 4.2, 2.8, C.skin, 0, -1.9, 0);
+    const shard = meshAt(spikeGeo(0.8, 1.8, 0.8), C.plate, s * 0.6, 0.4, -0.4); shard.rotation.z = -s * 0.6; sh.add(shard); ice.push(shard);
+    const el = addGroup(sh, 0, -3.9, 0);
+    addBox(el, 2.4, 3.8, 2.4, C.dark, 0, -1.8, 0);
+    addBox(el, 3.6, 3.2, 3.6, C.belly, 0, -4.4, 0.4);              // the fist
+    arms.push({ sh, el });
+  }
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hp = addGroup(hips, s * 1.9, -0.6, 0);
+    addBox(hp, 2.6, 2.6, 2.8, C.skin, 0, -1.2, 0);
+    const kn = addGroup(hp, 0, -2.4, 0);
+    addBox(kn, 2.3, 2.2, 2.4, C.dark, 0, -1.0, 0);
+    addBox(kn, 2.8, 0.9, 3.4, C.belly, 0, -2.3, 0.5);
+    legs.push({ hp, kn });
+  }
+  const R = rigOf({ root, body, hips, spine, neck, head, jaw, mouth, arms, legs, plates, eyes });
+  R.skin = { mat: C.skin, rgb: [0.86, 0.90, 0.98] };
+  R.extra = (m) => { // the ice on its back shines, brighter while it breathes frost; it beats its chest when it roars
+    const k = 0.8 + 0.2 * Math.sin(uiT * 2.4) + (m && m.breathing ? 0.3 : 0);
+    C.plate.uniforms.uBase.value.set(0.55 * k, 0.92 * k, 1.0 * k);
+    if (m && m.roarT > 0 && !m.act) arms.forEach((a, i) => { a.sh.rotation.x = -1.3 + 0.3 * Math.sin(uiT * 24 + i * Math.PI); a.el.rotation.x = -1.6; a.sh.rotation.z = (i ? 1 : -1) * 0.2; });
+  };
+  return R;
+}
+MON_MAKE.ala = makeAla; MON_MAKE.escarabajo = makeEscarabajo; MON_MAKE.gorila = makeGorila;

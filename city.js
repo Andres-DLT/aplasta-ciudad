@@ -72,7 +72,7 @@ const G = {            // numbers of the run that are not part of the state test
 };
 const burning = [];
 const settleList = [];
-const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1, steam: 1, lava: 1, drag: 1 };
+const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1, steam: 1, lava: 1, drag: 1, charge: 1, shock: 1, ice: 1 };
 
 // ---- building the city once --------------------------------------------------------------------
 function layoutItems() {
@@ -203,7 +203,7 @@ function resetCity() {
       const base = bl.mat === 1 ? WOOD_TINTS : bl.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
       const t = bl.mat === b.mat ? b.tint : base[0];
       const sh = 0.92 + 0.16 * rng();
-      bl.alive = 1; bl.hp = MAT_HP[bl.mat]; bl.burn = 0; bl.heat = 0; bl.shade = sh;
+      bl.alive = 1; bl.hp = MAT_HP[bl.mat]; bl.burn = 0; bl.heat = 0; bl.shade = sh; bl.frozen = false;
       bl.tr = t[0] * sh; bl.tg = t[1] * sh; bl.tb = t[2] * sh; bl.seed = rng();
       CITY.colH[bl.col]++;
       writeBlock(bl);
@@ -239,7 +239,7 @@ function blockPoints(bl) { return bl.mat === 2 ? tune.pointsBrick : bl.mat === 3
 // dx, dz: the way it is thrown; sp: how hard; hold: seconds it hangs before it falls
 function killBlock(bl, cause, dx, dz, sp, hold) {
   if (!bl.alive) return;
-  bl.alive = 0; bl.burn = 0; bl.heat = 0;
+  bl.alive = 0; bl.burn = 0; bl.heat = 0; bl.frozen = false;
   const b = bl.b;
   b.alive--; b.lastCause = cause === 'fall' ? G.curCause : cause;
   CITY.colH[bl.col]--;
@@ -294,8 +294,9 @@ function hitBlocks(cx, cy, cz, r, dmg, o) {
     if (o.disc) { if (bl.y > o.maxY) continue; d2 = dx * dx + dz * dz; }
     else { const dy = bl.y - cy; d2 = dx * dx + dy * dy + dz * dz; }
     if (d2 > r2) continue;
-    bl.hp -= dmg;
+    bl.hp -= bl.frozen ? 99 : dmg;   // a frozen block shatters at any blow
     if (bl.hp <= 0) {
+      if (bl.frozen) { G.accGlass++; for (let k = 0; k < 2; k++) fx('glint', bl.x, bl.y, bl.z, vspread(8), vrand(3, 8), vspread(8), 0.7, 0.5, 0.3, 0.7, 0.9, 1.0); }
       let tx = o.dx || 0, tz = o.dz || 0;
       if (o.radial) { const d = Math.sqrt(dx * dx + dz * dz) || 1; tx = tx * 0.4 + dx / d; tz = tz * 0.4 + dz / d; }
       killBlock(bl, o.cause, tx, tz, (o.speed || 10) * (0.6 + 0.8 * vrng()), 0);

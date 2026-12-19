@@ -20,6 +20,15 @@ addEventListener('keydown', () => { if (inputMode !== 'kb') inputMode = 'kb'; })
 const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [4, 'KeyL'], [6, 'KeyL'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'], [10, 'KeyT'], [11, 'KeyT'],
   [12, 'KeyW'], [13, 'KeyS'], [14, 'KeyA'], [15, 'KeyD']];
 let padSeen = false, lastPad = null;
+const PADS = [];   // every controller connected: what it holds and what it pressed this step, as keys (for two players)
+function padKeys(p) {
+  const s = new Set();
+  const ax = i => (p.axes && Math.abs(p.axes[i] || 0) > 0.35 ? p.axes[i] : 0);
+  if (ax(0) > 0) s.add('KeyD'); if (ax(0) < 0) s.add('KeyA'); if (ax(1) < 0) s.add('KeyW'); if (ax(1) > 0) s.add('KeyS');
+  if (ax(2) > 0) s.add('ArrowRight'); if (ax(2) < 0) s.add('ArrowLeft'); if (ax(3) < 0) s.add('ArrowUp'); if (ax(3) > 0) s.add('ArrowDown');
+  for (const [i, code] of PAD_BTN) { const b = p.buttons && p.buttons[i]; if (b && (b.pressed || b.value > 0.5)) s.add(code); }
+  return s;
+}
 function pollPads() {
   if (document.body.dataset.scene !== scene || document.body.dataset.mode !== mode) { document.body.dataset.scene = scene; document.body.dataset.mode = mode; showForScene(); }
   if (touchOn) {
@@ -29,8 +38,21 @@ function pollPads() {
   }
   padWant.clear();
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let p = null;
-  for (const q of pads || []) if (q && q.connected) { p = q; break; }
+  let p = null, n = 0;
+  for (const q of pads || []) if (q && q.connected) {
+    const prev = PADS[n] ? PADS[n].down : new Set(), now = padKeys(q);
+    PADS[n] = { down: now, hit: new Set([...now].filter(c => !prev.has(c))), pad: q };
+    n++;
+    if (!p) p = q;
+  }
+  PADS.length = n;
+  if (p && typeof twoP === 'function' && twoP() && (scene === 'play' || scene === 'title')) {   // two players: each controller moves its own monster
+    for (const pd of PADS) for (const c of pd.down) if (c === 'KeyP' || c === 'Enter' || (scene === 'title' && (c === 'KeyA' || c === 'KeyD'))) padWant.add(c);
+    if (padWant.size) inputMode = 'pad';
+    lastPad = p;
+    applyVirt();
+    return;
+  }
   if (p) {
     const ax = i => (p.axes && Math.abs(p.axes[i] || 0) > 0.35 ? p.axes[i] : 0);
     const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);

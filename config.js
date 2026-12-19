@@ -107,6 +107,11 @@ window.CONFIG = {
   bossRayDamage: { value: 70, min: 10, max: 200, step: 5 },       // the beam on the boss
   pointsBoss: { value: 2500, min: 100, max: 10000, step: 100 },   // times the boss's number (1 to 5)
 
+  // ---- VS: monster against monster (players.js)
+  vsPunchMult: { value: 2, min: 0.5, max: 8, step: 0.5 },       // a punch on the other monster does this many times its damage to blocks
+  vsStompDamage: { value: 7, min: 1, max: 30, step: 1 },          // a stomp that reaches the other monster
+  vsRayDamage: { value: 26, min: 5, max: 80, step: 1 },           // the beam on the other monster
+
   // ---- the camera
   camDist: { value: 44, min: 20, max: 70, step: 1 },              // distance behind the monster
   camPitch: { value: 0.55, min: 0.25, max: 1.15, step: 0.05 },    // height of the view, radians above the ground

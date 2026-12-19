@@ -77,6 +77,8 @@
 <script src="campaign.js"></script>
 <script src="props.js"></script>
 <script src="street.js"></script>
+<script src="abilities.js"></script>
+<script src="players.js"></script>
 <script src="game.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
@@ -183,8 +185,9 @@ function newCityNum() { return MANUAL ? cityNum % 9999 + 1 : 2 + Math.floor(Math
 // Modes: against the clock (4 minutes), free (no clock: the army keeps coming) and the daily challenge
 // (against the clock, on the same city for everyone that day, picked from the date).
 // The campaign (campaign.js): five cities in a row, each ending with a boss, with a power to pick after each one.
-const MODES = ['campaign', 'time', 'free', 'daily'];
-const MODE_NAME = { campaign: 'CAMPAÑA', time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO' };
+// Two players on a split screen (players.js): together against the clock, or monster against monster.
+const MODES = ['campaign', 'time', 'free', 'daily', 'coop', 'vs'];
+const MODE_NAME = { campaign: 'CAMPAÑA', time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO', coop: '2 JUGADORES', vs: 'VS' };
 const MODE_KEY = 'aplasta-ciudad-mode';
 function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'campaign'; } catch (e) { return 'campaign'; } }
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 'time' : savedMode();
@@ -220,7 +223,9 @@ function setMode(m) {
   if (m === mode) return;
   if (mode === 'daily' || mode === 'campaign') cityNum = ownCity; else ownCity = cityNum;
   if (mode === 'campaign') nightStart = savedNight();
+  const was2 = twoP();
   mode = m;
+  if (was2 && !twoP()) monKind = savedMonster();
   if (mode === 'daily') cityNum = dailyNum(today());
   try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* no storage */ }
   reset();
@@ -244,6 +249,7 @@ const scenes = {
       ambience(false, false);
       if (pressed('ArrowRight') || pressed('KeyD')) { cycleMode(1); return; }
       if (pressed('ArrowLeft') || pressed('KeyA')) { cycleMode(-1); return; }
+      if (twoP()) { if (titleInput2()) return; if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } if (pressed('KeyN')) reset(true); return; }
       if (pressed('ArrowDown') || pressed('KeyS')) { cycleMonster(1); return; }
       if (pressed('ArrowUp') || pressed('KeyW')) { cycleMonster(-1); return; }
       if (pressed('KeyT')) { toggleNight(); return; }
@@ -261,7 +267,7 @@ const scenes = {
   },
   play: {
     update(dt) { updatePlay(dt); },
-    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } renderWorld(true); drawPlayHud(); },
+    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } if (PL.n > 1) { renderSplit(); drawHud2(); } else { renderWorld(true); drawPlayHud(); } },
   },
   pause: {
     update() { ambience(false, false); if (pressed('KeyP') || pressed('Escape')) scene = 'play'; if (pressed('KeyV')) calm = !calm; if (pressed('KeyR')) { reset(); scene = 'play'; } },
