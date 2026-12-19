@@ -16,12 +16,17 @@ addEventListener('keydown', () => { if (inputMode !== 'kb') inputMode = 'kb'; })
 // ---- a game controller ----------------------------------------------------------------------------------
 // left stick or d-pad: walk · right stick: camera · A: punch · B: stomp · X, RB or RT: fire (hold)
 // LB or LT: the beam · Start: play / pause · Select: restart this city · Y: a new city (in the menus)
-const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [4, 'KeyL'], [6, 'KeyL'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'],
+// d-pad up and down: the monster (in the menu) · a stick pressed in: night or sunset (in the menu)
+const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [4, 'KeyL'], [6, 'KeyL'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'], [10, 'KeyT'], [11, 'KeyT'],
   [12, 'KeyW'], [13, 'KeyS'], [14, 'KeyA'], [15, 'KeyD']];
 let padSeen = false, lastPad = null;
 function pollPads() {
   if (document.body.dataset.scene !== scene || document.body.dataset.mode !== mode) { document.body.dataset.scene = scene; document.body.dataset.mode = mode; showForScene(); }
-  if (touchOn) { const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(M && M.ray >= 100)); }
+  if (touchOn) {
+    const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(M && M.ray >= 100));
+    const k = document.getElementById('spbtn'), nm = MK().spName; if (k && k.textContent !== nm) { k.textContent = nm; k.setAttribute('aria-label', nm); }
+    const nb = document.getElementById('nightbtn'), nl = nightStart ? 'ATARDECER' : 'NOCHE'; if (nb && nb.textContent !== nl) nb.textContent = nl;
+  }
   padWant.clear();
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let p = null;
@@ -82,7 +87,7 @@ const TOUCH_CSS = `
 #acts button { position: absolute; width: 76px; height: 76px; border-radius: 50%; padding: 0; font-size: 11px; }
 #acts [data-k=KeyJ] { right: 0; bottom: 46px; width: 84px; height: 84px; font-size: 13px; }
 #acts [data-k=Space] { right: 92px; bottom: 0; }
-#acts [data-k=KeyK] { right: 92px; bottom: 82px; color: #ff8a1e; }
+#acts [data-k=KeyK] { right: 92px; bottom: 82px; color: #ff8a1e; font-size: 10px; }
 #acts [data-k=KeyL] { right: 4px; bottom: 140px; width: 70px; height: 70px; color: #8ae8ff; opacity: 0.5; }
 #acts [data-k=KeyL].ready { opacity: 1; color: #fff; background: rgba(40,110,160,0.9); box-shadow: inset 0 2px 0 #c8f4ff, 0 3px 0 #05020a, 0 0 18px rgba(138,232,255,0.7); }
 #tbar { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; }
@@ -92,6 +97,7 @@ const TOUCH_CSS = `
 #tmenu button.main { background: rgba(150,40,20,0.92); color: #fff; box-shadow: inset 0 2px 0 #ffd34a, 0 3px 0 #05020a; }
 #touch [hidden] { display: none !important; }
 @media (orientation: landscape) and (max-height: 520px) { #tbar { right: auto; left: max(10px, env(safe-area-inset-left)); flex-direction: column; } #tbar button { min-height: 36px; padding-left: 8px; padding-right: 8px; } }
+@media (orientation: landscape) and (max-height: 520px) { #tmenu { bottom: max(6px, env(safe-area-inset-bottom)); gap: 8px; } #tmenu button { min-height: 34px; font-size: 12px; padding: 0 12px; } }
 @media (prefers-reduced-motion: reduce) { #touch button:active, #touch button.on { transform: none; } }
 `;
 const TOUCH_HTML = `
@@ -99,7 +105,7 @@ const TOUCH_HTML = `
 <div id="acts" data-scenes="play">
   <button data-k="KeyJ" aria-label="Golpe">GOLPE</button>
   <button data-k="Space" aria-label="Pisotón">PISOTÓN</button>
-  <button data-k="KeyK" aria-label="Fuego">FUEGO</button>
+  <button data-k="KeyK" id="spbtn" aria-label="Fuego">FUEGO</button>
   <button data-k="KeyL" id="raybtn" aria-label="Rayo">RAYO</button>
 </div>
 <div id="tbar" data-scenes="play">
@@ -108,6 +114,8 @@ const TOUCH_HTML = `
 <div id="tmenu" data-scenes="title pause over results">
   <button class="main" data-k="Enter" data-scenes="title">JUGAR</button>
   <button data-k="ArrowRight" data-scenes="title">MODO</button>
+  <button data-k="KeyS" data-scenes="title">MONSTRUO</button>
+  <button data-k="KeyT" data-scenes="title" id="nightbtn">NOCHE</button>
   <button data-k="KeyN" data-scenes="title" data-modes="time free">OTRA CIUDAD</button>
   <button data-k="KeyI" data-scenes="title" data-install>INSTALAR</button>
   <button class="main" data-k="KeyP" data-scenes="pause">SEGUIR</button>
@@ -127,7 +135,7 @@ function showForScene() { // each touch control shows only in the scenes it list
   }
   // a scene change lets go of the menu keys (the button that caused it may have just been hidden), and of
   // everything when the game stops
-  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM', 'ArrowRight', 'KeyI']) touchWant.delete(c);
+  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM', 'ArrowRight', 'KeyI', 'KeyS', 'KeyT']) touchWant.delete(c);
   if (scene !== 'play') touchWant.clear();
   for (const b of document.querySelectorAll('#touch .on')) b.classList.remove('on');
   applyVirt();

@@ -70,6 +70,7 @@
 <script src="ps1.js"></script>
 <script src="font.js"></script>
 <script src="models.js"></script>
+<script src="monsters.js"></script>
 <script src="fx.js"></script>
 <script src="city.js"></script>
 <script src="army.js"></script>
@@ -184,6 +185,21 @@ const MODE_KEY = 'aplasta-ciudad-mode';
 function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'time'; } catch (e) { return 'time'; } }
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 'time' : savedMode();
 function timed() { return mode !== 'free'; }
+// The monster (↑ ↓ in the menu) and the sky (T: start at night). ?monster= and ?night=1 pick them for tests.
+monKind = MON[params.get('monster')] ? params.get('monster') : MANUAL ? 'reptil' : savedMonster();
+const NIGHT_KEY = 'aplasta-ciudad-noche';
+let nightStart = params.has('night') ? params.get('night') === '1' : MANUAL ? false : (() => { try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch (e) { return false; } })();
+let monPickT = -99;   // when the monster last changed: the menu shows its card for a while
+function cycleMonster(d) {
+  monKind = MON_ORDER[(MON_ORDER.indexOf(monKind) + d + MON_ORDER.length) % MON_ORDER.length];
+  try { localStorage.setItem(MON_KEY, monKind); } catch (e) { /* no storage */ }
+  monPickT = uiT; reset(); sfx('roar', 0.35);
+}
+function toggleNight() {
+  nightStart = !nightStart;
+  try { localStorage.setItem(NIGHT_KEY, nightStart ? '1' : '0'); } catch (e) { /* no storage */ }
+  reset(); sfx('swing', 0.5);
+}
 function today() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 function dailyNum(day) { // the same number for a date on every device
   let h = 2166136261;
@@ -218,6 +234,9 @@ const scenes = {
       ambience(false, false);
       if (pressed('ArrowRight') || pressed('KeyD')) { cycleMode(1); return; }
       if (pressed('ArrowLeft') || pressed('KeyA')) { cycleMode(-1); return; }
+      if (pressed('ArrowDown') || pressed('KeyS')) { cycleMonster(1); return; }
+      if (pressed('ArrowUp') || pressed('KeyW')) { cycleMonster(-1); return; }
+      if (pressed('KeyT')) { toggleNight(); return; }
       if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
       if (pressed('KeyN') && mode !== 'daily') { reset(true); return; }
       if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; }

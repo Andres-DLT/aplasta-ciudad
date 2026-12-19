@@ -62,7 +62,7 @@ const G = {            // numbers of the run that are not part of the state test
 };
 const burning = [];
 const settleList = [];
-const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1 };
+const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1, steam: 1, lava: 1, drag: 1 };
 
 // ---- building the city once --------------------------------------------------------------------
 function layoutItems() {
@@ -185,7 +185,7 @@ function resetCity() {
   G.destroyed = 0; G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;
   G.accX = G.accY = G.accZ = 0; G.fireClock = 0; G.shake = 0; G.freeze = 0; G.noSettle = false;
   for (const b of CITY.buildings) {
-    b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch';
+    b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0;
     const pal = b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
     b.tint = pal[Math.floor(rng() * pal.length)];
     for (const bl of b.blocks) {
@@ -215,7 +215,9 @@ function writeBlock(bl) {
   a[o + 15] = 1;
   const t = mesh.geometry.attributes.aTint.array, k = bl.slot * 4;
   t[k] = bl.tr; t[k + 1] = bl.tg; t[k + 2] = bl.tb; t[k + 3] = bl.seed;
-  mesh.geometry.attributes.aBurn.array[bl.slot] = bl.burn > 0 ? 1 : 0;
+  // aBurn: 1 burning; below zero the building's power is failing (-0.5, the windows flicker) or gone (-1, dark)
+  const pw = bl.b.power;
+  mesh.geometry.attributes.aBurn.array[bl.slot] = bl.burn > 0 ? 1 : pw === 0 ? -1 : pw === 1 ? -0.5 : 0;
 }
 const dirtyMat = [false, false, false, false];
 function touchBlock(bl) { writeBlock(bl); dirtyMat[bl.mat] = true; }
@@ -242,6 +244,7 @@ function killBlock(bl, cause, dx, dz, sp, hold) {
   if (bl.mat === 3) G.accGlass++;
   spawnDebris(bl, c, dx, dz, sp, hold || 0);
   if (!G.noSettle) settleList.push(bl);
+  if (b.power === 2) cutPower(b);
 }
 
 // blocks with nothing under them fall: the whole column above a gap, from the bottom up
@@ -382,6 +385,8 @@ function spawnDebris(bl, c, dx, dz, sp, hold) {
   if (c === 'punch') { vx = dx * sp + vspread(2.5); vz = dz * sp + vspread(2.5); vy = 4 + r * 9; }
   else if (c === 'stomp') { vx = dx * sp * 0.9; vz = dz * sp * 0.9; vy = 6 + r * 8; }
   else if (c === 'boom' || c === 'shell') { vx = dx * sp * 1.3; vz = dz * sp * 1.3; vy = 9 + r * 10; }
+  else if (c === 'drag') { vx = dx * sp; vz = dz * sp; vy = 5 + r * 6; }
+  else if (c === 'steam' || c === 'lava') { vx = dx * sp * 0.6 + vspread(2); vz = dz * sp * 0.6 + vspread(2); vy = 2 + r * 4; }
   else { vx = vspread(1.5); vz = vspread(1.5); vy = r * 2; }
   let tr = bl.tr * 0.85, tg = bl.tg * 0.85, tb = bl.tb * 0.85;
   if (bl.mat === 3) { tr = 0.62; tg = 0.85; tb = 0.98; }
@@ -389,7 +394,7 @@ function spawnDebris(bl, c, dx, dz, sp, hold) {
   if (bl.mat === 3) { // glass: glints that catch the light, a shard or two
     for (let k = 0; k < 3; k++) fx('glint', bl.x, bl.y, bl.z, vspread(6) + dx * sp * 0.5, vrand(3, 12), vspread(6) + dz * sp * 0.5, vrand(0.6, 1.1), 0.42, 0.25);
     if (vrng() < 0.6) fx('chip', bl.x, bl.y, bl.z, vspread(5) + dx * sp * 0.4, vrand(4, 10), vspread(5) + dz * sp * 0.4, 1.2, 0.4, 0.4, 0.62, 0.86, 1.0);
-  } else if (c === 'punch' || c === 'stomp' || c === 'boom' || c === 'shell') {
+  } else if (c === 'punch' || c === 'stomp' || c === 'boom' || c === 'shell' || c === 'drag') {
     if (vrng() < 0.5) puffDust(bl.x, bl.y, bl.z, 1);
     if (vrng() < 0.35) fx('chip', bl.x, bl.y, bl.z, vx * 0.8 + vspread(3), vy + 2, vz * 0.8 + vspread(3), 1.1, 0.35, 0.35, tr, tg, tb);
   } else if (vrng() < 0.15) puffDust(bl.x, bl.y, bl.z, 0.7);
@@ -463,4 +468,132 @@ function wallHeightAt(x, z) {
   const gx = Math.floor((x + GOFF) / BS), gz = Math.floor((z + GOFF) / BS);
   if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) return 0;
   return CITY.colH[gx + gz * GRID] * BS;
+}
+
+// ---- the power: a building that is hit loses its lights (they flicker, then go dark); at night, as the city
+// falls, whole blocks lose power one after another -------------------------------------------------------------------
+function setPower(b, p) {
+  if (b.power === p) return;
+  b.power = p;
+  for (const bl of b.blocks) if (bl.alive) touchBlock(bl);
+}
+function cutPower(b) {
+  b.power = 1; b.powerT = 0.5 + vrng() * 0.6;
+  for (const bl of b.blocks) if (bl.alive) touchBlock(bl);
+}
+let _powerClock = 0;
+function updatePower(dt) {
+  for (const b of CITY.buildings) {
+    if (b.power !== 1) continue;
+    b.powerT -= dt;
+    if (b.powerT <= 0) {
+      setPower(b, 0);
+      if (b.alive > 0 && SHARED.uNight.value > 0.3) { // a transformer pops on the roof as the lights die
+        const top = b.ny * BS;
+        fxSparks(b.cx, top, b.cz, 6, 9, 'glint');
+        fx('flash', b.cx, top, b.cz, 0, 0, 0, 0.1, 1, 2.4, 0.6, 0.85, 1.0);
+      }
+    }
+  }
+  _powerClock += dt;
+  if (_powerClock < 1.2) return;
+  _powerClock = 0;
+  const night = SHARED.uNight.value, lost = G.destroyed / Math.max(1, CITY.total);
+  if (night < 0.35 || vrng() > lost * 1.6) return;
+  const on = CITY.buildings.filter(b => b.power === 2 && b.alive > 0);
+  if (on.length) cutPower(on[Math.floor(vrng() * on.length)]);
+}
+
+// ---- street lamps along the roads: lit at night, knocked over by the monster -------------------------------------------
+const LAMPS = { list: [], posts: null, heads: null };
+function initLamps(scene) {
+  const L = LAMPS.list;
+  const add = (x, z) => L.push({ x, z, ok: true, i: L.length });
+  // along each road running north-south, then each running east-west, midway between crossings, on alternate kerbs
+  for (const rx of [-60, -36, -12, 12, 36, 60]) for (const z of [-24, 0, 24, 48, 72]) add(rx + ((z / 24) & 1 ? 3.4 : -3.4), z);
+  for (const rz of [-36, -12, 12, 36, 60]) for (const x of [-48, -24, 0, 24, 48]) add(x, rz + ((x / 24) & 1 ? 3.4 : -3.4));
+  const post = ps1Mat({ mat: 0, base: [0.22, 0.23, 0.27], texel: 8 });
+  const head = ps1Mat({ mat: 0, base: [1.0, 0.86, 0.52], glow: 1 });
+  LAMPS.posts = makeInstanced(makeBox(0.36, 5.2, 0.36, 2), post, L.length, {});
+  LAMPS.heads = makeInstanced(makeBox(0.9, 0.4, 0.9, 2), head, L.length, {});
+  LAMPS.posts.count = LAMPS.heads.count = L.length;
+  scene.add(LAMPS.posts); scene.add(LAMPS.heads);
+  LAMPS.headMat = head;
+}
+function _lampMatrix(mesh, i, x, y, z, on) {
+  const a = mesh.instanceMatrix.array, o = i * 16;
+  a.fill(0, o, o + 16); a[o + 15] = 1;
+  if (on) { a[o] = 1; a[o + 5] = 1; a[o + 10] = 1; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+function resetLamps() {
+  for (const lp of LAMPS.list) { lp.ok = true; _lampMatrix(LAMPS.posts, lp.i, lp.x, 2.6, lp.z, true); _lampMatrix(LAMPS.heads, lp.i, lp.x, 5.3, lp.z, true); }
+}
+function breakLamp(lp, dx, dz) {
+  if (!lp.ok) return;
+  lp.ok = false;
+  _lampMatrix(LAMPS.posts, lp.i, 0, 0, 0, false); _lampMatrix(LAMPS.heads, lp.i, 0, 0, 0, false);
+  spawnPiece(lp.x, 2.6, lp.z, (dx || 0) * 6 + vspread(3), vrand(4, 8), (dz || 0) * 6 + vspread(3), 0.9, 0.22, 0.23, 0.27, 0);
+  if (SHARED.uNight.value > 0.25) { fxSparks(lp.x, 5.3, lp.z, 6, 8, 'glint'); fx('flash', lp.x, 5.3, lp.z, 0, 0, 0, 0.08, 0.6, 1.6, 1.0, 0.9, 0.6); }
+}
+function breakLamps(x, z, r) {
+  const r2 = r * r;
+  for (const lp of LAMPS.list) if (lp.ok) { const dx = lp.x - x, dz = lp.z - z; if (dx * dx + dz * dz < r2) { const d = Math.sqrt(dx * dx + dz * dz) || 1; breakLamp(lp, dx / d, dz / d); } }
+}
+// each lit lamp: a glow at its head and a pool of light on the street, only near the camera and only at night
+function drawLamps() {
+  const night = SHARED.uNight.value;
+  const lit = Math.max(0, Math.min(1, (night - 0.3) / 0.3));
+  if (LAMPS.headMat) LAMPS.headMat.uniforms.uBase.value.set(0.35 + 0.65 * lit, 0.32 + 0.54 * lit, 0.3 + 0.22 * lit);
+  if (lit <= 0 || typeof camera === 'undefined' || !camera) return;
+  const cx = camera.position.x, cz = camera.position.z, bk = SHARED.uBlack.value, ba = SHARED.uBlackAmt.value;
+  let n = 0;
+  for (const lp of LAMPS.list) {
+    if (!lp.ok || n >= 34) continue;
+    const dx = lp.x - cx, dz = lp.z - cz;
+    if (dx * dx + dz * dz > 150 * 150) continue;
+    if (ba > 0.5 && Math.hypot(lp.x - bk.x, lp.z - bk.y) < bk.z * 0.8) continue;   // the port tower's blackout
+    const fl = lp.i % 7 === 3 ? (Math.sin(uiT * 23 + lp.i) > 0.6 ? 0.3 : 1) : 1;      // a few old bulbs flicker
+    fxNow('glow', lp.x, 5.3, lp.z, 0.9, 1.0, 0.86, 0.52, 1, 0.9 * lit * fl);
+    fxNow('spot', lp.x, 0.18, lp.z, 4.2, 1.0, 0.82, 0.48, 1, 0.42 * lit * fl, 0);
+    n++;
+  }
+}
+
+// ---- lava puddles: the golem leaves them as it walks and where its lava lands; they burn what is in them -------------------
+const PUD = [];
+function clearPuddles() { PUD.length = 0; }
+function addPuddle(x, z, r, life) {
+  for (const p of PUD) if (Math.hypot(p.x - x, p.z - z) < p.r * 0.6) { p.life = Math.max(p.life, life); p.r = Math.min(4.2, Math.max(p.r, r)); return; }
+  if (PUD.length >= 22) PUD.shift();
+  PUD.push({ x, z, r, life, max: life, tick: 0 });
+  fx('scorch', x, 0.06, z, 0, 0, 0, life + 14, r * 0.9, r * 1.05);
+  for (let k = 0; k < 4; k++) fx('ember', x + vspread(r * 0.5), 0.4, z + vspread(r * 0.5), vspread(2), vrand(3, 6), vspread(2), vrand(0.5, 0.9), 0.35, 0.2);
+}
+function updatePuddles(dt) {
+  for (let i = PUD.length - 1; i >= 0; i--) {
+    const p = PUD[i];
+    p.life -= dt;
+    if (p.life <= 0) { PUD.splice(i, 1); continue; }
+    if (vrng() < 0.25) fx('fire', p.x + vspread(p.r * 0.6), 0.3, p.z + vspread(p.r * 0.6), 0, vrand(1.5, 3), 0, vrand(0.3, 0.5), vrand(0.4, 0.8), 0.2);
+    if (vrng() < 0.08) fx('smoke', p.x, 0.8, p.z, vspread(0.5), 2, vspread(0.5), 1.4, 0.8, 2.6, 0.15, 0.12, 0.12);
+    p.tick -= dt;
+    if (p.tick > 0) continue;
+    p.tick = 0.4;
+    const r2 = (p.r + 1.2) * (p.r + 1.2);
+    for (const bl of CITY.blocks) if (bl.alive && bl.mat === 1 && bl.y < 3 && bl.burn <= 0) { const dx = bl.x - p.x, dz = bl.z - p.z; if (dx * dx + dz * dz < r2) ignite(bl); }
+    for (const s of ARMY.soldiers) if (s.st !== 2) { const dx = s.x - p.x, dz = s.z - p.z; if (dx * dx + dz * dz < p.r * p.r) killSoldier(s, dx, dz, 6, 'lava'); }
+    for (const t of ARMY.tanks.slice()) { const dx = t.x - p.x, dz = t.z - p.z; if (dx * dx + dz * dz < (p.r + 2) * (p.r + 2)) hurtTank(t, 1.4, 'lava'); }
+  }
+}
+function drawPuddles() {
+  for (const p of PUD) {
+    const k = Math.min(1, p.life / 1.5), fl = 0.85 + 0.15 * Math.sin(uiT * 7 + p.x);
+    fxNow('spot', p.x, 0.14, p.z, p.r, 1.0, 0.36, 0.06, 1, 1.3 * k * fl, 0);
+    fxNow('spot', p.x, 0.16, p.z, p.r * 0.55, 1.0, 0.8, 0.3, 1, 0.9 * k * fl, 0);
+  }
+}
+function puddleLights(out) {
+  let n = 0;
+  for (let i = PUD.length - 1; i >= 0 && n < 2; i--, n++) { const p = PUD[i], k = Math.min(1, p.life / 1.5); out.push([p.x, 1.5, p.z, 9 + p.r * 2, 1.0 * k, 0.35 * k, 0.06 * k]); }
 }

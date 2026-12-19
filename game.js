@@ -5,7 +5,7 @@
 const HX = { flashT: 0, acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { n: 0, t: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9,
   hpShow: 100, cityFlash: 0, lastCity: 0, multPop: 0, lastMult: 1, introB: 0, screenT: 0, trail: [] };
 let M = null, worldReady = false, worldScene = null, camera = null, monster = null;
-const cam = { yaw: Math.PI, pitch: 0.42, tx: 0, ty: 9, tz: 86, pos: [0, 20, 120], prev: [0, 20, 120], look: [0, 8, 86], lprev: [0, 8, 86], shx: 0, shy: 0, shz: 0, fov: 0 };
+const cam = { kick: 0, roll: 0, yaw: Math.PI, pitch: 0.42, tx: 0, ty: 9, tz: 86, pos: [0, 20, 120], prev: [0, 20, 120], look: [0, 8, 86], lprev: [0, 8, 86], shx: 0, shy: 0, shz: 0, fov: 0 };
 let uiT = 0, calm = false; // calm: the camera shakes a quarter as much (V)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -27,7 +27,7 @@ function readTop() {
 }
 function addTop(st) { // returns the place this round took (1..5), or 0
   const day = dayLabel();
-  const top = readTop(), row = { s: st.score, p: Math.floor(st.city), c: cityNum, d: day, w: st.ending === 'win' ? 1 : 0 };
+  const top = readTop(), row = { s: st.score, p: Math.floor(st.city), c: cityNum, d: day, w: st.ending === 'win' ? 1 : 0, m: monKind };
   if (st.score <= 0) return 0;
   top.push(row); top.sort((a, b) => b.s - a.s);
   const place = top.indexOf(row) + 1;
@@ -44,13 +44,19 @@ function initWorld() {
   camera = new THREE.PerspectiveCamera(60, RW / RH, 0.5, 520);
   worldScene.add(makeSky());
   buildCityOnce(worldScene);
-  monster = makeMonster();
+  monster = monsterModel(monKind);
   worldScene.add(monster.root);
+  initLamps(worldScene);
   initArmy(worldScene);
   worldReady = true;
 }
+function useMonster() { // the chosen monster's model stands in the world (the others wait off stage)
+  const R = monsterModel(monKind);
+  if (R === monster) return;
+  worldScene.remove(monster.root); monster = R; worldScene.add(R.root);
+}
 function newMonster() {
-  return { x: 0, z: 86, y: -18, yaw: Math.PI, vx: 0, vz: 0, hp: tune.monsterHp, rage: tune.rageStart, act: null, actT: 0, arm: 0, hitDone: false, stompCd: 0,
+  return { x: 0, z: MK().startZ, y: -18, yaw: Math.PI, vx: 0, vz: 0, hp: maxHp(), rage: tune.rageStart, act: null, actT: 0, arm: 0, hitDone: false, stompCd: 0,
     bufJ: 0, bufS: 0, breathing: false, aim: tune.breathPitch, phase: 0, speed: 0, hurtT: 0, dead: false, deadT: 0, px: 0, pz: 0, pyaw: Math.PI, splash: 0, empty: false, wasBreathing: false,
     stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1], ray: 0, rayReady: false, rayAsked: false };
 }
@@ -97,7 +103,7 @@ function sfx(name, v) {
       case 'hurt': thump(220, 80, 0.25, 0.6 * v); break;
       case 'hit': tone(240, 0.04, 'square', 0.06 * v); break;
       case 'empty': tone(190, 0.1, 'square', 0.1 * v); break;
-      case 'roar': thump(110, 55, 1.0, 0.8 * v); noiseBurst(1.1, 0.5 * v, 900); tone(70, 0.9, 'sawtooth', 0.2 * v); break;
+      case 'roar': { const r = MK().roar; thump(r[0], r[1], 1.0, 0.8 * v); noiseBurst(1.1, 0.5 * v, 900); tone(r[2], 0.9, r[3], 0.2 * v); break; }
       case 'step': thump(58, 26, 0.32, 0.42 * v); noiseBurst(0.16, 0.10 * v, 280); break;
       case 'splash': noiseBurst(0.9, 0.5 * v, 1500, 180); thump(80, 30, 0.5, 0.4 * v); break;
       case 'collapse': thump(62, 20, 1.2, 0.75 * v); noiseBurst(1.4, 0.5 * v, 450); break;
@@ -117,7 +123,7 @@ function ensureAmbience() {
     const src = ac.createBufferSource(), f = ac.createBiquadFilter(), bg = ac.createGain();
     src.buffer = noiseBuf(); src.loop = true; f.type = 'lowpass'; f.frequency.value = 700; bg.gain.value = 0;
     src.connect(f); f.connect(bg); bg.connect(audio.out); src.start();
-    audio.amb = { o, g, bg };
+    audio.amb = { o, g, bg, f };
   } catch (e) { audio.amb = {}; }
 }
 function ambience(playing, breathing) {
@@ -127,6 +133,7 @@ function ambience(playing, breathing) {
     audio.amb.o.frequency.setValueAtTime(560 + 220 * Math.sin(uiT * 2.4), t);
     audio.amb.g.gain.setValueAtTime(playing ? 0.018 : 0, t);
     audio.amb.bg.gain.setValueAtTime(breathing ? 0.35 : 0, t);
+    if (audio.amb.f) audio.amb.f.frequency.setValueAtTime(MK().hiss, t); // each monster's special has its own hiss
   } catch (e) { /* ignore */ }
 }
 
@@ -150,6 +157,7 @@ function award(pts, x, y, z, cause, kind) { // points for something the monster 
 }
 function hurtMonster(a, why) {
   if (M.dead || state.ending === 'win') return;
+  a *= MK().armor;   // the crab's shell and the golem's rock take less
   M.hp = Math.max(0, M.hp - a);
   HX.hurtT = a >= 5 ? 0.35 : 0.12; M.hurtT = Math.max(M.hurtT, 0.25);
   if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); M.flinchT = 0.35; rumble(0.9, 160); }
@@ -159,19 +167,20 @@ function hurtMonster(a, why) {
 // ---- the run -----------------------------------------------------------------------------------------------------------------
 function resetRun() {
   if (!worldReady) initWorld();
+  useMonster();
   M = newMonster();
-  resetCity(); resetArmy();
+  resetCity(); resetArmy(); resetLamps(); clearPuddles(); HX.beam = null;
   HX.banner = null; HX.popups.length = 0; HX.combo.n = 0; HX.combo.t = 0; HX.hurtT = 0; HX.blackT = 0;
-  HX.hpShow = tune.monsterHp; HX.cityFlash = 0; HX.lastCity = 0; HX.multPop = 0; HX.lastMult = 1; HX.introB = 0; HX.trail.length = 0;
+  HX.hpShow = maxHp(); HX.cityFlash = 0; HX.lastCity = 0; HX.multPop = 0; HX.lastMult = 1; HX.introB = 0; HX.trail.length = 0;
   vreset(seed);
   cam.yaw = Math.PI; cam.pitch = tune.camPitch; cam.tx = M.x + Math.sin(cam.yaw) * 9; cam.ty = 9; cam.tz = M.z + Math.cos(cam.yaw) * 9;
   computeCamera(); cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice();
   SHARED.uBlackAmt.value = 0;
-  applyTimeOfDay(0, 0);
+  applyTimeOfDay(nightStart ? 1 : 0, 0);
 }
 function newState() { // what tests read: small, plain and JSON-safe
   HX.acted = false; HX.endT = 0; HX.why = ''; HX.best = readBest(); HX.place = 0;
-  return { t: 0, score: 0, gained: '', hp: tune.monsterHp, rage: tune.rageStart, city: 0, margin: 1, beat: 'show', ending: '', combo: 0, mult: 1, wave: 0, fire: 0,
+  return { t: 0, score: 0, gained: '', monster: monKind, night: nightStart, hp: maxHp(), rage: tune.rageStart, city: 0, margin: 1, beat: 'show', ending: '', combo: 0, mult: 1, wave: 0, fire: 0,
     dn: { s: 0, t: 0, h: 0, f: 0 } }; // dn: soldiers, tanks, helicopters, fuel tanks brought down
 }
 
@@ -185,7 +194,8 @@ function control(dt, ctl) {
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   let wx = sy * iz - cy * ix, wz = cy * iz + sy * ix;
   const len = Math.hypot(wx, wz), busy = m.act !== null;
-  const cap = tune.walkSpeed * (busy ? 0.25 : m.breathing ? 0.6 : 1) * amt;
+  const K = MK(), wet = m.z > 78.5;
+  const cap = tune.walkSpeed * K.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.breathing ? 0.6 : 1) * amt;
   let tvx = 0, tvz = 0;
   if (len > 0) {
     wx /= len; wz /= len;
@@ -197,7 +207,7 @@ function control(dt, ctl) {
   const ac = 75 * dt;
   m.vx += clamp(tvx - m.vx, -ac, ac); m.vz += clamp(tvz - m.vz, -ac, ac);
   const ox = m.x, oz = m.z;
-  if (!moveSlide(m, m.vx * dt, m.vz * dt, 2.6)) { m.vx *= 0.3; m.vz *= 0.3; }
+  if (!moveSlide(m, m.vx * dt, m.vz * dt, K.rad)) { m.vx *= 0.3; m.vz *= 0.3; }
   m.x = clamp(m.x, -74, 74); m.z = clamp(m.z, -52, 104);
   m.speed = Math.hypot(m.x - ox, m.z - oz) / dt;
   m.phase += m.speed * dt * 0.5;
@@ -211,30 +221,43 @@ function startStomp() {
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' });
 }
 function doPunch() {
-  const m = M, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
-  const cx = m.x + fwx * tune.punchReach, cz = m.z + fwz * tune.punchReach, cy = tune.punchHeight;
+  const m = M, P = MK().punch, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
+  const reach = tune.punchReach * P.reach, rad = tune.punchRadius * P.radius, dmg = Math.round(tune.punchDamage * P.dmg);
+  const cx = m.x + fwx * reach, cz = m.z + fwz * reach, cy = tune.punchHeight;
   const before = G.destroyed;
-  hitBlocks(cx, cy, cz, tune.punchRadius, tune.punchDamage, { cause: 'punch', dx: fwx, dz: fwz, speed: 17 });
-  const n = meleeArmy(cx, cz, tune.punchRadius + 1.2, fwx, fwz, 'punch');
+  if (P.kind === 'claw') {
+    // the pincer cuts a whole column, from the roof to the street: the tower above it comes down
+    hitBlocks(cx, 0, cz, rad, dmg, { cause: 'punch', disc: true, maxY: 60, dx: fwx, dz: fwz, speed: 12 });
+    for (let y = 1; y < 22; y += 2.2) fx('spark', cx + vspread(0.6), y, cz + vspread(0.6), vspread(8) + fwx * 6, vrand(2, 6), vspread(8) + fwz * 6, vrand(0.3, 0.55), 0.4, 0.25);
+    fx('smear', cx, 8, cz, 0, 0, 0, 0.14, 4.5, 6, 0.6, 1.0, 1.0, 1.2);
+  } else if (P.kind === 'lash') {
+    // a tentacle lashes far ahead and drags what it hits back toward the octopus
+    hitBlocks(cx, cy, cz, rad, dmg, { cause: 'punch', dx: -fwx, dz: -fwz, speed: 13 });
+    for (let d = 3; d < reach; d += 1.4) fx('drop', m.x + fwx * d, cy + vspread(1), m.z + fwz * d, vspread(3), vrand(2, 6), vspread(3), 0.6, 0.4, 0.3);
+  } else hitBlocks(cx, cy, cz, rad, dmg, { cause: 'punch', dx: fwx, dz: fwz, speed: 17 });
+  breakLamps(cx, cz, rad + 1.5);
+  const n = meleeArmy(cx, cz, rad + 1.2, P.kind === 'lash' ? -fwx : fwx, P.kind === 'lash' ? -fwz : fwz, 'punch');
   const dk = G.destroyed - before;
   if (dk > 0 || n > 0) {
-    G.shake = Math.max(G.shake, 0.3 + Math.min(0.4, dk * 0.02));
+    G.shake = Math.max(G.shake, 0.3 + Math.min(0.5, dk * 0.025) + (P.dmg > 1 ? 0.15 : 0));
     if (dk > 3 || n > 0) G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60));
     sfx('punchHit', 0.8); rumble(Math.min(1, 0.35 + dk * 0.03), 45);
     for (let k = 0; k < 4; k++) puffDust(cx, cy - 1, cz, 1.3);
     fx('flash', cx, cy, cz, 0, 0, 0, 0.1, 1.6, 3.4);
     fxSparks(cx, cy, cz, 7, 12);
+    if (dk > 2) fxChunks(cx, cy, cz, Math.min(6, 1 + dk / 3), fwx, fwz);
   } else { G.shake = Math.max(G.shake, 0.08); }
 }
 function doStomp() {
   const m = M, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
   const cx = m.x + fwx * 3, cz = m.z + fwz * 3;
-  hitBlocks(cx, 0, cz, tune.stompRadius, tune.stompDamage, { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight, radial: true, speed: 13 });
-  meleeArmy(cx, cz, tune.stompRadius, 0, 0, 'stomp');
+  const R = tune.stompRadius * MK().stomp;
+  hitBlocks(cx, 0, cz, R, tune.stompDamage, { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight, radial: true, speed: 13 });
+  meleeArmy(cx, cz, R, 0, 0, 'stomp');
+  breakLamps(cx, cz, R + 1);
   G.shake = Math.max(G.shake, 0.9); G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60 * 1.5));
   sfx('stomp'); rumble(0.8, 110);
   // a ring of dust running out over the ground, a ring of force, cracks left in the street
-  const R = tune.stompRadius;
   for (let k = 0; k < 20; k++) {
     const a = k / 20 * 6.283 + vrng() * 0.2, sp = R / 0.5 * vrand(0.7, 1.2);
     fx('dust', cx + Math.cos(a) * 2, 0.8, cz + Math.sin(a) * 2, Math.cos(a) * sp, vrand(1, 3), Math.sin(a) * sp, vrand(0.55, 0.95), 1.3, 3.4);
@@ -244,6 +267,7 @@ function doStomp() {
   fx('cracks', cx, 0.08, cz, 0, 0, 0, 22, R * 0.55, R * 0.6);
   for (let k = 0; k < 10; k++) fx('chip', cx + vspread(2), 0.5, cz + vspread(2), vspread(10), vrand(5, 14), vspread(10), 0.9, 0.35, 0.3);
   m.squashT = 0.3;
+  if (MK().puddles && cz < 78) addPuddle(cx, cz, 3.4, 7);   // the golem's stomp splashes lava
 }
 // ---- the beam: charged by bringing buildings down, it clears a whole street ahead ------------------------------
 function rayKey() { return inputMode === 'pad' ? 'LB' : inputMode === 'touch' ? 'RAYO' : 'L'; }
@@ -259,16 +283,17 @@ function startRay() {
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); sfx('roar', 0.9);
 }
 function rayGlow(dt) { // the wind-up: light gathers at the mouth
-  const m = M, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
-  const mx = m.x + ux * 4.4, my = m.y + 15, mz = m.z + uz * 4.4;
+  const m = M, K = MK(), c = K.beam, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
+  const mx = m.x + ux * K.mouthF, my = m.y + K.mouthY, mz = m.z + uz * K.mouthF;
   for (let k = 0; k < 3; k++) {
     const a = vrng() * 6.283, r = 3 + vrng() * 2;
-    fx('flash', mx + Math.cos(a) * r, my + vspread(2), mz + Math.sin(a) * r, -Math.cos(a) * r * 4, 0, -Math.sin(a) * r * 4, 0.25, 0.9, 0.2, 0.55, 0.9, 1.0);
+    fx('flash', mx + Math.cos(a) * r, my + vspread(2), mz + Math.sin(a) * r, -Math.cos(a) * r * 4, 0, -Math.sin(a) * r * 4, 0.25, 0.9, 0.2, c[0], c[1], c[2]);
   }
-  fxNow('glow', mx, my, mz, 2.5 + vrng(), 0.55, 0.9, 1.0, 0.9);
+  fxNow('glow', mx, my, mz, 2.5 + vrng() + m.actT * 3, c[0], c[1], c[2], 0.9);
+  fxLight(mx, my, mz, 14, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.05);
 }
 function doRay() {
-  const m = M, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
+  const m = M, K = MK(), c = K.beam, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
   const sx = m.x + ux * 4, sz = m.z + uz * 4, L = tune.rayRange, W = tune.rayWidth;
   const inBeam = (x, z) => { const vx = x - sx, vz = z - sz, t = vx * ux + vz * uz; return t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W ? t : -1; };
   G.curCause = 'ray';
@@ -283,51 +308,96 @@ function doRay() {
   for (const s of ARMY.soldiers) if (s.st !== 2 && inBeam(s.x, s.z) >= 0) killSoldier(s, ux, uz, 18, 'ray');
   for (const t of ARMY.tanks.slice()) if (inBeam(t.x, t.z) >= 0) hurtTank(t, 99, 'ray');
   for (const h of ARMY.helis.slice()) if (inBeam(h.x, h.z) >= 0) hurtHeli(h, 99);
-  // the beam itself: a line of white-blue light low over the street, and a flash
+  for (const lp of LAMPS.list) if (lp.ok && inBeam(lp.x, lp.z) >= 0) breakLamp(lp, ux, uz);
+  // the beam itself: a line of light low over the street, a burnt track left on the ground, a blast at its end
+  const y0 = m.y + K.mouthY;
   for (let d = 0; d < L; d += 1.6) {
-    const x = sx + ux * d, z = sz + uz * d, y = m.y + 15 - (m.y + 13) * Math.min(1, d / 18);
-    fx('flash', x, Math.max(1.5, y), z, vspread(1.5), 2 + vrng() * 3, vspread(1.5), 0.45 + vrng() * 0.3, 2.6, 0.6, 0.6, 0.92, 1.0);
-    if (vrng() < 0.5) fx('glint', x, Math.max(1.5, y), z, vspread(6), 4 + vrng() * 6, vspread(6), 0.8, 0.5, 0.3);
+    const x = sx + ux * d, z = sz + uz * d, y = y0 - (y0 - 2) * Math.min(1, d / 18);
+    fx('flash', x, Math.max(1.5, y), z, vspread(1.5), 2 + vrng() * 3, vspread(1.5), 0.45 + vrng() * 0.3, 2.6, 0.6, c[0], c[1], c[2]);
+    if (vrng() < 0.5) fx('glint', x, Math.max(1.5, y), z, vspread(6), 4 + vrng() * 6, vspread(6), 0.8, 0.5, 0.3, c[0], c[1], c[2]);
     if (vrng() < 0.4) fx('dust', x, 1, z, vspread(4), 3 + vrng() * 4, vspread(4), 0.9, 1.6, 4.5);
+    if (d > 6 && z < 78) {
+      fx('scorch', x + vspread(0.6), 0.07, z + vspread(0.6), 0, 0, 0, 30, 2.1 + vrng() * 0.5, 2.5 + vrng() * 0.6);   // the burnt track
+      fx('glow', x, 0.35, z, 0, 0, 0, 1.4 + vrng() * 0.8, 1.8, 1.2, 1.0, 0.45 + 0.2 * c[1], 0.12, 1.1);              // the ground glows, then cools
+      if (vrng() < 0.3) fx('ember', x, 0.6, z, vspread(2), vrand(3, 7), vspread(2), vrand(0.8, 1.6), 0.3, 0.2);
+    }
   }
-  HX.flashT = 0.3; G.shake = 1; G.freeze = Math.max(G.freeze, 4);
+  const ex = sx + ux * L, ez = sz + uz * L;
+  fxExplosion(ex, 1, ez, 6, ez < 78);
+  for (let k = 0; k < 3; k++) { const d = L * (0.2 + 0.3 * k); fxLight(sx + ux * d, 4, sz + uz * d, 26, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 0.8); }
+  HX.beam = { sx, sz, ux, uz, L, y0, t: 0.55, max: 0.55 };
+  HX.flashT = 0.3; G.shake = 1.2; G.freeze = Math.max(G.freeze, 4); cam.kick = 1;
   sfx('boom', 1); sfx('crash', 1); rumble(1, 320);
-  showBanner('¡RAYO!', 1, '#8ae8ff');
+  showBanner('¡RAYO!', 1, K.beamHex);
+}
+// the beam stays a moment after it fires: a white core inside a coloured glow, thinning out
+function drawBeam() {
+  const B = HX.beam;
+  if (!B) return;
+  const k = B.t / B.max, c = MK().beam, wob = 0.85 + 0.15 * Math.sin(uiT * 60);
+  for (let d = 0; d < B.L; d += 3) {
+    const x = B.sx + B.ux * d, z = B.sz + B.uz * d, y = Math.max(1.5, B.y0 - (B.y0 - 2) * Math.min(1, d / 18));
+    fxNow('glow', x, y, z, (3.6 + vspread(0.4)) * k * wob, c[0], c[1], c[2], 1, 1.2 * k);
+    fxNow('glow', x, y, z, 1.5 * k * wob, 1, 1, 1, 1, 1.4);
+  }
 }
 
+// the special, held on K: fire for the reptile, boiling steam for the crab, lava for the golem, tentacles for the octopus.
+// All of them aim up at a helicopter in front, and all of them spend fury.
 function breath(dt, ctl) {
-  const m = M;
+  const m = M, K = MK(), sp = K.special;
   const want = ctl && down.has('KeyK') && m.act === null && state.t > 0.5;
   if (want && m.rage > 0.5) {
     if (!m.wasBreathing) { HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); }
     m.breathing = true; m.wasBreathing = true;
-    m.rage = Math.max(0, m.rage - tune.breathCost * dt);
-    const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
-    const mx = m.x + fwx * 4.4, my = m.y + 15.0, mz = m.z + fwz * 4.4;
-    // aim: up at a helicopter in front of the monster, otherwise down at the roofs
-    let pitch = tune.breathPitch, best = 1e9, chase = false;
+    m.rage = Math.max(0, m.rage - tune.breathCost * K.cost * dt);
+    const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), range = tune.breathRange * K.range, half = tune.breathAngle * K.angle;
+    const mx = m.x + fwx * K.mouthF, my = m.y + K.mouthY, mz = m.z + fwz * K.mouthF;
+    // aim: up at a helicopter in front of the monster, otherwise down at the roofs (the tentacles reach out level)
+    let pitch = sp === 'drag' ? -0.2 : tune.breathPitch, best = 1e9, chase = false;
     for (const h of ARMY.helis) {
       const dx = h.x - mx, dz = h.z - mz, hd = Math.hypot(dx, dz), a = Math.abs(angDiff(m.yaw, Math.atan2(dx, dz)));
-      if ((a < 1.4 || hd < 6) && Math.hypot(hd, h.y - my) < tune.breathRange * 1.5 && hd < best) { best = hd; chase = true; pitch = clamp(Math.atan2(h.y - my, Math.max(hd, 0.5)), -0.3, 1.3); }
+      if ((a < 1.4 || hd < 6) && Math.hypot(hd, h.y - my) < range * 1.5 && hd < best) { best = hd; chase = true; pitch = clamp(Math.atan2(h.y - my, Math.max(hd, 0.5)), -0.3, 1.3); }
     }
     m.aim += (pitch - m.aim) * Math.min(1, dt * (chase ? 12 : 5));
     const cp = Math.cos(m.aim), dx = cp * fwx, dy = Math.sin(m.aim), dz = cp * fwz;
-    fxFlameJet(mx, my, mz, dx, dy, dz, tune.breathRange);
+    if (sp === 'fire') fxFlameJet(mx, my, mz, dx, dy, dz, range);
+    else if (sp === 'steam') fxSteamJet(mx, my, mz, dx, dy, dz, range);
+    else if (sp === 'lava') fxLavaJet(mx, my, mz, dx, dy, dz, range);
+    else fxTentacles(m, mx, my, mz, fwx, fwz, range);
     m.mouth[0] = mx; m.mouth[1] = my; m.mouth[2] = mz; m.fdir[0] = dx; m.fdir[1] = dy; m.fdir[2] = dz;
-    flameArmy(mx, my, mz, dx, dy, dz, tune.breathRange, tune.breathAngle, dt);
-    // heat on the blocks in the cone: wood catches, glass shatters
-    const cosA = Math.cos(tune.breathAngle), R2 = tune.breathRange * tune.breathRange;
-    G.curCause = 'fire';
+    flameArmy(mx, my, mz, dx, dy, dz, range, half, dt);
+    if (sp === 'drag') { dragBlocks(m, dt, range, half); return; }
+    // heat on the blocks in the cone: what it does depends on the special
+    const cosA = Math.cos(half), R2 = range * range;
+    const cause = sp === 'fire' ? 'fire' : sp;
+    G.curCause = cause;
     for (const bl of CITY.blocks) {
       if (!bl.alive) continue;
       const vx = bl.x - mx, vy = bl.y - my, vz = bl.z - mz, d2 = vx * vx + vy * vy + vz * vz;
       let inCone = false;
       if (d2 < R2 && d2 > 0.01) { const d = Math.sqrt(d2); inCone = (vx * dx + vy * dy + vz * dz) / d >= cosA - 0.08; }
       if (inCone) {
-        if (bl.mat === 1) { bl.heat += dt; if (bl.heat > 0.12) ignite(bl); }
-        else if (bl.mat === 3) { bl.heat += dt; if (bl.heat > tune.breathGlassTime) killBlock(bl, 'fire', fwx, fwz, 5, 0); }
-        else if (rng() < 0.015) darken(bl, 0.96);
+        bl.heat += dt;
+        if (sp === 'steam') { // boiling steam: nothing catches fire, but glass bursts, wood falls apart and brick cracks
+          if (bl.heat > (bl.mat === 3 ? 0.35 : bl.mat === 1 ? 0.6 : 1.5)) killBlock(bl, cause, fwx, fwz, 6, 0);
+          else if (rng() < 0.02) darken(bl, 0.97);
+        } else {
+          if (bl.mat === 1) { if (bl.heat > 0.12) ignite(bl); }
+          else if (bl.mat === 3) { if (bl.heat > tune.breathGlassTime * (sp === 'lava' ? 0.8 : 1)) killBlock(bl, cause, fwx, fwz, 5, 0); }
+          else if (sp === 'lava' && bl.heat > 2.0) killBlock(bl, cause, fwx, fwz, 3, 0);  // lava melts brick, slowly
+          else if (rng() < 0.015) darken(bl, 0.96);
+        }
       } else if (bl.heat > 0) bl.heat = Math.max(0, bl.heat - dt * 0.8);
+    }
+    if (sp === 'lava') { // where the lava lands it pools on the street
+      m.lavaT = (m.lavaT || 0) - dt;
+      if (m.lavaT <= 0) {
+        m.lavaT = 0.3;
+        const t = (my - 0.2) / Math.max(0.15, -dy), d = clamp(t * cp, 4, range * 0.95);
+        const px = mx + fwx * d + vspread(1.5), pz = mz + fwz * d + vspread(1.5);
+        if (pz < 78) addPuddle(px, pz, 2.4 + vrng(), 6);
+      }
     }
     settleColumns();
   } else {
@@ -335,8 +405,33 @@ function breath(dt, ctl) {
     m.empty = want;
     m.breathing = false; m.wasBreathing = false;
     for (const bl of CITY.blocks) if (bl.heat > 0) bl.heat = Math.max(0, bl.heat - dt * 0.8);
-    m.aim += (tune.breathPitch - m.aim) * Math.min(1, dt * 5);
+    m.aim += ((sp === 'drag' ? -0.2 : tune.breathPitch) - m.aim) * Math.min(1, dt * 5);
   }
+}
+// the octopus's tentacles: every moment they tear a few blocks out of the buildings in front and pull them in
+function dragBlocks(m, dt, range, half) {
+  m.dragT = (m.dragT || 0) - dt;
+  if (m.dragT > 0) return;
+  m.dragT = 0.11;
+  const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), cosA = Math.cos(half), R2 = range * range;
+  const pick = [];
+  for (const bl of CITY.blocks) {
+    if (!bl.alive || bl.y > 20) continue;
+    const vx = bl.x - m.x, vz = bl.z - m.z, d2 = vx * vx + vz * vz;
+    if (d2 > R2 || d2 < 4) continue;
+    const d = Math.sqrt(d2);
+    if ((vx * fwx + vz * fwz) / d < cosA) continue;
+    pick.push([d2 + bl.y * 3, bl]);
+  }
+  pick.sort((a, b) => a[0] - b[0]);
+  G.curCause = 'drag';
+  for (let k = 0; k < Math.min(3, pick.length); k++) {
+    const bl = pick[k][1], ddx = m.x - bl.x, ddz = m.z - bl.z, d = Math.hypot(ddx, ddz) || 1;
+    killBlock(bl, 'drag', ddx / d, ddz / d, 9 + d * 0.5, 0);
+    for (let j = 0; j < 2; j++) fx('drop', bl.x, bl.y, bl.z, vspread(4), vrand(2, 6), vspread(4), 0.7, 0.4, 0.3);
+  }
+  for (const lp of LAMPS.list) if (lp.ok) { const vx = lp.x - m.x, vz = lp.z - m.z, d = Math.hypot(vx, vz); if (d < range && (vx * fwx + vz * fwz) / d > cosA) breakLamp(lp, -vx / d, -vz / d); }
+  settleColumns();
 }
 
 // ---- buildings, score, the end ----------------------------------------------------------------------------------------------
@@ -345,11 +440,13 @@ function onBuildingDown(b) {
   const sz = Math.min(1.6, 0.6 + b.total / 40);
   for (let k = 0; k < 12; k++) fx('dust', b.cx + vspread(5), vrand(0.5, 3), b.cz + vspread(5), vspread(5), vrand(1, 3), vspread(5), vrand(1.3, 2.2), 1.8 * sz, 5.2 * sz);
   fx('ring', b.cx, 0.12, b.cz, 0, 0, 0, 0.7, 3, 12 * sz);
+  fxCollapse(b, sz);
+  G.shake = Math.max(G.shake, 0.3 + Math.min(0.6, b.total / 90)); rumble(Math.min(1, 0.3 + b.total / 100), 120);
   sfx('collapse', Math.min(1, 0.4 + b.total / 60));
   if (mine && b.total >= 18) startRoar(0.8);
   if (mine) {
     const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total);
-    M.hp = Math.min(tune.monsterHp, M.hp + heal * tune.monsterHp / 100);
+    M.hp = Math.min(maxHp(), M.hp + heal * maxHp() / 100);
     const bonus = Math.round(tune.buildingBonus * b.total * comboMult());
     state.score += bonus;
     addPopup(b.cx, b.ny * BS + 2, b.cz, bonus, comboMult(), '+VIDA');
@@ -417,7 +514,7 @@ function mirror() {
   const st = state;
   st.hp = Math.round(M.hp * 10) / 10; st.rage = Math.round(M.rage * 10) / 10;
   st.combo = HX.combo.n; st.mult = comboMult(); st.wave = ARMY.w.soldierWave;
-  st.margin = Math.max(0, M.hp / tune.monsterHp); st.fire = burning.length; // fire: blocks burning right now
+  st.margin = Math.max(0, M.hp / maxHp()); st.fire = burning.length; // fire: blocks burning right now
   if (st.beat === 'show' && HX.acted) st.beat = 'try';
   if (st.beat === 'try' && ARMY.soldiers.length) st.beat = 'test';
 }
@@ -438,7 +535,10 @@ function updateCamera(dt) {
   cam.tx += (ax - cam.tx) * k; cam.tz += (az - cam.tz) * k; cam.ty = 9 + Math.min(0, M.y) * 0.4;
   G.shake *= Math.exp(-5 * dt); if (G.shake < 0.01) G.shake = 0;
   const s = G.shake * tune.shake * 1.7 * (calm ? 0.25 : 1);
-  cam.shx = vspread(s / 2); cam.shy = vspread(s / 2); cam.shz = vspread(s / 2);
+  cam.kick *= Math.exp(-7 * dt); if (cam.kick < 0.01) cam.kick = 0;
+  const kk = cam.kick * tune.shake * (calm ? 0.25 : 1);
+  cam.shx = vspread(s / 2); cam.shy = vspread(s / 2) - kk * 1.2; cam.shz = vspread(s / 2);
+  cam.roll = vspread(s * 0.018) + Math.sin(state.t * 31) * kk * 0.03; // the picture tilts a little on a heavy blow
   computeCamera();
   // the opening shot: low on the quay, looking up at the monster as it rises, then swinging round behind it
   if (HX.introB < 1) {
@@ -455,7 +555,10 @@ function updateCamera(dt) {
 function footstep(side) {
   const m = M, s = side ? 1 : -1, x = m.x + Math.cos(m.yaw) * 1.8 * s, z = m.z - Math.sin(m.yaw) * 1.8 * s;
   fxStep(x, z, z > 78.5);
-  G.shake = Math.max(G.shake, tune.stepShake);
+  const K = MK();
+  G.shake = Math.max(G.shake, tune.stepShake * K.stepShake);
+  breakLamps(m.x, m.z, K.rad + 1.2);
+  if (K.puddles && z < 78) addPuddle(x, z, 1.9, 5);
   sfx('step', 0.55);
 }
 function startRoar(v) {
@@ -498,7 +601,7 @@ function updatePlay(dt) {
   }
   // the rise from the sea, at the pier
   m.y = -18 * (1 - ease3(st.t / 2.4));
-  if (m.splash === 0 && st.t > 0.05) { m.splash = 1; splashes(m.x, m.z, 26); sfx('splash'); G.shake = 0.6; }
+  if (m.splash === 0 && st.t > 0.05) { m.splash = 1; splashes(m.x, m.z, 26); sfx('splash'); G.shake = 0.6; if (monKind === 'pulpo') showBanner('¡LLEGA POR LA COSTA!', 1.8, '#d49aff'); }
   if (m.splash === 1 && st.t > 0.9) { m.splash = 2; splashes(m.x, m.z, 18); sfx('splash', 0.6); }
   if (m.splash === 2 && st.t > 1.7) { m.splash = 3; splashes(m.x, m.z, 14); G.shake = 0.5; }
   if (m.splash === 3 && st.t > 2.45) { m.splash = 4; startRoar(1); }
@@ -526,13 +629,14 @@ function updatePlay(dt) {
   if (m.dead) m.deadT += dt;
   updateFire(dt); fireVisuals(); settleColumns(); updateBuildings(dt);
   if (m.rage >= 99.5 && !m.rageFull) { m.rageFull = true; startRoar(0.7); } else if (m.rage < 90) m.rageFull = false;
-  updateDebris(dt); updateParticles(dt);
+  updateDebris(dt); updateParticles(dt); updatePuddles(dt); updatePower(dt);
+  if (HX.beam) { HX.beam.t -= dt; if (HX.beam.t <= 0) HX.beam = null; }
   updateArmy(dt); settleColumns();
   scoring(dt);
   updateCamera(dt);
   // the sky: sunset at the start, night lit by fire at the end
   const glow = Math.min(1, burning.length / 45);
-  applyTimeOfDay(Math.min(1, st.t / tune.roundTime), glow);
+  applyTimeOfDay(nightStart ? 1 : Math.min(1, st.t / tune.roundTime), glow);
   if (HX.blackT > 0) { HX.blackT -= dt; SHARED.uBlackAmt.value = Math.floor(HX.blackT * 12) % 2 ? 0.15 : 1; }
   else if (SHARED.uBlack.value.z > 0 && CITY.tower && CITY.tower.done) SHARED.uBlackAmt.value = 1;
   ambience(true, m.breathing);
@@ -555,7 +659,7 @@ function poseMonster() {
   const footY = -0.7 * clamp((z - 74) / 6, 0, 1);
   R.root.position.set(x, m.y + footY, z);
   R.root.rotation.y = yaw;
-  const walk = clamp(m.speed / tune.walkSpeed, 0, 1), ph = m.phase;
+  const walk = clamp(m.speed / (tune.walkSpeed * MK().walk), 0, 1), ph = m.phase;
   const tt = m.act ? m.actT + a * STEP : 0;
   const idle = Math.sin(uiT * 1.7) * 0.5 + 0.5;
   // rest pose
@@ -575,7 +679,7 @@ function poseMonster() {
     R.arms[i].sh.rotation.z = (i === 0 ? -1 : 1) * 0.12;
     R.arms[i].el.rotation.x = -0.45;
   }
-  R.tail.forEach((t, i) => { t.rotation.y = Math.sin(uiT * 1.6 + i * 0.7 - ph * 0.5) * (0.12 + 0.18 * walk); t.rotation.x = i === 0 ? -0.12 : 0.04; });
+  if (R.tail.length) R.tail.forEach((t, i) => { t.rotation.y = Math.sin(uiT * 1.6 + i * 0.7 - ph * 0.5) * (0.12 + 0.18 * walk); t.rotation.x = i === 0 ? -0.12 : 0.04; });
   R.plates.forEach((p, i) => { p.rotation.x = -0.45 + Math.sin(uiT * 2 + i) * 0.03; });
   // a punch: wind back, swing through, hold, recover
   if (m.act === 'punch') {
@@ -641,19 +745,23 @@ function poseMonster() {
   // where the fist and the eyes are now: a light trail behind a swing, eyes that glow at night
   R.root.updateMatrixWorld(true);
   const pu = m.act === 'punch' ? clamp(tt / tune.punchTime, 0, 1) : 0;
-  if (pu > 0.22 && pu < 0.62) { R.arms[m.arm].el.localToWorld(_fist.set(0, -3.3, 0.6)); HX.trail.push([_fist.x, _fist.y, _fist.z]); if (HX.trail.length > 7) HX.trail.shift(); }
+  if (R.extra) { R.extra(m, tt, walk); R.root.updateMatrixWorld(true); }
+  const fo = MK().fist;
+  if (pu > 0.22 && pu < 0.62) { R.arms[m.arm].el.localToWorld(_fist.set(fo[0], fo[1], fo[2])); HX.trail.push([_fist.x, _fist.y, _fist.z]); if (HX.trail.length > 7) HX.trail.shift(); }
   else if (HX.trail.length) HX.trail.shift();
   HX.trail.forEach((p, i) => fxNow('glow', p[0], p[1], p[2], 0.7 + i * 0.12, 1.0, 0.95, 0.75, (i + 1) / HX.trail.length, 0.8));
   const nt = SHARED.uNight.value, lit = Math.max(nt, m.roarT > 0 ? 1 : 0, m.breathing ? 1 : 0);
   if (lit > 0.2 && !blink && !m.dead) for (const e of R.eyes) { e.getWorldPosition(_eye); fxNow('glow', _eye.x, _eye.y, _eye.z, 0.75, 1.0, 0.9, 0.35, 1, 0.3 + 0.8 * lit); }
   // hurt: the skin goes white
   const f = m.hurtT > 0 ? Math.min(1, m.hurtT * 4) : 0;
-  MM.skin.uniforms.uBase.value.set(lerp(SKIN.r, 1, f), lerp(SKIN.g, 0.45, f), lerp(SKIN.b, 0.4, f));
+  const sk = R.skin.rgb;
+  R.skin.mat.uniforms.uBase.value.set(lerp(sk[0], 1, f), lerp(sk[1], 0.45, f), lerp(sk[2], 0.4, f));
 }
 function placeCamera() {
   const a = ALPHA;
   camera.position.set(lerp(cam.prev[0], cam.pos[0], a) + cam.shx, lerp(cam.prev[1], cam.pos[1], a) + cam.shy, lerp(cam.prev[2], cam.pos[2], a) + cam.shz);
   camera.lookAt(lerp(cam.lprev[0], cam.look[0], a), lerp(cam.lprev[1], cam.look[1], a), lerp(cam.lprev[2], cam.look[2], a));
+  if (cam.roll) camera.rotateZ(cam.roll);
   if (cam.fov !== tune.camFov) { cam.fov = tune.camFov; camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld(true);
 }
@@ -661,14 +769,15 @@ function titleCamera() { // a slow look over the city from the sea, before the m
   const a = Math.sin(uiT * 0.22) * 0.38;
   cam.prev = cam.pos = [Math.sin(a) * 118, 44, 14 + Math.cos(a) * 118];
   cam.lprev = cam.look = [0, 9, 10];
-  cam.shx = cam.shy = cam.shz = 0;
+  cam.shx = cam.shy = cam.shz = 0; cam.roll = 0;
 }
 function renderWorld(showMonster) {
   if (!renderer) return;
   syncBlocks(); syncDebris(); syncArmy();
   collectSprites();
   monster.root.visible = showMonster;
-  if (showMonster) poseMonster();
+  if (showMonster) { poseMonster(); drawBeam(); drawPuddles(); }
+  drawLamps();
   // the lights of this drawing: the breath (at the mouth and down the flame), burning wrecks, then fx.js's own
   const given = [];
   if (showMonster && M.breathing) {
@@ -676,6 +785,7 @@ function renderWorld(showMonster) {
     given.push([p[0], p[1], p[2], 15, 1.5, 0.8, 0.28], [p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r, 22, 1.7, 0.75, 0.22]);
   }
   armyLights(given);
+  if (showMonster) puddleLights(given);
   uploadLights(given);
   syncParticles();
   SHARED.uTime.value = uiT;
@@ -689,10 +799,10 @@ function project(x, y, z) {
 
 // ---- the HUD ---------------------------------------------------------------------------------------------------------------------------------
 const COL = { white: '#ffffff', yellow: '#ffd34a', orange: '#ff8a1e', red: '#ff4a3a', green: '#58e05a', gray: '#a8aec0', dim: 'rgba(8,4,16,0.55)', night: 'rgba(8,4,16,0.62)' };
-const HINTS1 = 'WASD: CAMINAR  J: GOLPE  ESPACIO: PISOTÓN  K: FUEGO  L: RAYO';
+function hints1() { const n = MK().spName, sp = n.length > 6 ? ' ' : '  '; return ['WASD: CAMINAR', 'J: GOLPE', 'ESPACIO: PISOTÓN', 'K: ' + n, 'L: RAYO'].join(sp); }
 const HINTS2 = 'FLECHAS/RATÓN: CÁMARA  P: PAUSA  M: SONIDO  R: REINICIAR';
 const HINTS3 = 'V: CÁMARA TRANQUILA (MENOS TEMBLOR)';
-const PAD_HINTS = ['STICK: CAMINAR  A: GOLPE  B: PISOTÓN  X/RT: FUEGO', 'LB/LT: RAYO  STICK DERECHO: CÁMARA  START: PAUSA'];
+function padHints() { return ['STICK: CAMINAR  A: GOLPE  B: PISOTÓN  X/RT: ' + MK().spName, 'LB/LT: RAYO  STICK DERECHO: CÁMARA  START: PAUSA']; }
 const TOUCH_HINTS = ['ARRASTRA LA PANTALLA PARA GIRAR LA CÁMARA', 'DERRIBA EDIFICIOS PARA CARGAR EL RAYO'];
 const FX = {
   fire: ['#fff0a0', '#ffd34a', '#ffa02a', '#ff6a1a', '#e0401a', '#b02414'],
@@ -724,17 +834,18 @@ function drawPlayHud() {
   // health and fury
   panel5(g, 2, 2, 120, 35);
   text5(g, 'VIDA', 5, 6, COL.white);
-  const hf = m.hp / tune.monsterHp;
+  const hf = m.hp / maxHp();
   bar5(g, 38, 5, 80, 7, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : (Math.floor(uiT * 6) % 2 ? COL.red : '#ffffff'));
-  const hx0 = 39 + Math.round(78 * clamp(hf, 0, 1)), hx1 = 39 + Math.round(78 * clamp(HX.hpShow / tune.monsterHp, 0, 1));
+  const hx0 = 39 + Math.round(78 * clamp(hf, 0, 1)), hx1 = 39 + Math.round(78 * clamp(HX.hpShow / maxHp(), 0, 1));
   if (hx1 > hx0) { g.fillStyle = '#ffffff'; g.fillRect(hx0, 6, hx1 - hx0, 5); } // the health just lost, draining away
   text5(g, 'FURIA', 5, 16, COL.orange);
   const full = m.rage >= 99;
   bar5(g, 38, 15, 80, 7, m.rage / 100, m.rage < 20 ? '#c0541a' : full && Math.floor(uiT * 5) % 2 ? COL.yellow : COL.orange);
   if (full) { g.fillStyle = '#fff2a0'; g.fillRect(39 + Math.floor((uiT * 90) % 75), 16, 3, 5); } // full: a glint runs along it
-  text5(g, 'RAYO', 5, 26, '#8ae8ff');
+  const bc = MK().beamHex;
+  text5(g, 'RAYO', 5, 26, bc);
   const rr = m.ray >= 100;
-  bar5(g, 38, 25, 80, 7, m.ray / 100, rr ? (Math.floor(uiT * 5) % 2 ? '#ffffff' : '#8ae8ff') : '#3a8cc0');
+  bar5(g, 38, 25, 80, 7, m.ray / 100, rr ? (Math.floor(uiT * 5) % 2 ? '#ffffff' : bc) : '#3a8cc0');
   if (muted) text5(g, 'SIN SONIDO', 5, 40, COL.gray);
   if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 49 : 40, COL.gray);
   // the clock and the city bar
@@ -786,7 +897,7 @@ function drawPlayHud() {
   if (scene !== 'play') { /* a menu is open over the game: it lists the keys itself */ }
   else if (st.t < 18) {
     g.globalAlpha = clamp((18 - st.t) / 2, 0, 1);
-    const H = inputMode === 'pad' ? PAD_HINTS : inputMode === 'touch' ? TOUCH_HINTS : [HINTS1, HINTS2, HINTS3];
+    const H = inputMode === 'pad' ? padHints() : inputMode === 'touch' ? TOUCH_HINTS : [hints1(), HINTS2, HINTS3];
     const y0 = 213 - H.length * 9 - 3;
     panel5(g, 24, y0 - 4, 336, H.length * 9 + 4);
     H.forEach((h, i) => text5(g, h, RW / 2, y0 + i * 9, i ? COL.gray : COL.white, { align: 'center' }));
@@ -794,7 +905,7 @@ function drawPlayHud() {
   } else if (inputMode === 'kb') text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   else if (inputMode === 'pad') text5(g, 'START PAUSA  SELECT REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   // the beam: the whole screen flashes white-blue
-  if (HX.flashT > 0) { g.fillStyle = 'rgba(210,245,255,' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(0, 0, RW, RH); }
+  if (HX.flashT > 0) { const c = MK().beam; g.fillStyle = 'rgba(' + Math.round(150 + 105 * c[0]) + ',' + Math.round(150 + 105 * c[1]) + ',' + Math.round(150 + 105 * c[2]) + ',' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(0, 0, RW, RH); }
   // a hit on the monster: the edges go red
   if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(0, 0, RW, 3); g.fillRect(0, RH - 3, RW, 3); g.fillRect(0, 0, 3, RH); g.fillRect(RW - 3, 0, 3, RH); }
   // low on health: the edges beat red like a heart
@@ -808,12 +919,13 @@ function drawPlayHud() {
 }
 function dimAll(a) { hud.fillStyle = 'rgba(8,4,16,' + a + ')'; hud.fillRect(0, 0, RW, RH); }
 function guideRows() { // the controls for what the player is using, in two columns
-  if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', 'FUEGO (MANTENER)'], ['LB / LT', 'RAYO']],
-    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['Y', 'OTRA CIUDAD'], ['CRUCETA', 'MODO (EN EL MENÚ)']]];
+  const sp = MK();
+  if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', sp.spName], ['LB / LT', 'RAYO']],
+    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['Y', 'OTRA CIUDAD'], ['CRUCETA', 'MODO, MONSTRUO'], ['L3 / R3', 'NOCHE (MENÚ)']]];
   if (inputMode === 'touch') return [[['PALANCA', 'CAMINAR'], ['ARRASTRA', 'GIRAR CÁMARA'], ['GOLPE', 'PUÑETAZO']],
-    [['PISOTÓN', 'ONDA DE CHOQUE'], ['FUEGO', 'MANTÉN PULSADO'], ['RAYO', 'CUANDO ESTÉ CARGADO']]];
-  return [[['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', 'ALIENTO DE FUEGO'], ['L', 'RAYO']],
-    [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR'], ['N', 'OTRA CIUDAD'], ['← →', 'MODO (EN EL MENÚ)']]];
+    [['PISOTÓN', 'ONDA DE CHOQUE'], [sp.spName, 'MANTÉN PULSADO'], ['RAYO', 'CUANDO ESTÉ CARGADO']]];
+  return [[['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', sp.spName], ['L', 'RAYO']],
+    [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR'], ['N', 'OTRA CIUDAD'], ['T', 'NOCHE (EN EL MENÚ)']]];
 }
 function drawGuide(g, y) {
   const [colA, colB] = guideRows();
@@ -830,7 +942,8 @@ function drawTop(g, y, mark) { // the five best rounds as a small table
     if (!r) { text5(g, '-', 120, yy, '#6a6080', { align: 'right' }); continue; }
     text5(g, String(r.s), 120, yy, c, { align: 'right' });
     text5(g, r.p + '%' + (r.w ? '*' : ''), 176, yy, c, { align: 'right' });
-    text5(g, 'CIUDAD ' + r.c, 196, yy, c);
+    text5(g, 'CIUDAD ' + r.c, 186, yy, c);
+    if (r.m && MON[r.m]) text5(g, MON[r.m].tag, 252, yy, c);
     text5(g, String(r.d), 360, yy, c, { align: 'right' });
   }
 }
@@ -844,13 +957,66 @@ function pill(g, label, y, on) { // the big call to action: a lit plate that pul
   textFx(g, label, RW / 2, y + 1, on ? FX.gold : FX.white, { scale: 2, align: 'center' });
 }
 function keyName(kb, pad) { return inputMode === 'pad' ? pad : kb; }
+// the menu's monster card: its name, what it is good at, three bars, and the monster itself turning in a window
+const PREV = { scene: null, cam: null, models: {}, box: new THREE.Box3(), v: new THREE.Vector3() };
+function previewModel(kind) {
+  if (!PREV.scene) {
+    PREV.scene = new THREE.Scene();
+    PREV.cam = new THREE.PerspectiveCamera(30, 1, 0.5, 300);
+    const floor = new THREE.Mesh(makeBox(40, 1, 40, 2), ps1Mat({ mat: 5, base: [1, 1, 1], texel: 8 }));
+    floor.position.y = -0.5; PREV.scene.add(floor);
+  }
+  let it = PREV.models[kind];
+  if (!it) {
+    const R = MON_MAKE[kind]();
+    restPose(R, 0); R.root.updateMatrixWorld(true);
+    PREV.box.setFromObject(R.root);
+    const size = PREV.box.getSize(new THREE.Vector3()), mid = PREV.box.getCenter(new THREE.Vector3());
+    it = PREV.models[kind] = { R, h: Math.max(size.y, size.x * 0.75, size.z * 0.6), cy: mid.y };
+    R.root.visible = false; PREV.scene.add(R.root);
+  }
+  return it;
+}
+function drawMonsterPreview(x, y, w, h) {
+  if (!renderer) return;
+  const it = previewModel(monKind);
+  for (const k in PREV.models) PREV.models[k].R.root.visible = k === monKind;
+  const R = it.R;
+  restPose(R, uiT);
+  R.root.rotation.y = 0.6 + uiT * 0.55;
+  const d = it.h * 2.9;
+  PREV.cam.aspect = w / h; PREV.cam.updateProjectionMatrix();
+  PREV.cam.position.set(0, it.cy + it.h * 0.55, d); PREV.cam.lookAt(0, it.cy * 0.9, 0); PREV.cam.updateMatrixWorld(true);
+  renderer.setScissorTest(true);
+  renderer.setScissor(x, RH - y - h, w, h); renderer.setViewport(x, RH - y - h, w, h);
+  renderer.setClearColor(nightStart ? 0x0a0818 : 0x2a1030, 1);
+  renderer.render(PREV.scene, PREV.cam);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, RW, RH); renderer.setClearColor(0x000000, 1);
+}
+function statBar(g, label, v, x, y) {
+  text5(g, label, x, y, COL.gray);
+  for (let i = 0; i < 5; i++) { g.fillStyle = i < v ? COL.yellow : 'rgba(255,255,255,0.14)'; g.fillRect(x + 62 + i * 9, y, 7, 5); }
+}
+function drawMonsterCard(g, y) {
+  const K = MK(), n = MON_ORDER.indexOf(monKind) + 1;
+  const keys = inputMode === 'touch' ? 'TOCA MONSTRUO PARA CAMBIAR' : keyName('↑ ↓', 'CRUCETA ↑ ↓') + ': CAMBIAR';
+  text5(g, 'MONSTRUO ' + n + ' DE ' + MON_ORDER.length + ' · ' + keys, 16, y, COL.gray);
+  textFx(g, K.name, 16, y + 9, monKind === 'pulpo' ? FX.white : FX.gold, { scale: 2 });
+  const parts = K.line.split(' · ');
+  text5(g, parts[0], 16, y + 27, COL.white);
+  if (parts[1]) text5(g, parts[1], 16, y + 36, COL.orange);
+  statBar(g, 'VIDA', K.stats[0], 16, y + 47);
+  statBar(g, 'FUERZA', K.stats[1], 16, y + 56);
+  statBar(g, 'VELOCIDAD', K.stats[2], 16, y + 65);
+  text5(g, 'K: ' + K.spName, 136, y + 47, COL.orange);
+}
 function drawTitleHud() {
   const g = hud;
   g.fillStyle = 'rgba(8,4,16,0.16)'; g.fillRect(0, 0, RW, RH);
   topShade(80, 0.8);
   if (posterMode()) { drawTitleWord(g, 9); return; }
-  const gr = g.createLinearGradient(0, 112, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.3, 'rgba(8,4,16,0.55)'); gr.addColorStop(1, 'rgba(8,4,16,0.85)');
-  g.fillStyle = gr; g.fillRect(0, 112, RW, RH - 112);
+  const gr = g.createLinearGradient(0, 104, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.3, 'rgba(8,4,16,0.55)'); gr.addColorStop(1, 'rgba(8,4,16,0.85)');
+  g.fillStyle = gr; g.fillRect(0, 104, RW, RH - 104);
   drawTitleWord(g, 9);
   text5(g, 'UN MONSTRUO · UNA CIUDAD · ' + (timed() ? Math.round(tune.roundTime / 60) + ' MINUTOS' : 'SIN RELOJ'), RW / 2, 45, COL.white, { align: 'center' });
   const goal = timed() ? 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO'
@@ -858,20 +1024,28 @@ function drawTitleHud() {
   box5(g, Math.floor((RW - gw) / 2), 55, gw, 12, 'rgba(160,30,18,0.88)', '#2a0610');
   g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.floor((RW - gw) / 2) + 1, 56, gw - 2, 1);
   text5(g, goal, RW / 2, 58, COL.yellow, { align: 'center', shadowColor: '#4a0a08' });
-  // which city this is, and how to get another
-  const cl = mode === 'daily' ? 'RETO DEL ' + dayLabel() + ' · CIUDAD ' + cityNum + ' · LA MISMA PARA TODOS'
-    : 'CIUDAD ' + cityNum + (inputMode === 'touch' ? '' : '  ·  ' + keyName('N', 'Y') + ': OTRA CIUDAD');
-  text5(g, cl, RW / 2, 72, COL.white, { align: 'center' });
+  // which city this is, the sky, and how to get another
+  const sky = nightStart ? 'DE NOCHE' : 'AL ATARDECER';
+  const cl = mode === 'daily' ? 'RETO DEL ' + dayLabel() + ' · CIUDAD ' + cityNum + ' · ' + sky
+    : 'CIUDAD ' + cityNum + ' · ' + sky + (inputMode === 'touch' ? '' : '  ·  ' + keyName('N', 'Y') + ': OTRA CIUDAD');
+  text5(g, cl, RW / 2, 71, COL.white, { align: 'center' });
   // the mode, with arrows to change it
   const ml = '< ' + MODE_NAME[mode] + ' >', mw = textW(ml, 2) + 16;
-  panel5(g, Math.floor((RW - mw) / 2), 83, mw, 20, { fill: 'rgba(26,12,40,0.82)', edge: 'rgba(255,170,90,0.7)' });
-  textFx(g, ml, RW / 2, 87, mode === 'daily' ? FX.fire : FX.gold, { scale: 2, align: 'center' });
-  const sub = (inputMode === 'touch' ? '' : keyName('← →', 'CRUCETA') + ': CAMBIAR MODO') + (canInstall() && inputMode !== 'touch' ? '  ·  I: INSTALAR' : '');
-  if (sub) text5(g, sub, RW / 2, 107, COL.gray, { align: 'center' });
-  // the controls and the best rounds take turns in the panel
-  const showTop = readTop().length > 0 && Math.floor(uiT / 6) % 2 === 1;
-  panel5(g, 8, 124, 368, 66);
-  if (showTop) drawTop(g, 129, 0); else drawGuide(g, 131);
+  panel5(g, Math.floor((RW - mw) / 2), 80, mw, 19, { fill: 'rgba(26,12,40,0.82)', edge: 'rgba(255,170,90,0.7)' });
+  textFx(g, ml, RW / 2, 83, mode === 'daily' ? FX.fire : FX.gold, { scale: 2, align: 'center' });
+  const sub = inputMode === 'touch' ? '' : keyName('← →', 'CRUCETA ← →') + ': MODO  ·  ' + keyName('T', 'L3') + ': ' + (nightStart ? 'ATARDECER' : 'NOCHE') + (canInstall() && inputMode !== 'touch' ? '  ·  I: INSTALAR' : '');
+  if (sub) text5(g, sub, RW / 2, 101, COL.gray, { align: 'center' });
+  // the panel: the monster card most of the time; the controls and the best rounds take turns with it
+  const cyc = (uiT % 16), recent = uiT - monPickT < 8;
+  const show = recent || cyc < 8 ? 'card' : (cyc < 12 || !readTop().length) ? 'guide' : 'top';
+  panel5(g, 8, 109, 368, 82);
+  if (show === 'card') {
+    drawMonsterCard(g, 114);
+    const px = 262, py = 113, pw = 108, ph = 74;
+    g.clearRect(px, py, pw, ph);
+    g.strokeStyle = 'rgba(255,170,90,0.7)'; g.lineWidth = 1; g.strokeRect(px - 0.5, py - 0.5, pw + 1, ph + 1);
+    drawMonsterPreview(px, py, pw, ph);
+  } else if (show === 'top') drawTop(g, 115, 0); else drawGuide(g, 116);
   if (inputMode !== 'touch') pill(g, keyName('ENTER', 'START') + ': JUGAR', 198, Math.floor(uiT * 2) % 2 === 0);
 }
 function drawPauseHud() {
@@ -880,7 +1054,7 @@ function drawPauseHud() {
   const rows = guideRows().flat(), gap = rows.length > 10 ? 10 : 11, h = rows.length * gap + 10;
   panel5(hud, 60, 50, 264, h);
   controlsList(hud, 57, gap);
-  text5(hud, MODE_NAME[mode] + ' · CIUDAD ' + cityNum, RW / 2, 50 + h + 3, COL.gray, { align: 'center' });
+  text5(hud, MK().name + ' · ' + MODE_NAME[mode] + ' · CIUDAD ' + cityNum, RW / 2, 50 + h + 3, COL.gray, { align: 'center' });
   if (inputMode !== 'touch') pill(hud, keyName('P', 'START') + ': SEGUIR', 197, Math.floor(uiT * 2) % 2 === 0);
 }
 function countUp(v) { return Math.round(v * ease3((uiT - HX.screenT) / 1.1)); }
@@ -910,7 +1084,7 @@ function drawOverHud() {
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
-    () => text5(hud, MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
+    () => text5(hud, MK().tag + ' · ' + MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
   ]);
   endButtons();
 }
@@ -924,7 +1098,7 @@ function drawResultsHud() {
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
-    () => text5(hud, 'VIDA QUE TE QUEDÓ: ' + Math.round(M.hp) + '%  ·  CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
+    () => text5(hud, MK().tag + ' · VIDA QUE TE QUEDÓ: ' + Math.round(M.hp / maxHp() * 100) + '%  ·  CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
   ]);
   endButtons();
 }

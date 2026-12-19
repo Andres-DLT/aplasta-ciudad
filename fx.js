@@ -228,7 +228,7 @@ function fxNow(name, x, y, z, size, r, g, b, a, br, rot) {
   const K = FXK[name];
   if (!K || !FXP.ready) return;
   const P = FXP.pools[K.pool];
-  if (P.now.length >= 240) return;
+  if (P.now.length >= 420) return;
   const own = r === undefined || r < 0;
   P.now.push([K, x, y, z, size, own ? K.rgb[0] : r, own ? K.rgb[1] : g, own ? K.rgb[2] : b, rot || 0, br === undefined ? K.br : br, a === undefined ? 1 : a]);
 }
@@ -324,7 +324,14 @@ function uploadLights(given) {
       if (n >= 8) break;
       const fl = 0.86 + 0.1 * Math.sin(t * 11 + c.k * 0.37) + 0.06 * Math.sin(t * 23 + c.k);
       const s = Math.min(1.5, 0.45 + 0.1 * c.n) * fl * boost;
-      put(c.x / c.n, c.y / c.n + 1.8, c.z / c.n, Math.min(26, 10 + 2.4 * Math.sqrt(c.n)), 1.0 * s, 0.42 * s, 0.12 * s);
+      const R = Math.min(26, 10 + 2.4 * Math.sqrt(c.n));
+      put(c.x / c.n, c.y / c.n + 1.8, c.z / c.n, R, 1.0 * s, 0.42 * s, 0.12 * s);
+    }
+    // at night the fires throw a flickering pool of orange light on the street around them
+    const night = SHARED.uNight.value;
+    if (night > 0.15) for (let i = 0; i < Math.min(10, arr.length); i++) {
+      const c = arr[i], fl = 0.8 + 0.2 * Math.sin(t * 13 + c.k * 0.7) + 0.1 * Math.sin(t * 29 + c.k);
+      fxNow('spot', c.x / c.n, 0.17, c.z / c.n, Math.min(14, 4 + 1.6 * Math.sqrt(c.n)), 1.0, 0.5, 0.16, 1, Math.min(0.9, 0.25 + 0.05 * c.n) * night * fl * tune.fireLight, 0);
     }
   }
   for (; n < 8; n++) { PL[n].set(0, -999, 0, 1); PC[n].set(0, 0, 0); }
@@ -341,9 +348,17 @@ function fxExplosion(x, y, z, r, ground) {
   }
   for (let i = 0; i < 8; i++) fx('billow', x + vspread(r * 0.3), y + 1.5, z + vspread(r * 0.3), vspread(1.5), 3 + vrng() * 4, vspread(1.5), 2.4 + vrng() * 1.6, 1.8 * k + 1, 5.5 * k + 2);
   for (let i = 0; i < 14; i++) fx('spark', x, y + 1, z, vspread(13 * k + 4), 6 + vrng() * 14, vspread(13 * k + 4), 0.5 + vrng() * 0.5, 0.36, 0.22);
+  for (let i = 0; i < 8; i++) fx('ember', x + vspread(r * 0.3), y + 1, z + vspread(r * 0.3), vspread(6 * k + 2), vrand(5, 12), vspread(6 * k + 2), vrand(0.9, 1.6), 0.34, 0.2);
+  // a second, smaller burst just after the first, a little off to one side
+  for (let i = 0; i < 4; i++) fx('explo', x + vspread(r * 0.5), y + 2 + vrng() * r * 0.4, z + vspread(r * 0.5), vspread(2), 3 + vrng() * 3, vspread(2), 0.45, 0.6 + 0.5 * k, 2.2 * k + 1);
   if (ground) {
     fx('shock', x, 0.16, z, 0, 0, 0, 0.36, r * 0.3, r * 1.7);
     fx('scorch', x, 0.07, z, 0, 0, 0, 26, r * 0.55, r * 0.62);
+    fx('ring', x, 0.12, z, 0, 0, 0, 0.6, r * 0.4, r * 2.1);
+    if (typeof spawnPiece === 'function') for (let i = 0; i < 4 + Math.round(k * 3); i++) { // lumps of street and metal thrown up
+      const a = vrng() * 6.283, sp = vrand(5, 12) * (0.6 + k * 0.5), g = 0.12 + vrng() * 0.14;
+      spawnPiece(x + vspread(1.5), y + 1, z + vspread(1.5), Math.cos(a) * sp, vrand(9, 18), Math.sin(a) * sp, vrand(0.5, 1.1), g, g * 0.95, g * 0.9, 0);
+    }
   }
   fxLight(x, y + 3, z, 12 + r * 2.6, 2.2, 1.2, 0.45, 0.55);
 }
@@ -390,4 +405,57 @@ function fxMuzzle(x, y, z, size, light) {
   fx('muzzle', x, y, z, 0, 0, 0, 0.07, size, size * 1.2);
   fx('glow', x, y, z, 0, 0, 0, 0.08, size * 1.4, size * 1.6, 1.0, 0.75, 0.35, 0.8);
   if (light) fxLight(x, y, z, 9, 1.4, 0.9, 0.4, 0.14);
+}
+
+// a heavy blow: chunks of the wall it broke, thrown forward
+function fxChunks(x, y, z, n, dx, dz) {
+  for (let i = 0; i < n; i++) {
+    const g = 0.45 + vrng() * 0.3;
+    spawnPiece(x + vspread(1.5), y + vspread(1.5), z + vspread(1.5), dx * vrand(8, 16) + vspread(4), vrand(6, 13), dz * vrand(8, 16) + vspread(4), vrand(0.7, 1.4), g, g * 0.92, g * 0.88, 0);
+  }
+}
+// a building comes down: big slabs fall off its top, a burst of pixel chips, a column of dust that rolls up,
+// and a flash at its foot
+function fxCollapse(b, sz) {
+  const top = Math.max(4, b.ny * BS * 0.75), t = b.tint;
+  const n = Math.min(12, 3 + Math.round(b.total / 12));
+  for (let i = 0; i < n; i++) {
+    const sh = 0.6 + vrng() * 0.25;
+    spawnPiece(b.cx + vspread(b.nx), top * vrand(0.5, 1), b.cz + vspread(b.nz), vspread(9), vrand(4, 12), vspread(9), vrand(2.2, 3.4), t[0] * sh, t[1] * sh, t[2] * sh, vrng() * 0.25);
+  }
+  for (let i = 0; i < 18; i++) fx('chip', b.cx + vspread(b.nx), vrand(1, top), b.cz + vspread(b.nz), vspread(12), vrand(5, 15), vspread(12), vrand(0.9, 1.4), 0.45, 0.35, t[0] * 0.8, t[1] * 0.8, t[2] * 0.8);
+  for (let i = 0; i < 6; i++) fx('billow', b.cx + vspread(b.nx * 0.8), vrand(1, top * 0.6), b.cz + vspread(b.nz * 0.8), vspread(2), vrand(3, 7), vspread(2), vrand(2.6, 3.8), 2.2 * sz, 7 * sz, 0.42, 0.38, 0.36);
+  fx('flash', b.cx, 1.5, b.cz, 0, 0, 0, 0.12, 2, 5 * sz);
+  fx('shock', b.cx, 0.15, b.cz, 0, 0, 0, 0.4, 2, 9 * sz);
+  fxSparks(b.cx, 2, b.cz, 8, 10);
+}
+// the crab's boiling steam: white clouds that swell down the cone, hot drops and a few bubbles
+function fxSteamJet(mx, my, mz, dx, dy, dz, range) {
+  for (let k = 0; k < 3; k++) {
+    const sp = range * 1.4 * vrand(0.8, 1.15), s = sp * 0.16;
+    fx('steam', mx + vspread(0.3), my + vspread(0.3), mz + vspread(0.3), dx * sp + vspread(s), dy * sp + vspread(s), dz * sp + vspread(s), vrand(0.5, 0.7), 0.5, vrand(2.6, 3.8));
+  }
+  fx('glow', mx, my, mz, dx * 4, dy * 4, dz * 4, 0.06, 1.6, 2.2, 0.6, 1.0, 0.9, 0.9);
+  if (vrng() < 0.6) fx('drop', mx, my, mz, dx * range + vspread(3), dy * range + 3, dz * range + vspread(3), vrand(0.6, 0.9), 0.35, 0.3, 0.8, 1.0, 1.0);
+}
+// the golem's lava: heavy glowing blobs that fall in an arc, sparks and black smoke
+function fxLavaJet(mx, my, mz, dx, dy, dz, range) {
+  for (let k = 0; k < 2; k++) {
+    const sp = range * 1.25 * vrand(0.85, 1.1), s = sp * 0.12;
+    fx('jet', mx + vspread(0.3), my, mz + vspread(0.3), dx * sp + vspread(s), dy * sp + vspread(s) + 2, dz * sp + vspread(s), vrand(0.55, 0.7), 0.5, vrand(2.2, 3.2), 1.0, 0.42, 0.12, 0.95);
+  }
+  if (vrng() < 0.7) fx('ember', mx, my, mz, dx * range * 1.2 + vspread(3), dy * range + 6, dz * range * 1.2 + vspread(3), vrand(0.8, 1.2), 0.7, 0.45, 1.0, 0.5, 0.1, 1.3);
+  fx('glow', mx, my, mz, dx * 4, dy * 4, dz * 4, 0.06, 1.8, 2.4, 1.0, 0.5, 0.15, 1.1);
+  if (vrng() < 0.25) fx('smoke', mx + dx * range * 0.6, my + dy * range * 0.6 + 1, mz + dz * range * 0.6, dx * 2, 2.5, dz * 2, vrand(1.4, 2.0), 1.4, 4.2, 0.12, 0.1, 0.1);
+}
+// the octopus's tentacles reaching out: a spray of sea water and ink along the arc in front
+function fxTentacles(m, mx, my, mz, fwx, fwz, range) {
+  const sw = Math.sin(uiT * 9) * 0.9, c = Math.cos(sw), s = Math.sin(sw);
+  const ux = fwx * c - fwz * s, uz = fwz * c + fwx * s;
+  for (let k = 0; k < 2; k++) {
+    const d = range * vrand(0.3, 1);
+    fx('drop', m.x + ux * d, vrand(2, 9), m.z + uz * d, -ux * 4 + vspread(3), vrand(3, 7), -uz * 4 + vspread(3), vrand(0.6, 0.9), 0.4, 0.3);
+  }
+  if (vrng() < 0.35) fx('smoke', m.x + ux * range * 0.7, vrand(2, 6), m.z + uz * range * 0.7, vspread(1), 1.5, vspread(1), vrand(1.0, 1.6), 1.2, 3.6, 0.16, 0.08, 0.2);
+  if (vrng() < 0.3) fx('ripple', m.x + ux * range * 0.8, 0.2, m.z + uz * range * 0.8, 0, 0, 0, 0.7, 1, 4);
 }

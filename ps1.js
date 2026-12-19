@@ -292,6 +292,8 @@ void main() {
   }
   float bo = 1.0 - uBlackAmt * (1.0 - smoothstep(uBlack.z * 0.55, uBlack.z, distance(vWorld.xz, uBlack.xy)));
   winE *= bo;
+  // a building losing its power: the windows flicker (-0.5), then stay dark (-1)
+  if (vBurn < -0.25) winE *= vBurn < -0.75 ? 0.0 : step(0.45, hash21(vec2(floor(uTime * 16.0), seed * 13.0 + q.x)));
   vec3 lit = col * vLight;
   lit = mix(lit, col, uGlow);
   lit = mix(lit, winC, winE);
