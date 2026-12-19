@@ -8,9 +8,9 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 ## Cómo se juega
 
-Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: con R repites la misma y con N o Enter pasas a otra. Haz clic dentro del juego una vez para que reciba el teclado.
+Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: al terminar eliges repetir la misma, pasar a otra o volver al menú.
 
-En el menú eliges el monstruo con ↑ y ↓, el modo con ← y →, y con T empiezas de noche en lugar de al atardecer.
+**El menú** se usa igual con el mouse, el teclado, un control o el dedo. JUGAR está siempre arriba y empieza con lo que ves a la derecha: el modo, su meta y tu monstruo. Debajo cambias el modo, el monstruo, el cielo (atardecer o noche) y la ciudad, con las flechas `<` `>` de cada fila (clic, o ← → en el teclado) o abriendo la lista completa (clic en la fila, o Enter). CONTROLES muestra todas las teclas y AJUSTES tiene el sonido, la cámara tranquila, tus récords, instalar el juego y empezar la campaña de cero. En el teclado: ↑ ↓ para elegir, ← → para cambiar, Enter para aceptar y Esc para volver. En la pausa (P o Esc) puedes seguir, reiniciar, cambiar el sonido y la cámara o salir al menú principal. Si cambias de pestaña o de ventana a media partida, el juego se pone en pausa solo. En un teléfono en vertical, el menú aparece también como botones grandes bajo la imagen.
 
 Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega distinto:
 
@@ -45,16 +45,11 @@ Para jugar de dos en la tele, conecta la computadora o el teléfono a la tele (p
 | M | sonido |
 | V | calmar el temblor de cámara |
 | R | reiniciar en la misma ciudad |
-| N | otra ciudad |
-| ← → (en el menú) | cambiar de modo |
-| N dos veces (en la campaña) | empezar la campaña desde el nivel 1 |
-| ← → y Enter (entre niveles) | elegir un poder |
-| ↑ ↓ (en el menú) | cambiar de monstruo |
+| N | otra ciudad (en el menú y al terminar) |
 | T (en el menú) | empezar de noche o al atardecer |
-| I (en el menú) | instalar el juego, si el navegador lo permite |
-| Enter o Espacio | empezar |
+| ↑ ↓, ← →, Enter, Esc (en los menús) | elegir, cambiar, aceptar, volver |
 
-También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho el especial, LB o gatillo izquierdo rayo, cruceta para cambiar de modo y de monstruo, pulsar un stick para la noche, Start pausa, Y otra ciudad) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón, especial y rayo, y en el menú botones para el monstruo y la noche; arrastrar el dedo gira la cámara. El control y el teléfono vibran con cada golpe, cada paso y cada derrumbe, con patrones distintos para los derrumbes grandes, la alerta y la llegada del jefe (V también calma la vibración; el iPhone no permite vibrar desde una página web).
+También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho el especial, LB o gatillo izquierdo rayo, Start juega y pausa; en los menús la cruceta o el stick eligen, A acepta y B vuelve) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón, especial y rayo; en los menús basta tocar la opción, y arrastrar el dedo gira la cámara. El control y el teléfono vibran con cada golpe, cada paso y cada derrumbe, con patrones distintos para los derrumbes grandes, la alerta y la llegada del jefe (V también calma la vibración; el iPhone no permite vibrar desde una página web).
 
 - Cada edificio se rompe pedazo a pedazo según su material: la madera arde y pasa el fuego a la siguiente, el ladrillo aguanta varios golpes y el vidrio estalla.
 - El ejército responde con soldados, tanques (el obús se avisa con una marca roja en el suelo) y helicópteros, que solo caen con el ataque especial o el rayo.
@@ -93,6 +88,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `street.js` | la calle: árboles, coches, semáforos, hidrantes, paradas, bancas, la fuente y el horizonte lejano |
 | `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |
+| `menu.js` | los menús: título, listas de modos y monstruos, ajustes, pausa y fin de ronda, con teclado, control, mouse y tacto |
 | `ps1.js` | shader y materiales del look PS1, luces y cielo |
 | `fx.js` | atlas de sprites, partículas, luces de los incendios y efectos |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |

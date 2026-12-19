@@ -1,8 +1,8 @@
 'use strict';
 // Keeps a copy of every file of the game, so it installs to the home screen and plays with no connection.
 // Online it always asks the network first (so a new version shows up at once) and falls back to the copy.
-const CACHE = 'aplasta-ciudad-v6';
-const FILES = ['./', 'index.html', 'army.js', 'campaign.js', 'props.js', 'street.js', 'abilities.js', 'players.js', 'city.js', 'config.js', 'font.js', 'fx.js', 'game.js', 'models.js', 'monsters.js', 'music.js', 'pads.js', 'ps1.js',
+const CACHE = 'aplasta-ciudad-v7';
+const FILES = ['./', 'index.html', 'army.js', 'campaign.js', 'props.js', 'street.js', 'abilities.js', 'players.js', 'menu.js', 'city.js', 'config.js', 'font.js', 'fx.js', 'game.js', 'models.js', 'monsters.js', 'music.js', 'pads.js', 'ps1.js',
   'vendor/three.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

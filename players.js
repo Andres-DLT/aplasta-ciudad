@@ -317,29 +317,3 @@ function drawHud2() {
   }
 }
 
-// ---- the menu for two: each player picks a monster with its own keys --------------------------------------------------------------
-function titleInput2() {
-  buildInputs();
-  for (let i = 0; i < 2; i++) {
-    const h = PL.inp[i].h;
-    const d = h.has('KeyS') ? 1 : h.has('KeyW') ? -1 : 0;
-    if (d) { PL.kinds[i] = MON_ORDER[(MON_ORDER.indexOf(PL.kinds[i]) + d + MON_ORDER.length) % MON_ORDER.length]; savePKinds(); monPickT = uiT; sfx('roar', 0.3); if (i === 0) { monKind = PL.kinds[0]; reset(); } return true; }
-  }
-  return false;
-}
-function drawTitle2(g) {
-  const vs = PL.mode === 'vs';
-  panel5(g, 8, 109, 368, 82);
-  for (let i = 0; i < 2; i++) {
-    const x = i ? 196 : 12, K = MON[PL.kinds[i]];
-    text5(g, 'JUGADOR ' + (i + 1), x + 4, 114, PCOL[i]);
-    textFx(g, K.tag, x + 4, 124, i ? FX.white : FX.gold, { scale: 2 });
-    text5(g, 'K: ' + K.spName, x + 4, 142, COL.orange);
-    text5(g, i === 0 ? (PADS.length >= 2 ? 'CRUCETA ↑↓' : 'W S: CAMBIAR') : (PADS.length >= 1 ? 'CRUCETA ↑↓' : '↑ ↓: CAMBIAR'), x + 4, 152, COL.gray);
-    const keys = i === 0 ? (PADS.length >= 2 ? 'CONTROL 1' : 'WASD  F GOLPE  G PISOTÓN  H ' + K.spName.slice(0, 6) + '  T RAYO') : (PADS.length >= 1 ? 'CONTROL ' + (PADS.length >= 2 ? 2 : 1) : 'FLECHAS  K GOLPE  L PISOTÓN  O ESP.  I RAYO');
-    wrap5(keys, 100).forEach((l, k) => text5(g, l, x + 4, 164 + k * 9, COL.white));
-    const px = x + 112, py = 113, pw = 62, ph = 74;
-    g.clearRect(px, py, pw, ph);
-    const k0 = monKind; monKind = PL.kinds[i]; drawMonsterPreview(px, py, pw, ph); monKind = k0;
-  }
-}

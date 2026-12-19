@@ -79,6 +79,7 @@
 <script src="street.js"></script>
 <script src="abilities.js"></script>
 <script src="players.js"></script>
+<script src="menu.js"></script>
 <script src="game.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
@@ -123,7 +124,8 @@ function fit() { // whole-number scale when it nearly fills the window (sharp, e
   const m = Math.max(10, Math.min(28, Math.floor(Math.min(innerWidth, innerHeight) * 0.03)));
   // touch controls on a tall screen: the picture sits higher, the stick and buttons get the space below it
   const tall = document.body.classList.contains('touch') && innerHeight > innerWidth * 1.15;
-  const room = tall ? Math.min(250, innerHeight * 0.4) : 0;
+  const menu = !['play', undefined].includes(document.body.dataset.scene); // in the menus the big buttons go under the picture (menu.js)
+  const room = tall ? (menu ? innerHeight * 0.58 : Math.min(250, innerHeight * 0.4)) : 0;
   const f = Math.min((innerWidth - 2 * m) / W, (innerHeight - 2 * m - room) / H);
   let k = Math.floor(f);
   if (f < 1) k = Math.max(0.5, Math.min(1, innerWidth / W, innerHeight / H)); // a small screen: drop the margin first
@@ -149,7 +151,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { kbDown.delete(e.code); if (!virtDown.has(e.code)) down.delete(e.code); });
 addEventListener('pointerdown', () => startAudio());
-addEventListener('blur', () => { down.clear(); kbDown.clear(); virtDown.clear(); });
+addEventListener('blur', () => { down.clear(); kbDown.clear(); virtDown.clear(); autoPause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+function autoPause() { // another tab or window: the round waits in the pause menu instead of going on without the player
+  if (typeof scene !== 'undefined' && scene === 'play' && state && !state.ending && !MANUAL) scene = 'pause';
+}
 addEventListener('mousemove', e => { // the mouse turns the camera while a button is held
   if (e.buttons & 1) { cam.yaw -= (e.movementX || 0) * 0.006; cam.pitch = Math.max(0.12, Math.min(1.25, cam.pitch + (e.movementY || 0) * 0.005)); }
 });
@@ -244,24 +250,16 @@ const scenes = {
     update(dt) { state.t += dt; },
     draw() { hudClear(); if (!renderer) { drawNoGL(); return; } drawFigures(); },
   },
-  title: {
+  title: { // menu.js: JUGAR, MODO, MONSTRUO, CIELO, CIUDAD, AJUSTES; the keys below are shortcuts
     update() {
       ambience(false, false);
-      if (pressed('ArrowRight') || pressed('KeyD')) { cycleMode(1); return; }
-      if (pressed('ArrowLeft') || pressed('KeyA')) { cycleMode(-1); return; }
-      if (twoP()) { if (titleInput2()) return; if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } if (pressed('KeyN')) reset(true); return; }
-      if (pressed('ArrowDown') || pressed('KeyS')) { cycleMonster(1); return; }
-      if (pressed('ArrowUp') || pressed('KeyW')) { cycleMonster(-1); return; }
-      if (pressed('KeyT')) { toggleNight(); return; }
-      if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
-      if (pressed('KeyN') && mode === 'campaign') { // start the campaign over: press twice
-        if (camp.lvl === 0 && !camp.perks.length) return;
-        if (uiT - (HX.restartAsk || -9) < 2.5) { restartCampaign(); reset(); showBanner('CAMPAÑA DESDE EL NIVEL 1', 1.6, '#ffd34a'); }
-        else { HX.restartAsk = uiT; showBanner('PULSA OTRA VEZ PARA EMPEZAR LA CAMPAÑA DE CERO', 2.4, '#ff8a3a'); }
-        return;
+      if (UI.scr === 'main') {
+        if (pressed('KeyP')) { startPlay(); return; }   // Start on a controller plays at once
+        if (pressed('KeyT') && !inCamp()) { toggleNight(); return; }
+        if (pressed('KeyN') && !inCamp() && mode !== 'daily') { otherCity(1); return; }
       }
-      if (pressed('KeyN') && mode !== 'daily') { reset(true); return; }
-      if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; }
+      if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
+      menuStep();
     },
     draw() { hudClear(); if (!renderer) { drawNoGL(); return; } titleCamera(); renderWorld(false); drawTitleHud(); },
   },
@@ -270,40 +268,39 @@ const scenes = {
     draw() { hudClear(); if (!renderer) { drawNoGL(); return; } if (PL.n > 1) { renderSplit(); drawHud2(); } else { renderWorld(true); drawPlayHud(); } },
   },
   pause: {
-    update() { ambience(false, false); if (pressed('KeyP') || pressed('Escape')) scene = 'play'; if (pressed('KeyV')) calm = !calm; if (pressed('KeyR')) { reset(); scene = 'play'; } },
+    update() {
+      ambience(false, false);
+      if (pressed('KeyP')) { scene = 'play'; return; }
+      if (pressed('KeyV')) toggleCalm();
+      if (pressed('KeyR')) { reset(); scene = 'play'; return; }
+      menuStep();   // menu.js: SEGUIR, REINICIAR, SONIDO, CÁMARA, MENÚ PRINCIPAL; Escape goes back to play
+    },
     draw() { scenes.play.draw(); if (renderer) drawPauseHud(); },
   },
   over: {
     update(dt) {
       ambience(false, false); endScreenTick(dt);
-      if (mode === 'campaign') { if (pressed('KeyR') || pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } return; } // the same level again
-      if (pressed('KeyR')) { reset(); scene = 'play'; } else if (pressed('Enter') || pressed('KeyN')) { reset(true); scene = 'play'; }
+      if (uiT >= UI.lockT && UI.scene === scene) {
+        if (pressed('KeyR')) { reset(); scene = 'play'; return; }
+        if (pressed('KeyN') && !inCamp() && mode !== 'daily') { reset(true); scene = 'play'; return; }
+      }
+      menuStep();   // menu.js: the buttons under the figures
     },
     draw() { scenes.play.draw(); if (renderer) drawOverHud(); },
   },
   results: {
     update(dt) {
       ambience(false, false); endScreenTick(dt);
-      if (mode === 'campaign') {
-        if (uiT - HX.screenT < 0.8) return;   // a moment to see the result before a key moves on
-        if (pressed('Enter') || pressed('Space')) {
-          if (HX.campDone) { HX.campDone = false; reset(); scene = 'play'; }   // the campaign was won: a new one
-          else { openPerks(); scene = 'perk'; sfx('swing', 0.6); }
-        }
-        return;
+      if (uiT >= UI.lockT && UI.scene === scene && !inCamp()) {
+        if (pressed('KeyR')) { reset(); scene = 'play'; return; }
+        if (pressed('KeyN') && mode !== 'daily') { reset(true); scene = 'play'; return; }
       }
-      if (pressed('KeyR')) { reset(); scene = 'play'; } else if (pressed('Enter') || pressed('KeyN')) { reset(true); scene = 'play'; }
+      menuStep();
     },
     draw() { scenes.play.draw(); if (renderer) drawResultsHud(); },
   },
-  perk: { // between campaign levels: pick one of three powers
-    update(dt) {
-      ambience(false, false); endScreenTick(dt);
-      const n = (HX.offer || []).length;
-      if (pressed('ArrowLeft') || pressed('KeyA')) { HX.psel = (HX.psel + n - 1) % n; sfx('swing', 0.4); }
-      if (pressed('ArrowRight') || pressed('KeyD')) { HX.psel = (HX.psel + 1) % n; sfx('swing', 0.4); }
-      if (uiT - HX.screenT > 0.4 && (pressed('Enter') || pressed('Space') || pressed('KeyJ'))) { choosePerk(); reset(); scene = 'play'; sfx('roar', 0.6); }
-    },
+  perk: { // between campaign levels: pick one of three powers (menu.js: arrows, click or tap a card)
+    update(dt) { ambience(false, false); endScreenTick(dt); menuStep(); },
     draw() { hudClear(); if (!renderer) { drawNoGL(); return; } renderWorld(true); drawPerkHud(); },
   },
 };

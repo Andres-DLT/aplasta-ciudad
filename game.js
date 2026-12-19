@@ -1006,11 +1006,11 @@ function dimAll(a) { hud.fillStyle = 'rgba(8,4,16,' + a + ')'; hud.fillRect(0, 0
 function guideRows() { // the controls for what the player is using, in two columns
   const sp = MK();
   if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', sp.spName], ['LB / LT', 'RAYO']],
-    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['Y', 'OTRA CIUDAD'], ['CRUCETA', 'MODO, MONSTRUO'], ['L3 / R3', 'NOCHE (MENÚ)']]];
+    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['CRUCETA', 'MOVERTE EN MENÚS'], ['A / B', 'ACEPTAR / ATRÁS']]];
   if (inputMode === 'touch') return [[['PALANCA', 'CAMINAR'], ['ARRASTRA', 'GIRAR CÁMARA'], ['GOLPE', 'PUÑETAZO']],
     [['PISOTÓN', 'ONDA DE CHOQUE'], [sp.spName, 'MANTÉN PULSADO'], ['RAYO', 'CUANDO ESTÉ CARGADO']]];
-  return [[['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', sp.spName], ['L', 'RAYO']],
-    [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR'], ['N', 'OTRA CIUDAD'], ['T', 'NOCHE (EN EL MENÚ)']]];
+  return [[['WASD', 'CAMINAR'], ['FLECHAS', 'CÁMARA'], ['RATÓN', 'ARRASTRA: CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTÉN)', sp.spName], ['L', 'RAYO']],
+    [['P / ESC', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR']]];
 }
 function drawGuide(g, y) {
   const [colA, colB] = guideRows();
@@ -1095,55 +1095,38 @@ function drawMonsterCard(g, y) {
   statBar(g, 'VELOCIDAD', K.stats[2], 16, y + 65);
   text5(g, 'K: ' + K.spName, 136, y + 47, COL.orange);
 }
-function drawTitleHud() {
+function drawTitleHud() { // the title: the name on top, the menu on the left, what the round will be on the right (menu.js)
   const g = hud;
   g.fillStyle = 'rgba(8,4,16,0.16)'; g.fillRect(0, 0, RW, RH);
   topShade(80, 0.8);
   if (posterMode()) { drawTitleWord(g, 9); return; }
-  const gr = g.createLinearGradient(0, 104, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.3, 'rgba(8,4,16,0.55)'); gr.addColorStop(1, 'rgba(8,4,16,0.85)');
-  g.fillStyle = gr; g.fillRect(0, 104, RW, RH - 104);
-  drawTitleWord(g, 9);
-  text5(g, mode === 'vs' ? 'DOS MONSTRUOS · UNA CIUDAD · PANTALLA DIVIDIDA' : mode === 'coop' ? 'DOS MONSTRUOS JUNTOS · PANTALLA DIVIDIDA' : inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ' DE ' + CAMP_LEVELS.length + ' · ' + LV().name : 'UN MONSTRUO · UNA CIUDAD · ' + (timed() ? Math.round(tune.roundTime / 60) + ' MINUTOS' : 'SIN RELOJ'), RW / 2, 45, inCamp() ? COL.yellow : COL.white, { align: 'center' });
-  const goal = mode === 'vs' ? 'DERRIBA AL OTRO MONSTRUO: GANA QUIEN GANE 2 RONDAS' : mode === 'coop' ? 'JUNTOS: DERRIBEN EL ' + tune.winPercent + '% DE LA CIUDAD EN 4 MINUTOS' : inCamp() ? 'DERRIBA EL ' + goalPct() + '% Y VENCE AL JEFE: ' + BOSS_KINDS[LV().boss].name
-    : timed() ? 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO'
-    : 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE EL EJÉRCITO TE DERRIBE', gw = textW(goal) + 12;
-  box5(g, Math.floor((RW - gw) / 2), 55, gw, 12, 'rgba(160,30,18,0.88)', '#2a0610');
-  g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.floor((RW - gw) / 2) + 1, 56, gw - 2, 1);
-  text5(g, goal, RW / 2, 58, COL.yellow, { align: 'center', shadowColor: '#4a0a08' });
-  // which city this is, the sky, and how to get another
-  const sky = nightStart ? 'DE NOCHE' : 'AL ATARDECER';
-  const cl = inCamp() ? (camp.perks.length ? 'PODERES: ' + camp.perks.length + ' · ' : '') + sky + (camp.lvl > 0 && inputMode !== 'touch' ? '  ·  ' + keyName('N', 'Y') + ': EMPEZAR DE CERO' : '')
-    : mode === 'daily' ? 'RETO DEL ' + dayLabel() + ' · CIUDAD ' + cityNum + ' · ' + sky
-    : 'CIUDAD ' + cityNum + ' · ' + sky + (inputMode === 'touch' ? '' : '  ·  ' + keyName('N', 'Y') + ': OTRA CIUDAD');
-  text5(g, cl, RW / 2, 71, COL.white, { align: 'center' });
-  // the mode, with arrows to change it
-  const ml = '< ' + MODE_NAME[mode] + ' >', mw = textW(ml, 2) + 16;
-  panel5(g, Math.floor((RW - mw) / 2), 80, mw, 19, { fill: 'rgba(26,12,40,0.82)', edge: 'rgba(255,170,90,0.7)' });
-  textFx(g, ml, RW / 2, 83, mode === 'daily' || inCamp() ? FX.fire : FX.gold, { scale: 2, align: 'center' });
-  const sub = inputMode === 'touch' ? '' : keyName('← →', 'CRUCETA ← →') + ': MODO' + (inCamp() ? '' : '  ·  ' + keyName('T', 'L3') + ': ' + (nightStart ? 'ATARDECER' : 'NOCHE')) + (canInstall() && inputMode !== 'touch' ? '  ·  I: INSTALAR' : '');
-  if (sub) text5(g, sub, RW / 2, 101, COL.gray, { align: 'center' });
-  if (twoP()) { drawTitle2(g); if (inputMode !== 'touch') pill(g, keyName('ENTER', 'START') + ': JUGAR', 198, Math.floor(uiT * 2) % 2 === 0); else text5(g, 'PARA 2 JUGADORES CONECTA CONTROLES O UN TECLADO', RW / 2, 200, COL.yellow, { align: 'center' }); return; }
-  // the panel: the monster card most of the time; the controls and the best rounds take turns with it
-  const cyc = (uiT % 16), recent = uiT - monPickT < 8;
-  const show = recent || cyc < 8 ? 'card' : (cyc < 12 || !readTop().length) ? 'guide' : 'top';
-  panel5(g, 8, 109, 368, 82);
-  if (show === 'card') {
-    drawMonsterCard(g, 114);
-    const px = 262, py = 113, pw = 108, ph = 74;
-    g.clearRect(px, py, pw, ph);
-    g.strokeStyle = 'rgba(255,170,90,0.7)'; g.lineWidth = 1; g.strokeRect(px - 0.5, py - 0.5, pw + 1, ph + 1);
-    drawMonsterPreview(px, py, pw, ph);
-  } else if (show === 'top') drawTop(g, 115, 0); else drawGuide(g, 116);
-  if (inputMode !== 'touch') pill(g, keyName('ENTER', 'START') + ': JUGAR', 198, Math.floor(uiT * 2) % 2 === 0);
+  const gr = g.createLinearGradient(0, 30, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.4, 'rgba(8,4,16,0.5)'); gr.addColorStop(1, 'rgba(8,4,16,0.8)');
+  g.fillStyle = gr; g.fillRect(0, 30, RW, RH - 30);
+  drawTitleWord(g, 6);
+  if (UI.scr === 'controls' || UI.scr === 'records') {
+    panel5(g, 8, 42, 368, 142);
+    if (UI.scr === 'controls') {
+      text5(g, 'CONTROLES', RW / 2, 48, COL.orange, { align: 'center' }); drawGuide(g, 64);
+      text5(g, 'DOS JUGADORES: J1 WASD + F G H T · J2 FLECHAS + K L O I', RW / 2, 152, COL.gray, { align: 'center' });
+      text5(g, 'MENÚS: FLECHAS Y ENTER, CLIC O TOQUE · ESC VUELVE', RW / 2, 164, COL.gray, { align: 'center' });
+    }
+    else drawTop(g, 52, 0);
+    menuDraw(g); return;
+  }
+  panel5(g, LX - 4, PY - 2, LW + 8, RH - PY - 2);
+  menuDraw(g);
+  menuHint(g, LX - 4, RH - 13, LW + 8, UI.scr !== 'main' && 'ESC: ATRÁS');
+  drawTitleRight(g);
 }
 function drawPauseHud() {
-  dimAll(0.6);
-  textFx(hud, 'PAUSA', RW / 2, 18, FX.white, { scale: 5, align: 'center' });
-  const rows = guideRows().flat(), gap = rows.length > 10 ? 10 : 11, h = rows.length * gap + 10;
-  panel5(hud, 60, 50, 264, h);
-  controlsList(hud, 57, gap);
-  text5(hud, MK().name + ' · ' + MODE_NAME[mode] + ' · CIUDAD ' + cityNum, RW / 2, 50 + h + 3, COL.gray, { align: 'center' });
-  if (inputMode !== 'touch') pill(hud, keyName('P', 'START') + ': SEGUIR', 197, Math.floor(uiT * 2) % 2 === 0);
+  dimAll(0.7);
+  hud.fillStyle = 'rgba(8,4,16,0.8)'; hud.fillRect(0, 0, RW, PY);
+  textFx(hud, 'PAUSA', RW / 2, 8, FX.white, { scale: 4, align: 'center' });
+  panel5(hud, LX - 4, PY - 2, LW + 8, RH - PY - 2);
+  menuDraw(hud);
+  menuHint(hud, LX - 4, RH - 13, LW + 8, 'ESC: SEGUIR');
+  panel5(hud, RX, PY, RWD, RH - PY - 4);
+  drawControlsCompact(hud, RX, PY, RWD);
 }
 function countUp(v) { return Math.round(v * ease3((uiT - HX.screenT) / 1.1)); }
 function downLine() { const d = state.dn; return 'SOLDADOS ' + d.s + ' · TANQUES ' + d.t + ' · HELICÓPTEROS ' + d.h; }
@@ -1156,21 +1139,12 @@ function bestLine(st) {
   const top = readTop();
   return () => text5(hud, 'MEJOR EN ' + MODE_NAME[mode] + ': ' + Math.max(top[0] ? top[0].s : 0, st.score), RW / 2, 118, COL.gray, { align: 'center' });
 }
-function endButtons() { // what to do next: a new city, or this one again
-  if (inputMode === 'touch') return;
-  if (inCamp()) {
-    const lbl = state.ending !== 'win' ? 'REINTENTAR NIVEL ' + (camp.lvl + 1) : HX.campDone ? 'CAMPAÑA NUEVA' : 'ELEGIR UN PODER';
-    pill(hud, keyName('ENTER', 'START') + ': ' + lbl, 188, Math.floor(uiT * 2) % 2 === 0); return;
-  }
-  if (mode === 'daily') { pill(hud, keyName('ENTER', 'START') + ': OTRA VEZ EL RETO', 188, Math.floor(uiT * 2) % 2 === 0); return; }
-  text5(hud, keyName('R', 'SELECT') + ': REPETIR CIUDAD ' + cityNum, RW / 2, 168, COL.gray, { align: 'center' });
-  pill(hud, keyName('ENTER', 'START') + ': CIUDAD NUEVA', 188, Math.floor(uiT * 2) % 2 === 0);
-}
+function endButtons() { menuDraw(hud); } // what to do next (menu.js): a new city, this one again, or the menu
 function drawOverHud() {
   const st = state;
   if (PL.n > 1) { dimAll(0.55); textFx(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡LOS DERRIBARON!', RW / 2, 30, FX.red, { scale: 3, align: 'center' });
     statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }), () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }), bestLine(st)]);
-    if (inputMode !== 'touch') pill(hud, 'ENTER: OTRA VEZ', 188, Math.floor(uiT * 2) % 2 === 0); return; }
+    endButtons(); return; }
   dimAll(0.55);
   topShade(80, 0.6);
   textFx(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!', RW / 2, 30, FX.red, { scale: 3, align: 'center' });
@@ -1190,7 +1164,7 @@ function drawResultsHud() {
     textFx(hud, vs ? '¡GANA EL JUGADOR ' + (w + 1) + '!' : '¡CIUDAD ARRASADA!', RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });
     statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
       () => vs ? textFx(hud, MON[PL.kinds[0]].tag + ' ' + PL.round.wins[0] + ' - ' + PL.round.wins[1] + ' ' + MON[PL.kinds[1]].tag, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }) : textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' })]);
-    if (inputMode !== 'touch') pill(hud, 'ENTER: OTRA VEZ', 188, Math.floor(uiT * 2) % 2 === 0); return; }
+    endButtons(); return; }
   dimAll(0.5);
   topShade(80, 0.6);
   textFx(hud, inCamp() ? (HX.campDone ? '¡CAMPAÑA COMPLETA!' : '¡NIVEL ' + (camp.lvl + 1) + ' SUPERADO!') : '¡CIUDAD ARRASADA!', RW / 2, 30, FX.gold, { scale: 3, align: 'center' });

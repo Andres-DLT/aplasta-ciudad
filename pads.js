@@ -15,8 +15,8 @@ addEventListener('keydown', () => { if (inputMode !== 'kb') inputMode = 'kb'; })
 
 // ---- a game controller ----------------------------------------------------------------------------------
 // left stick or d-pad: walk · right stick: camera · A: punch · B: stomp · X, RB or RT: fire (hold)
-// LB or LT: the beam · Start: play / pause · Select: restart this city · Y: a new city (in the menus)
-// d-pad up and down: the monster (in the menu) · a stick pressed in: night or sunset (in the menu)
+// LB or LT: the beam · Start: play / pause · Select: restart this city · Y: a new city (in the menu)
+// in the menus (menu.js): d-pad or stick to move, A to accept, B to go back · a stick pressed in: night or sunset
 const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [4, 'KeyL'], [6, 'KeyL'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'], [10, 'KeyT'], [11, 'KeyT'],
   [12, 'KeyW'], [13, 'KeyS'], [14, 'KeyA'], [15, 'KeyD']];
 let padSeen = false, lastPad = null;
@@ -30,12 +30,16 @@ function padKeys(p) {
   return s;
 }
 function pollPads() {
-  if (document.body.dataset.scene !== scene || document.body.dataset.mode !== mode) { document.body.dataset.scene = scene; document.body.dataset.mode = mode; showForScene(); }
+  if (document.body.dataset.scene !== scene || document.body.dataset.mode !== mode) {
+    const was = document.body.dataset.scene;
+    document.body.dataset.scene = scene; document.body.dataset.mode = mode; showForScene();
+    if (touchOn && (was === 'play') !== (scene === 'play') && typeof fit === 'function') fit();   // an upright phone: room for the stick in play, for the menu buttons outside it
+  }
   if (touchOn) {
     const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(M && M.ray >= 100));
     const k = document.getElementById('spbtn'), nm = MK().spName; if (k && k.textContent !== nm) { k.textContent = nm; k.setAttribute('aria-label', nm); }
-    const nb = document.getElementById('nightbtn'), nl = nightStart ? 'ATARDECER' : 'NOCHE'; if (nb && nb.textContent !== nl) nb.textContent = nl;
   }
+  if (typeof syncTouchList === 'function') syncTouchList();   // menu.js: big buttons under the picture on an upright phone
   padWant.clear();
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let p = null, n = 0;
@@ -46,8 +50,8 @@ function pollPads() {
     if (!p) p = q;
   }
   PADS.length = n;
-  if (p && typeof twoP === 'function' && twoP() && (scene === 'play' || scene === 'title')) {   // two players: each controller moves its own monster
-    for (const pd of PADS) for (const c of pd.down) if (c === 'KeyP' || c === 'Enter' || (scene === 'title' && (c === 'KeyA' || c === 'KeyD'))) padWant.add(c);
+  if (p && typeof twoP === 'function' && twoP() && scene === 'play') {   // two players: each controller moves its own monster
+    for (const pd of PADS) for (const c of pd.down) if (c === 'KeyP' || c === 'Enter') padWant.add(c);
     if (padWant.size) inputMode = 'pad';
     lastPad = p;
     applyVirt();
@@ -95,18 +99,18 @@ function rumblePattern(pat, power) {
 
 // ---- install: the browser's own "add to home screen", where it offers one ------------------------------------
 let installAsk = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installAsk = e; if (touchOn) showForScene(); });
-addEventListener('appinstalled', () => { installAsk = null; if (touchOn) showForScene(); if (typeof showBanner === 'function') showBanner('JUEGO INSTALADO', 1.6, '#58e05a'); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installAsk = e; });
+addEventListener('appinstalled', () => { installAsk = null; if (typeof showBanner === 'function') showBanner('JUEGO INSTALADO', 1.6, '#58e05a'); });
 function canInstall() { return !!installAsk; }
 function installGame() {
   if (!installAsk) return;
   const a = installAsk; installAsk = null;
-  a.prompt(); a.userChoice.finally(() => { if (touchOn) showForScene(); });
+  a.prompt();
 }
 
 // ---- touch controls ------------------------------------------------------------------------------------
-// A stick on the left, action buttons on the right, pause and sound at the top, and one row of big
-// buttons for the menus. Dragging anywhere else turns the camera.
+// A stick on the left, action buttons on the right, pause and sound at the top. The menus are tapped on the
+// picture itself (menu.js). Dragging anywhere else turns the camera.
 const TOUCH_CSS = `
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; font: 700 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 #touch button, #stick { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -125,13 +129,9 @@ const TOUCH_CSS = `
 #acts [data-k=KeyL].ready { opacity: 1; color: #fff; background: rgba(40,110,160,0.9); box-shadow: inset 0 2px 0 #c8f4ff, 0 3px 0 #05020a, 0 0 18px rgba(138,232,255,0.7); }
 #tbar { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; }
 #tbar button { min-height: 40px; font-size: 11px; color: #e6e8ff; }
-#tmenu { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 0 16px; }
-#tmenu button { min-height: 54px; font-size: 15px; padding: 0 22px; }
-#tmenu button.main { background: rgba(150,40,20,0.92); color: #fff; box-shadow: inset 0 2px 0 #ffd34a, 0 3px 0 #05020a; }
 #touch [hidden] { display: none !important; }
 @media (orientation: landscape) and (max-height: 520px) { #tbar { right: auto; left: max(10px, env(safe-area-inset-left)); flex-direction: column; } #tbar button { min-height: 36px; padding-left: 8px; padding-right: 8px; } }
-@media (orientation: landscape) and (max-height: 520px) { #tmenu { bottom: max(6px, env(safe-area-inset-bottom)); gap: 8px; } #tmenu button { min-height: 34px; font-size: 12px; padding: 0 12px; } }
-@media (prefers-reduced-motion: reduce) { #touch button:active, #touch button.on { transform: none; } }
+@media (orientation: landscape) and (max-height: 520px) { @media (prefers-reduced-motion: reduce) { #touch button:active, #touch button.on { transform: none; } }
 `;
 const TOUCH_HTML = `
 <div id="stick" data-scenes="play"><div id="knob"></div></div>
@@ -143,38 +143,17 @@ const TOUCH_HTML = `
 </div>
 <div id="tbar" data-scenes="play">
   <button data-k="KeyP">PAUSA</button><button data-k="KeyM">SONIDO</button>
-</div>
-<div id="tmenu" data-scenes="title pause over results perk">
-  <button class="main" data-k="Enter" data-scenes="title">JUGAR</button>
-  <button data-k="ArrowRight" data-scenes="title">MODO</button>
-  <button data-k="KeyS" data-scenes="title">MONSTRUO</button>
-  <button data-k="KeyT" data-scenes="title" data-modes="time free daily" id="nightbtn">NOCHE</button>
-  <button data-k="KeyN" data-scenes="title" data-modes="time free">OTRA CIUDAD</button>
-  <button data-k="KeyN" data-scenes="title" data-modes="campaign">DE CERO</button>
-  <button data-k="KeyI" data-scenes="title" data-install>INSTALAR</button>
-  <button class="main" data-k="KeyP" data-scenes="pause">SEGUIR</button>
-  <button data-k="KeyR" data-scenes="pause">REINICIAR</button>
-  <button data-k="KeyM" data-scenes="pause">SONIDO</button>
-  <button class="main" data-k="Enter" data-scenes="over results" data-modes="time free">CIUDAD NUEVA</button>
-  <button data-k="KeyR" data-scenes="over results" data-modes="time free">REPETIR</button>
-  <button class="main" data-k="Enter" data-scenes="over results" data-modes="daily">OTRA VEZ</button>
-  <button class="main" data-k="Enter" data-scenes="over" data-modes="campaign">REINTENTAR</button>
-  <button class="main" data-k="Enter" data-scenes="results" data-modes="campaign">SEGUIR</button>
-  <button data-k="ArrowLeft" data-scenes="perk" aria-label="Poder anterior">&lt;</button>
-  <button class="main" data-k="Enter" data-scenes="perk">ELEGIR</button>
-  <button data-k="ArrowRight" data-scenes="perk" aria-label="Poder siguiente">&gt;</button>
 </div>`;
 
 let touchOn = false;
 function showForScene() { // each touch control shows only in the scenes it lists
   if (!touchOn) return;
   for (const el of document.querySelectorAll('#touch [data-scenes]')) {
-    el.hidden = !el.dataset.scenes.split(' ').includes(scene) || (el.dataset.modes && !el.dataset.modes.split(' ').includes(mode))
-      || (el.hasAttribute('data-install') && !installAsk);
+    el.hidden = !el.dataset.scenes.split(' ').includes(scene);
   }
   // a scene change lets go of the menu keys (the button that caused it may have just been hidden), and of
   // everything when the game stops
-  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM', 'ArrowRight', 'ArrowLeft', 'KeyI', 'KeyS', 'KeyT']) touchWant.delete(c);
+  for (const c of ['KeyP', 'KeyM']) touchWant.delete(c);
   if (scene !== 'play') touchWant.clear();
   for (const b of document.querySelectorAll('#touch .on')) b.classList.remove('on');
   applyVirt();

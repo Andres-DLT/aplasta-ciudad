@@ -587,8 +587,8 @@ function drawPerkHud() {
     if (on) text5(g, Math.floor(uiT * 3) % 2 ? '> ELEGIR <' : '  ELEGIR  ', x + cw / 2, y + 82, COL.yellow, { align: 'center' });
   });
   const have = camp.perks.map(perkName);
-  if (have.length) text5(g, 'YA TIENES: ' + have.join(' · '), RW / 2, 162, COL.gray, { align: 'center' });
-  if (inputMode !== 'touch') pill(g, keyName('← →  ENTER: ELEGIR', 'CRUCETA  A: ELEGIR'), 190, Math.floor(uiT * 2) % 2 === 0);
+  if (have.length) text5(g, 'YA TIENES: ' + have.join(' · '), RW / 2, 166, COL.gray, { align: 'center' });
+  menuDraw(g);   // menu.js: the button under the cards; a click or a tap on a card chooses it too
 }
 // the boss's health along the bottom of the screen
 function drawBossBar() {
