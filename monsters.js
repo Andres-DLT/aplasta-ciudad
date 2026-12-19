@@ -328,7 +328,7 @@ Object.assign(MON, {
     name: 'ALA RELÁMPAGO', tag: 'ALA', line: 'RÁPIDA Y FRÁGIL · SU RAYO SALTA DE UN EDIFICIO A OTRO',
     hp: 0.8, armor: 1.1, walk: 1.25, water: 1.3, rad: 2.4, stepShake: 0.5, stomp: 0.85,
     punch: { kind: 'wing', reach: 0.9, radius: 1.45, dmg: 1 },
-    special: 'shock', spName: 'RAYOS', spLong: 'DESCARGA EN CADENA', range: 1.25, angle: 0.9, cost: 1.0,
+    special: 'shock', spName: 'DESCARGA', spLong: 'DESCARGA EN CADENA', range: 1.25, angle: 0.9, cost: 1.0,
     mouthY: 15.5, mouthF: 4.2, startZ: 86, fist: [0, -3.0, 0],
     beam: [0.75, 0.85, 1.0], beamHex: '#b8c8ff', roar: [300, 120, 640, 'sawtooth'], hiss: 4200,
     stats: [2, 2, 5],

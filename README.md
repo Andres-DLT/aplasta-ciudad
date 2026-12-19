@@ -12,12 +12,15 @@ Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cer
 
 En el menú eliges el monstruo con ↑ y ↓, el modo con ← y →, y con T empiezas de noche en lugar de al atardecer.
 
-Hay cuatro monstruos, todos diseños propios hechos con bloques:
+Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega distinto:
 
 - **Reptil de fuego:** el equilibrado; su aliento prende la madera y el fuego se propaga.
 - **Cangrejo blindado:** aguanta más golpes y sus pinzas cortan una columna entera, del techo a la calle; su especial es vapor hirviente.
 - **Gólem de lava:** lento y pesado, de puño fuerte; deja charcos de lava al caminar que queman soldados, tanques y casas de madera, y escupe lava.
 - **Pulpo marino:** sale del mar lejos de la costa y nada rápido; sus tentáculos llegan lejos y arrastran pedazos de los edificios hacia él.
+- **Ala Relámpago:** rápida y frágil, con alas en los brazos; su golpe es un barrido ancho y su especial es una descarga en cadena que salta de un edificio a otro, revienta el vidrio y deja las cuadras sin luz.
+- **Escarabajo Titán:** blindado y lento; su cuerno lanza bloques por el aire y su especial es una embestida que atraviesa manzanas enteras en línea recta.
+- **Gorila Glaciar:** pesado, de puños enormes que golpean el suelo; su aliento congela edificios y tropas, y lo congelado se rompe de un solo golpe.
 
 Los modos:
 
@@ -25,6 +28,10 @@ Los modos:
 - **Contrarreloj:** el modo de siempre, 4 minutos para llegar al 90 %.
 - **Libre:** sin reloj; la partida acaba cuando llegas al 90 % o te quedas sin vida.
 - **Reto diario:** una ciudad que sale de la fecha, la misma para todos ese día, con sus propios récords.
+- **2 Jugadores:** pantalla dividida para jugar en la tele: los dos monstruos juntos contra el reloj y el ejército. Si uno cae, vuelve del mar a los pocos segundos; pierden si caen los dos a la vez.
+- **VS:** monstruo contra monstruo en pantalla dividida, al mejor de tres rondas de dos minutos. Cada especial hace algo distinto al rival: el hielo lo frena, la lava lo sigue quemando, el vapor le roba furia, los tentáculos lo jalan, el rayo en cadena lo interrumpe y la embestida lo avienta. Derribar edificios sigue curando y cargando el rayo.
+
+Para jugar de dos en la tele, conecta la computadora o el teléfono a la tele (por cable HDMI o duplicando la pantalla) y usa dos controles, o un control y el teclado. Con un solo control, el control es del jugador 2 y el jugador 1 usa el teclado. En el teclado, el jugador 1 usa W A S D para caminar, F golpe, G pisotón, H especial y T rayo; el jugador 2 usa las flechas, K golpe, L pisotón, O especial e I rayo. Cada cámara sigue sola a su monstruo, y una luz de color sobre cada monstruo ayuda a encontrar al otro. En el teléfono, los modos de dos jugadores necesitan controles Bluetooth.
 
 | Control | Acción |
 |---|---|
@@ -57,6 +64,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - Golpear y pisar llena la furia, que gasta el ataque especial. Derribar un edificio entero cura un poco.
 - Derribar edificios carga el rayo: cuando la barra está llena, el monstruo lanza un rayo del color de su especie que arrasa toda la calle que tiene enfrente, con edificios, tanques y helicópteros, y deja una marca quemada en el suelo.
 - Los edificios se derrumban con trozos grandes, polvo y una sacudida de cámara que crece con su tamaño, un estruendo grave, el crujido de la estructura y escombros que siguen cayendo un rato.
+- **La ciudad:** 63 edificios en 20 manzanas, entre casas, tiendas con toldo y letrero, casas en hilera, departamentos con balcones, oficinas en L, bodegas, torres de ladrillo y de cristal, rascacielos escalonados, una iglesia con campanario y la torre del puerto. En las calles hay árboles, coches estacionados y coches que huyen al ver al monstruo, semáforos, hidrantes que revientan en un chorro de agua, paradas de autobús, bancas, pasos de cebra y una fuente en la plaza; alrededor, un anillo de parques y, más allá, el resto de la ciudad con sus rascacielos. Todo se puede pisar, golpear, quemar o volar en pedazos.
 - Los techos tienen detalle: tejados de dos aguas y chimeneas en las casas, tanques de agua y equipos de aire en los edificios de ladrillo, tragaluces y letreros de neón en las bodegas, y mástiles con luz roja en las torres. Todo se rompe con el bloque que lo sostiene.
 - El monstruo se siente pesado: el cuerpo se hunde en cada paso, el golpe empuja todo el cuerpo hacia adelante y rebota con lo que pega, y la cámara da un tirón con cada pisada, golpe y derrumbe.
 - El cielo pasa de atardecer a noche y, al final, casi solo alumbran tus incendios, que tiñen de naranja la calle; de noche los helicópteros te buscan con reflectores.
@@ -72,7 +80,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **El look PS1** vive en un shader propio (`ps1.js`): vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4, luz plana por vértice y niebla densa. El render se escala por números enteros, sin suavizar.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -81,11 +89,14 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `city.js` | ciudad, bloques, fuego y escombros |
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
 | `campaign.js` | campaña, alerta, cazas, jefes, poderes y sus pantallas |
-| `props.js` | lo que hay sobre los techos: tejados, tanques de agua, antenas, letreros |
+| `props.js` | lo que hay en techos y fachadas: tejados, tanques de agua, antenas, letreros, toldos, balcones |
+| `street.js` | la calle: árboles, coches, semáforos, hidrantes, paradas, bancas, la fuente y el horizonte lejano |
+| `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
+| `players.js` | dos jugadores en pantalla dividida y el modo VS |
 | `ps1.js` | shader y materiales del look PS1, luces y cielo |
 | `fx.js` | atlas de sprites, partículas, luces de los incendios y efectos |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |
-| `monsters.js` | los cuatro monstruos jugables: modelos, valores y animaciones propias |
+| `monsters.js` | los siete monstruos jugables: modelos, valores y animaciones propias |
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |
 | `config.js` | valores de ajuste |
