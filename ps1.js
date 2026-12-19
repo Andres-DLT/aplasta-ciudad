@@ -211,7 +211,9 @@ void main() {
     float n = hash21(tw);
     float ax = abs(l.x);
     float az = abs(l.y);
-    bool inCity = abs(w.x) < 66.0 && w.y > -40.0 && w.y < 78.0;
+    bool inCity = w.y < 78.0;                       // the grid of streets runs on past the city, to the skyline
+    vec2 pc = floor((w + 12.0) / 24.0) * 24.0;       // the centre of this plot
+    bool park = abs(pc.x) <= 72.0 && pc.y >= -48.0 && (abs(pc.x) == 72.0 || pc.y == -48.0);
     if (w.y > 64.0 && abs(w.x) < 90.0) {
       col = vec3(0.50, 0.50, 0.55) * (0.92 + 0.14 * n);
       if (mod(tw.x, 8.0) < 1.0) col *= 0.88;
@@ -227,10 +229,17 @@ void main() {
           if ((roadX && az < 9.0) || (roadZ && ax < 9.0)) col = vec3(0.50, 0.50, 0.55);
           else if (roadX && az > 11.4 && mod(w.x, 4.0) < 2.0) col = vec3(0.85, 0.70, 0.20);
           else if (roadZ && ax > 11.4 && mod(w.y, 4.0) < 2.0) col = vec3(0.85, 0.70, 0.20);
+          // zebra crossings just before each crossing
+          else if (roadX && ax > 5.6 && ax < 7.6 && mod(w.y, 1.2) < 0.6) col = vec3(0.80, 0.80, 0.84);
+          else if (roadZ && az > 5.6 && az < 7.6 && mod(w.x, 1.2) < 0.6) col = vec3(0.80, 0.80, 0.84);
         }
+      } else if (park) { // the ring of parks round the city: grass and a gravel path
+        col = mix(vec3(0.18, 0.40, 0.20), vec3(0.28, 0.52, 0.24), n);
+        if (abs(ax - 4.5) < 0.8 || abs(az - 4.5) < 0.8) col = vec3(0.58, 0.50, 0.38) * (0.92 + 0.14 * n);
       } else {
         col = vec3(0.40, 0.40, 0.45) * (0.92 + 0.14 * n);
         if (mod(tw.x, 4.0) < 1.0 || mod(tw.y, 4.0) < 1.0) col *= 0.9;
+        if (ax > 7.0 || az > 7.0) col = vec3(0.52, 0.52, 0.57) * (0.94 + 0.1 * n);   // the pavement along the plot's edge
       }
     } else {
       col = mix(vec3(0.22, 0.28, 0.20), vec3(0.32, 0.30, 0.22), n);

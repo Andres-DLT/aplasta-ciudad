@@ -16,29 +16,37 @@ const ARCH = {                          // nx, nz: footprint in blocks; ny: floo
   G44S: { nx: 4, nz: 4, ny: 6, mat: 3, name: 'torre de cristal' },
   O44: { nx: 4, nz: 4, ny: 6, mat: 2, glassFrom: 2, name: 'oficinas' },
   TOWER: { nx: 4, nz: 4, ny: 11, mat: 3, name: 'la torre del puerto', main: true }, // floors set from the city's size
+  // shaped buildings: shape(ix, iy, iz) gives the block's material there, or 0 for no block. Every column runs
+  // from the ground up with no gaps, so a block always stands on the one below it.
+  SHOP: { nx: 2, nz: 2, ny: 1, mat: 1, name: 'tienda' },
+  ROW: { nx: 4, nz: 2, ny: 3, mat: 1, name: 'casas en hilera', shape: (ix, iy) => iy < 2 || ix % 2 === 0 ? 1 : 0 },
+  APT: { nx: 3, nz: 3, ny: 5, mat: 2, name: 'departamentos' },
+  LOFF: { nx: 4, nz: 4, ny: 3, mat: 2, name: 'oficinas', shape: (ix, iy, iz) => ix >= 2 && iz >= 2 ? 0 : iy >= 1 ? 3 : 2 },
+  SKY: { nx: 4, nz: 4, ny: 12, mat: 3, name: 'rascacielos', shape: (ix, iy, iz) => iy < 2 ? 2 : iy < 5 ? 3 : iy < 9 ? (ix < 3 && iz < 3 ? 3 : 0) : (ix < 2 && iz < 2 ? 3 : 0) },
+  CHURCH: { nx: 3, nz: 6, ny: 6, mat: 2, name: 'iglesia', shape: (ix, iy, iz) => iy < 2 ? 2 : iz === 0 && ix === 1 ? 2 : iz === 0 && iy < 3 ? 2 : 0 },
 };
 // [plot centre x, plot centre z, [[archetype, offset x, offset z (in blocks from the plot's corner)]...]]
 // A plot is 16 x 16 (8 x 8 blocks); the roads between plots are 8 wide.
 const LAYOUT = [
-  [-48, 48, [['A44', 0, 0], ['H3', 5, 0], ['H3', 5, 4]]],
-  [-24, 48, [['H3', 0, 0], ['H3', 4, 4]]],
-  [0, 48, [['W64', 1, 0], ['H3', 2, 5]]],
-  [24, 48, [['H3', 0, 0], ['H3', 4, 4]]],
-  [48, 48, [['TOWER', 2, 2]]],
-  [-48, 24, [['T33', 0, 0], ['A44', 4, 4]]],
-  [-24, 24, [['O44', 0, 0], ['H3', 5, 0]]],
-  [0, 24, [['G33', 0, 0], ['A44', 4, 4]]],
-  [24, 24, [['H3', 0, 0], ['H3', 4, 0], ['H3', 2, 4]]],
+  [-48, 48, [['A44', 0, 0], ['H3', 5, 0], ['H3', 5, 4], ['SHOP', 1, 5]]],
+  [-24, 48, [['H3', 0, 0], ['H3', 4, 4], ['SHOP', 5, 0], ['APT', 0, 5]]],
+  [0, 48, [['W64', 1, 0], ['H3', 2, 5], ['SHOP', 6, 5]]],
+  [24, 48, [['H3', 0, 0], ['H3', 4, 4], ['SHOP', 5, 0], ['APT', 0, 5]]],
+  [48, 48, [['TOWER', 2, 2], ['SHOP', 0, 6], ['SHOP', 6, 0]]],
+  [-48, 24, [['T33', 0, 0], ['A44', 4, 4], ['SHOP', 5, 0], ['APT', 0, 4]]],
+  [-24, 24, [['O44', 0, 0], ['H3', 5, 0], ['ROW', 1, 5]]],
+  [0, 24, [['G33', 0, 0], ['A44', 4, 4], ['SHOP', 4, 0], ['SHOP', 0, 5]]],
+  [24, 24, [['H3', 0, 0], ['H3', 4, 0], ['H3', 2, 4], ['SHOP', 6, 5]]],
   [48, 24, [['W63', 1, 5]]],
-  [-48, 0, [['H3', 0, 0], ['H3', 4, 4]]],
-  [-24, 0, [['A44', 0, 0], ['H3', 5, 5]]],
+  [-48, 0, [['H3', 0, 0], ['CHURCH', 4, 1], ['SHOP', 0, 5]]],
+  [-24, 0, [['A44', 0, 0], ['H3', 5, 5], ['SHOP', 5, 1], ['ROW', 0, 6]]],
   [0, 0, []],
-  [24, 0, [['G33T', 0, 0], ['H3', 4, 4]]],
-  [48, 0, [['H3', 0, 0], ['H3', 4, 4]]],
-  [-48, -24, [['W64', 1, 0]]],
-  [-24, -24, [['A44', 0, 0], ['H3', 5, 0]]],
-  [0, -24, [['G44S', 0, 0]]],
-  [24, -24, [['H3', 0, 0], ['H3', 4, 4]]],
+  [24, 0, [['G33T', 0, 0], ['H3', 4, 4], ['LOFF', 4, 0], ['SHOP', 0, 5]]],
+  [48, 0, [['H3', 0, 0], ['H3', 4, 4], ['SKY', 4, 0]]],
+  [-48, -24, [['W64', 1, 0], ['ROW', 1, 5], ['SHOP', 6, 5]]],
+  [-24, -24, [['A44', 0, 0], ['H3', 5, 0], ['APT', 0, 5], ['SHOP', 5, 5]]],
+  [0, -24, [['G44S', 0, 0], ['SKY', 4, 4], ['SHOP', 5, 0]]],
+  [24, -24, [['H3', 0, 0], ['H3', 4, 4], ['ROW', 0, 5], ['SHOP', 5, 0]]],
   [48, -24, [['A44', 0, 0]]],
 ];
 const FUEL_AT = [ // x, z of each fuel tank: the farm east of the middle, and a few by the north-east corner
@@ -50,6 +58,8 @@ const FUEL_R = 2.1, FUEL_H = 4.6;
 const WOOD_TINTS = [[0.56, 0.64, 0.78], [0.66, 0.70, 0.78], [0.74, 0.66, 0.60], [0.50, 0.60, 0.66], [0.70, 0.62, 0.74]];
 const BRICK_TINTS = [[1.0, 1.0, 1.0], [0.82, 0.72, 0.70], [0.92, 0.84, 0.86], [1.1, 0.95, 0.9]];
 const GLASS_TINTS = [[0.85, 1.0, 1.1], [0.95, 1.05, 1.0], [0.8, 0.95, 1.15]];
+const SHOP_TINTS = [[1.15, 0.62, 0.55], [0.62, 0.95, 0.70], [1.1, 0.95, 0.55], [0.65, 0.78, 1.15], [1.05, 0.70, 1.0]]; // small shops: painted bright
+const STONE_TINTS = [[1.35, 1.30, 1.18], [1.25, 1.22, 1.15]];                                                     // the church: pale stone
 
 const CITY = {
   built: false, blocks: [], buildings: [], fuel: [], total: 0, tower: null, num: 1,
@@ -68,7 +78,7 @@ const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1
 function layoutItems() {
   let others = 0;
   for (const p of LAYOUT) for (const it of p[2]) if (it[0] !== 'TOWER') { const a = ARCH[it[0]]; others += a.nx * a.nz * a.ny; }
-  const floors = Math.max(7, Math.round(0.12 * others / 0.88 / 16)); // the port tower is about 12% of the city
+  const floors = Math.max(7, Math.min(14, Math.round(0.12 * others / 0.88 / 16))); // the port tower is about 12% of the city, 14 floors at most
   const items = [];
   for (const p of LAYOUT) for (const it of p[2]) {
     const a = Object.assign({}, ARCH[it[0]], { key: it[0] });
@@ -88,7 +98,8 @@ function buildCityOnce(scene) {
     const x0 = it.px - 8 + it.ox * BS, z0 = it.pz - 8 + it.oz * BS;
     b.cx = x0 + a.nx; b.cz = z0 + a.nz;
     for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) {
-      const mat = a.glassFrom !== undefined && iy >= a.glassFrom ? 3 : a.mat;
+      const mat = a.shape ? a.shape(ix, iy, iz) : a.glassFrom !== undefined && iy >= a.glassFrom ? 3 : a.mat;
+      if (!mat) continue;   // a shaped building: nothing here
       const bl = { x: x0 + ix * BS + 1, y: iy * BS + 1, z: z0 + iz * BS + 1, mat, ix, iy, iz, b, hp: MAT_HP[mat], alive: 1, burn: 0, heat: 0, seed: 0, tr: 1, tg: 1, tb: 1, shade: 1, slot: 0, col: 0 };
       bl.col = colIndex(bl.x, bl.z);
       bl.slot = CITY.count[mat]++;
@@ -186,7 +197,7 @@ function resetCity() {
   G.accX = G.accY = G.accZ = 0; G.fireClock = 0; G.shake = 0; G.freeze = 0; G.noSettle = false;
   for (const b of CITY.buildings) {
     b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0;
-    const pal = b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
+    const pal = b.key === 'SHOP' ? SHOP_TINTS : b.key === 'CHURCH' ? STONE_TINTS : b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
     b.tint = pal[Math.floor(rng() * pal.length)];
     for (const bl of b.blocks) {
       const base = bl.mat === 1 ? WOOD_TINTS : bl.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
@@ -260,6 +271,7 @@ function settleColumns() {
     let gapY = -1;
     for (let iy = 0; iy < b.ny; iy++) {
       const bl = b.grid[(iy * b.nz + k.iz) * b.nx + k.ix];
+      if (!bl) break;   // the top of a shaped building's column
       if (!bl.alive) { if (gapY < 0) gapY = iy; }
       else if (gapY >= 0) killBlock(bl, 'fall', 0, 0, 0, 0.10 + (iy - gapY) * 0.06 + vrng() * 0.12);
     }
@@ -291,6 +303,7 @@ function hitBlocks(cx, cy, cz, r, dmg, o) {
     } else { darken(bl, 0.78); hurt++; if (bl.mat === 2 && vrng() < 0.4) puffDust(bl.x, bl.y, bl.z, 0.6); }
   }
   if (killed || o.settle !== false) settleColumns();
+  if ((o.disc || cy - r < 3) && typeof streetHit === 'function') streetHit(cx, cz, r, PLAYER_CAUSES[o.cause] ? o.cause : 'army');
   return killed + hurt * 0;
 }
 

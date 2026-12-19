@@ -49,6 +49,7 @@ function initWorld() {
   initLamps(worldScene);
   initArmy(worldScene);
   initProps(worldScene);
+  initStreet(worldScene);
   worldReady = true;
 }
 function useMonster() { // the chosen monster's model stands in the world (the others wait off stage)
@@ -340,6 +341,7 @@ function doRay() {
   for (const h of ARMY.helis.slice()) if (inBeam(h.x, h.z) >= 0) hurtHeli(h, 99);
   if (BOSS.b && BOSS.b.hp > 0) { const bb = BOSS.b, vx = bb.x - sx, vz = bb.z - sz, t = vx * ux + vz * uz; if (t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W + 4 * bb.K.scale) bossHit(tune.bossRayDamage, 'ray'); }
   for (const lp of LAMPS.list) if (lp.ok && inBeam(lp.x, lp.z) >= 0) breakLamp(lp, ux, uz);
+  streetLine(sx, sz, ux, uz, L, W, 'ray');
   // the beam itself: a line of light low over the street, a burnt track left on the ground, a blast at its end
   const y0 = m.y + K.mouthY;
   for (let d = 0; d < L; d += 1.6) {
@@ -673,7 +675,7 @@ function updatePlay(dt) {
   if (m.rage >= 99.5 && !m.rageFull) { m.rageFull = true; startRoar(0.7); } else if (m.rage < 90) m.rageFull = false;
   updateDebris(dt); updateParticles(dt); updatePuddles(dt); updatePower(dt);
   if (HX.beam) { HX.beam.t -= dt; if (HX.beam.t <= 0) HX.beam = null; }
-  updateArmy(dt); updateChallenge(dt); settleColumns();
+  updateArmy(dt); updateChallenge(dt); updateStreet(dt); settleColumns();
   scoring(dt);
   updateCamera(dt);
   // the sky: sunset at the start, night lit by fire at the end
@@ -819,7 +821,7 @@ function titleCamera() { // a slow look over the city from the sea, before the m
 }
 function renderWorld(showMonster) {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet();
   collectSprites(); challengeSprites();
   monster.root.visible = showMonster;
   if (showMonster) { poseMonster(); poseBoss(); drawBeam(); drawPuddles(); }
