@@ -62,7 +62,7 @@ const G = {            // numbers of the run that are not part of the state test
 };
 const burning = [];
 const settleList = [];
-const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1 };
+const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1 };
 
 // ---- building the city once --------------------------------------------------------------------
 function layoutItems() {

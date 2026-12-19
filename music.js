@@ -53,7 +53,7 @@ function musicTick() {
     const lvl = musicLevel();
     MUS.bus.gain.setTargetAtTime(0.55 * lvl, ac.currentTime, 0.15);
     if (lvl === 0) { MUS.next = ac.currentTime + 0.1; MUS.step = 0; return; }
-    const left = scene === 'play' && state ? tune.roundTime - state.t : 999;
+    const left = scene === 'play' && state && timed() ? tune.roundTime - state.t : 999;
     const final = left < 60, armed = scene === 'play' && state && state.t > 20;
     const sixteenth = 60 / (final ? 168 : 136) / 4;
     if (MUS.next < ac.currentTime) MUS.next = ac.currentTime + 0.02; // after a stall, start again from now

@@ -2,7 +2,7 @@
 // Aplasta Ciudad: the monster, the round, the camera, the HUD and the screens.
 // The look is ps1.js, the city city.js, the army army.js; index.html keeps the test hooks.
 
-const HX = { acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { n: 0, t: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9,
+const HX = { flashT: 0, acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { n: 0, t: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9,
   hpShow: 100, cityFlash: 0, lastCity: 0, multPop: 0, lastMult: 1, introB: 0, screenT: 0, trail: [] };
 let M = null, worldReady = false, worldScene = null, camera = null, monster = null;
 const cam = { yaw: Math.PI, pitch: 0.42, tx: 0, ty: 9, tz: 86, pos: [0, 20, 120], prev: [0, 20, 120], look: [0, 8, 86], lprev: [0, 8, 86], shx: 0, shy: 0, shz: 0, fov: 0 };
@@ -17,18 +17,24 @@ function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) +
 function readBest() { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; } }
 function saveBest(v) { try { if (v > readBest()) localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* no storage */ } }
 // the five best rounds: points, how much of the city fell, which city, the day
-const TOP_KEY = 'aplasta-ciudad-top5';
+const TOP_KEY = 'aplasta-ciudad-top5';   // against the clock; free play and each day's challenge keep their own
+const DAILY_PREFIX = 'aplasta-ciudad-reto-';
 const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+function topKey() { return mode === 'free' ? TOP_KEY + '-libre' : mode === 'daily' ? DAILY_PREFIX + today() : TOP_KEY; }
+function dayLabel() { const d = new Date(); return d.getDate() + ' ' + MES[d.getMonth()]; }
 function readTop() {
-  try { const a = JSON.parse(localStorage.getItem(TOP_KEY) || '[]'); return Array.isArray(a) ? a.filter(r => r && typeof r.s === 'number').slice(0, 5) : []; } catch (e) { return []; }
+  try { const a = JSON.parse(localStorage.getItem(topKey()) || '[]'); return Array.isArray(a) ? a.filter(r => r && typeof r.s === 'number').slice(0, 5) : []; } catch (e) { return []; }
 }
 function addTop(st) { // returns the place this round took (1..5), or 0
-  const d = new Date(), day = d.getDate() + ' ' + MES[d.getMonth()];
+  const day = dayLabel();
   const top = readTop(), row = { s: st.score, p: Math.floor(st.city), c: cityNum, d: day, w: st.ending === 'win' ? 1 : 0 };
   if (st.score <= 0) return 0;
   top.push(row); top.sort((a, b) => b.s - a.s);
   const place = top.indexOf(row) + 1;
-  try { localStorage.setItem(TOP_KEY, JSON.stringify(top.slice(0, 5))); } catch (e) { return 0; }
+  try {
+    localStorage.setItem(topKey(), JSON.stringify(top.slice(0, 5)));
+    if (mode === 'daily') for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith(DAILY_PREFIX) && k !== topKey()) localStorage.removeItem(k); }
+  } catch (e) { return 0; }
   return place <= 5 ? place : 0;
 }
 
@@ -46,7 +52,7 @@ function initWorld() {
 function newMonster() {
   return { x: 0, z: 86, y: -18, yaw: Math.PI, vx: 0, vz: 0, hp: tune.monsterHp, rage: tune.rageStart, act: null, actT: 0, arm: 0, hitDone: false, stompCd: 0,
     bufJ: 0, bufS: 0, breathing: false, aim: tune.breathPitch, phase: 0, speed: 0, hurtT: 0, dead: false, deadT: 0, px: 0, pz: 0, pyaw: Math.PI, splash: 0, empty: false, wasBreathing: false,
-    stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1] };
+    stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1], ray: 0, rayReady: false, rayAsked: false };
 }
 
 // ---- sound: all synthesised, all guarded (tests may inject their own audio context) --------------------------------------
@@ -146,8 +152,8 @@ function hurtMonster(a, why) {
   if (M.dead || state.ending === 'win') return;
   M.hp = Math.max(0, M.hp - a);
   HX.hurtT = a >= 5 ? 0.35 : 0.12; M.hurtT = Math.max(M.hurtT, 0.25);
-  if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); M.flinchT = 0.35; }
-  else if (state.t - HX.lastHit > 0.12) { sfx('hit', 0.5); HX.lastHit = state.t; }
+  if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); M.flinchT = 0.35; rumble(0.9, 160); }
+  else if (state.t - HX.lastHit > 0.12) { sfx('hit', 0.5); HX.lastHit = state.t; rumble(0.25, 30); }
 }
 
 // ---- the run -----------------------------------------------------------------------------------------------------------------
@@ -214,7 +220,7 @@ function doPunch() {
   if (dk > 0 || n > 0) {
     G.shake = Math.max(G.shake, 0.3 + Math.min(0.4, dk * 0.02));
     if (dk > 3 || n > 0) G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60));
-    sfx('punchHit', 0.8);
+    sfx('punchHit', 0.8); rumble(Math.min(1, 0.35 + dk * 0.03), 45);
     for (let k = 0; k < 4; k++) puffDust(cx, cy - 1, cz, 1.3);
     fx('flash', cx, cy, cz, 0, 0, 0, 0.1, 1.6, 3.4);
     fxSparks(cx, cy, cz, 7, 12);
@@ -226,7 +232,7 @@ function doStomp() {
   hitBlocks(cx, 0, cz, tune.stompRadius, tune.stompDamage, { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight, radial: true, speed: 13 });
   meleeArmy(cx, cz, tune.stompRadius, 0, 0, 'stomp');
   G.shake = Math.max(G.shake, 0.9); G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60 * 1.5));
-  sfx('stomp');
+  sfx('stomp'); rumble(0.8, 110);
   // a ring of dust running out over the ground, a ring of force, cracks left in the street
   const R = tune.stompRadius;
   for (let k = 0; k < 20; k++) {
@@ -239,6 +245,56 @@ function doStomp() {
   for (let k = 0; k < 10; k++) fx('chip', cx + vspread(2), 0.5, cz + vspread(2), vspread(10), vrand(5, 14), vspread(10), 0.9, 0.35, 0.3);
   m.squashT = 0.3;
 }
+// ---- the beam: charged by bringing buildings down, it clears a whole street ahead ------------------------------
+function rayKey() { return inputMode === 'pad' ? 'LB' : inputMode === 'touch' ? 'RAYO' : 'L'; }
+function chargeRay(blocks) {
+  const m = M;
+  if (m.ray >= 100 || blocks <= 0) return;
+  m.ray = Math.min(100, m.ray + blocks * tune.rayGain);
+  if (m.ray >= 100 && !m.rayReady) { m.rayReady = true; showBanner('¡RAYO LISTO! PULSA ' + rayKey(), 2.2, '#8ae8ff'); sfx('win', 0.5); rumble(0.4, 80); }
+}
+function startRay() {
+  const m = M;
+  m.act = 'ray'; m.actT = 0; m.hitDone = false; m.ray = 0; m.rayReady = false;
+  HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); sfx('roar', 0.9);
+}
+function rayGlow(dt) { // the wind-up: light gathers at the mouth
+  const m = M, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
+  const mx = m.x + ux * 4.4, my = m.y + 15, mz = m.z + uz * 4.4;
+  for (let k = 0; k < 3; k++) {
+    const a = vrng() * 6.283, r = 3 + vrng() * 2;
+    fx('flash', mx + Math.cos(a) * r, my + vspread(2), mz + Math.sin(a) * r, -Math.cos(a) * r * 4, 0, -Math.sin(a) * r * 4, 0.25, 0.9, 0.2, 0.55, 0.9, 1.0);
+  }
+  fxNow('glow', mx, my, mz, 2.5 + vrng(), 0.55, 0.9, 1.0, 0.9);
+}
+function doRay() {
+  const m = M, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
+  const sx = m.x + ux * 4, sz = m.z + uz * 4, L = tune.rayRange, W = tune.rayWidth;
+  const inBeam = (x, z) => { const vx = x - sx, vz = z - sz, t = vx * ux + vz * uz; return t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W ? t : -1; };
+  G.curCause = 'ray';
+  for (const bl of CITY.blocks) {
+    if (!bl.alive) continue;
+    const t = inBeam(bl.x, bl.z);
+    if (t < 0) continue;
+    HX.rayKilled = (HX.rayKilled || 0) + 1;
+    killBlock(bl, 'ray', ux + (rng() - 0.5) * 0.6, uz + (rng() - 0.5) * 0.6, 14 + rng() * 14, t / L * 0.35);
+  }
+  settleColumns();
+  for (const s of ARMY.soldiers) if (s.st !== 2 && inBeam(s.x, s.z) >= 0) killSoldier(s, ux, uz, 18, 'ray');
+  for (const t of ARMY.tanks.slice()) if (inBeam(t.x, t.z) >= 0) hurtTank(t, 99, 'ray');
+  for (const h of ARMY.helis.slice()) if (inBeam(h.x, h.z) >= 0) hurtHeli(h, 99);
+  // the beam itself: a line of white-blue light low over the street, and a flash
+  for (let d = 0; d < L; d += 1.6) {
+    const x = sx + ux * d, z = sz + uz * d, y = m.y + 15 - (m.y + 13) * Math.min(1, d / 18);
+    fx('flash', x, Math.max(1.5, y), z, vspread(1.5), 2 + vrng() * 3, vspread(1.5), 0.45 + vrng() * 0.3, 2.6, 0.6, 0.6, 0.92, 1.0);
+    if (vrng() < 0.5) fx('glint', x, Math.max(1.5, y), z, vspread(6), 4 + vrng() * 6, vspread(6), 0.8, 0.5, 0.3);
+    if (vrng() < 0.4) fx('dust', x, 1, z, vspread(4), 3 + vrng() * 4, vspread(4), 0.9, 1.6, 4.5);
+  }
+  HX.flashT = 0.3; G.shake = 1; G.freeze = Math.max(G.freeze, 4);
+  sfx('boom', 1); sfx('crash', 1); rumble(1, 320);
+  showBanner('¡RAYO!', 1, '#8ae8ff');
+}
+
 function breath(dt, ctl) {
   const m = M;
   const want = ctl && down.has('KeyK') && m.act === null && state.t > 0.5;
@@ -302,7 +358,7 @@ function onBuildingDown(b) {
   if (b.main) {
     HX.blackT = 0.9; SHARED.uBlack.value.set(b.cx, b.cz, 56); G.shake = 1;
     showBanner('¡CAYÓ LA TORRE DEL PUERTO! SE APAGAN LAS LUCES', 3.4, '#ffd34a');
-    sfx('boom', 1);
+    sfx('boom', 1); rumble(1, 260);
   }
 }
 function updateBuildings(dt) {
@@ -326,27 +382,29 @@ function scoring(dt) {
       state.score += pts;
       addPopup(G.accX / G.accKilled, G.accY / G.accKilled + 2, G.accZ / G.accKilled, pts, mult);
       M.rage = Math.min(100, M.rage + G.accRage * tune.rageGain);
+      chargeRay(G.accBlocks - (HX.rayKilled || 0));
       logEvent({ kind: 'loop', step: 'reward' });
     }
     logEvent({ kind: 'loop', step: 'result' });
     if (state.t - HX.lastCrash > 0.09) { sfx('crash', Math.min(1, 0.35 + G.accKilled / 14)); HX.lastCrash = state.t; }
     if (G.accGlass > 0 && state.t - HX.lastGlass > 0.1) { sfx('glass', Math.min(1, 0.4 + G.accGlass / 8)); HX.lastGlass = state.t; }
   }
+  HX.rayKilled = 0;
   G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accEnemies = 0; G.accX = G.accY = G.accZ = 0;
   if (HX.combo.t > 0) { HX.combo.t -= dt; if (HX.combo.t <= 0) HX.combo.n = 0; }
   for (let i = HX.popups.length - 1; i >= 0; i--) { HX.popups[i].age += dt; if (HX.popups[i].age > 1.3) HX.popups.splice(i, 1); }
   if (HX.banner) { HX.banner.t -= dt; if (HX.banner.t <= 0) HX.banner = null; }
-  HX.hurtT = Math.max(0, HX.hurtT - dt);
+  HX.hurtT = Math.max(0, HX.hurtT - dt); HX.flashT = Math.max(0, HX.flashT - dt);
 }
 function checkEnd(dt) {
   const st = state;
   st.city = Math.round(G.destroyed / CITY.total * 1000) / 10;
   if (!st.ending) {
     if (st.city >= tune.winPercent) { st.ending = 'win'; HX.endT = 2.0; sfx('win'); showBanner('¡CIUDAD ARRASADA!', 2, '#ffd34a'); }
-    else if (M.hp <= 0) { st.ending = 'hp'; HX.endT = 1.6; M.dead = true; sfx('lose'); G.shake = 1; }
-    else if (st.t >= tune.roundTime) { st.ending = 'time'; HX.endT = 1.0; sfx('lose'); }
+    else if (M.hp <= 0) { st.ending = 'hp'; HX.endT = 1.6; M.dead = true; sfx('lose'); G.shake = 1; rumble(1, 400); }
+    else if (timed() && st.t >= tune.roundTime) { st.ending = 'time'; HX.endT = 1.0; sfx('lose'); }
     if (st.ending) {
-      st.gained = 'DESTRUISTE ' + Math.floor(st.city) + '% EN ' + fmtTime(Math.min(st.t, tune.roundTime));
+      st.gained = 'DESTRUISTE ' + Math.floor(st.city) + '% EN ' + fmtTime(timed() ? Math.min(st.t, tune.roundTime) : st.t);
       HX.why = st.ending;
       saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
     }
@@ -422,6 +480,7 @@ function updatePlay(dt) {
   const ctl = !m.dead && !st.ending;
   if (ctl && pressed('KeyJ')) m.bufJ = 0.25;
   if (ctl && pressed('Space')) m.bufS = 0.25;
+  if (ctl && pressed('KeyL')) { if (m.ray >= 100) m.bufL = 0.3; else if (!m.rayAsked) { m.rayAsked = true; showBanner('EL RAYO SE CARGA DERRIBANDO EDIFICIOS', 1.8, '#8ae8ff'); sfx('empty'); } }
   m.px = m.x; m.pz = m.z; m.pyaw = m.yaw;
   cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice();
   if (G.freeze > 0) { // a heavy hit holds the whole world still for a moment
@@ -446,8 +505,9 @@ function updatePlay(dt) {
   control(dt, ctl);
   const si = Math.floor(m.phase / Math.PI);
   if (si !== m.stepIdx) { m.stepIdx = si; if (m.speed > 2.5 && m.y > -2 && !m.dead) footstep(si & 1); }
+  if (m.bufL > 0) m.bufL -= dt;
   if (ctl && m.act === null) {
-    if (m.bufJ > 0) startPunch(); else if (m.bufS > 0 && m.stompCd <= 0) startStomp();
+    if (m.bufL > 0 && m.ray >= 100) { m.bufL = 0; startRay(); } else if (m.bufJ > 0) startPunch(); else if (m.bufS > 0 && m.stompCd <= 0) startStomp();
   }
   if (m.act === 'punch') {
     m.actT += dt;
@@ -457,6 +517,10 @@ function updatePlay(dt) {
     m.actT += dt;
     if (!m.hitDone && m.actT >= tune.stompTime * 0.55) { m.hitDone = true; doStomp(); }
     if (m.actT >= tune.stompTime) { m.act = null; m.actT = 0; }
+  } else if (m.act === 'ray') {
+    m.actT += dt;
+    if (!m.hitDone) { rayGlow(dt); if (m.actT >= tune.rayTime * 0.35) { m.hitDone = true; doRay(); } }
+    if (m.actT >= tune.rayTime) { m.act = null; m.actT = 0; m.rayAsked = false; }
   }
   breath(dt, ctl);
   if (m.dead) m.deadT += dt;
@@ -552,6 +616,15 @@ function poseMonster() {
       R.arms[i].el.rotation.x = lerp(R.arms[i].el.rotation.x, -0.9, w);
     }
   }
+  // the beam: rear back while it gathers, then the head snaps forward and the jaw opens wide
+  if (m.act === 'ray') {
+    const u = clamp(tt / tune.rayTime, 0, 1), k = u < 0.35 ? ease3(u / 0.35) : 1 - Math.max(0, (u - 0.7) / 0.3);
+    const back = u < 0.35 ? k : 0;
+    R.spine.rotation.x = 0.14 - 0.35 * back + (u >= 0.35 ? 0.25 * k : 0);
+    R.neck.rotation.x = 0.35 - 0.3 * back + (u >= 0.35 ? 0.25 * k : 0); R.jaw.rotation.x = 0.15 + 0.85 * k;
+    R.arms[0].sh.rotation.x = -0.9 * k; R.arms[1].sh.rotation.x = -0.9 * k;
+    R.arms[0].sh.rotation.z = -0.6 * k; R.arms[1].sh.rotation.z = 0.6 * k;
+  }
   // fire: the head tips to aim and the jaw opens
   if (m.breathing) {
     R.neck.rotation.x = 0.35 - m.aim * 0.9; R.jaw.rotation.x = 0.7;
@@ -616,11 +689,11 @@ function project(x, y, z) {
 
 // ---- the HUD ---------------------------------------------------------------------------------------------------------------------------------
 const COL = { white: '#ffffff', yellow: '#ffd34a', orange: '#ff8a1e', red: '#ff4a3a', green: '#58e05a', gray: '#a8aec0', dim: 'rgba(8,4,16,0.55)', night: 'rgba(8,4,16,0.62)' };
-const HINTS1 = 'WASD: CAMINAR  J: GOLPE  ESPACIO: PISOTÓN  K: FUEGO';
+const HINTS1 = 'WASD: CAMINAR  J: GOLPE  ESPACIO: PISOTÓN  K: FUEGO  L: RAYO';
 const HINTS2 = 'FLECHAS/RATÓN: CÁMARA  P: PAUSA  M: SONIDO  R: REINICIAR';
 const HINTS3 = 'V: CÁMARA TRANQUILA (MENOS TEMBLOR)';
-const PAD_HINTS = ['STICK: CAMINAR  A: GOLPE  B: PISOTÓN  X/RT: FUEGO', 'STICK DERECHO: CÁMARA  START: PAUSA'];
-const TOUCH_HINTS = ['ARRASTRA LA PANTALLA PARA GIRAR LA CÁMARA'];
+const PAD_HINTS = ['STICK: CAMINAR  A: GOLPE  B: PISOTÓN  X/RT: FUEGO', 'LB/LT: RAYO  STICK DERECHO: CÁMARA  START: PAUSA'];
+const TOUCH_HINTS = ['ARRASTRA LA PANTALLA PARA GIRAR LA CÁMARA', 'DERRIBA EDIFICIOS PARA CARGAR EL RAYO'];
 const FX = {
   fire: ['#fff0a0', '#ffd34a', '#ffa02a', '#ff6a1a', '#e0401a', '#b02414'],
   gold: ['#fffbe0', '#ffe27a', '#ffd34a', '#ffb52a', '#e08a14'],
@@ -649,7 +722,7 @@ function drawPlayHud() {
   const g = hud, st = state, m = M;
   if (posterMode()) { drawTitleWord(g, 10); return; }
   // health and fury
-  panel5(g, 2, 2, 120, 25);
+  panel5(g, 2, 2, 120, 35);
   text5(g, 'VIDA', 5, 6, COL.white);
   const hf = m.hp / tune.monsterHp;
   bar5(g, 38, 5, 80, 7, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : (Math.floor(uiT * 6) % 2 ? COL.red : '#ffffff'));
@@ -659,12 +732,16 @@ function drawPlayHud() {
   const full = m.rage >= 99;
   bar5(g, 38, 15, 80, 7, m.rage / 100, m.rage < 20 ? '#c0541a' : full && Math.floor(uiT * 5) % 2 ? COL.yellow : COL.orange);
   if (full) { g.fillStyle = '#fff2a0'; g.fillRect(39 + Math.floor((uiT * 90) % 75), 16, 3, 5); } // full: a glint runs along it
-  if (muted) text5(g, 'SIN SONIDO', 5, 30, COL.gray);
-  if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 39 : 30, COL.gray);
+  text5(g, 'RAYO', 5, 26, '#8ae8ff');
+  const rr = m.ray >= 100;
+  bar5(g, 38, 25, 80, 7, m.ray / 100, rr ? (Math.floor(uiT * 5) % 2 ? '#ffffff' : '#8ae8ff') : '#3a8cc0');
+  if (muted) text5(g, 'SIN SONIDO', 5, 40, COL.gray);
+  if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 49 : 40, COL.gray);
   // the clock and the city bar
   panel5(g, 146, 2, 92, 38);
-  const left = Math.max(0, tune.roundTime - st.t);
-  textFx(g, fmtTime(left), 192, 6, left < 30 && Math.floor(uiT * 4) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
+  const left = timed() ? Math.max(0, tune.roundTime - st.t) : 999;
+  if (timed()) textFx(g, fmtTime(left), 192, 6, left < 30 && Math.floor(uiT * 4) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
+  else { textFx(g, fmtTime(st.t), 192, 6, FX.white, { scale: 2, align: 'center' }); text5(g, 'LIBRE', 236, 6, COL.gray, { align: 'right' }); }
   bar5(g, 152, 22, 80, 7, st.city / 100, HX.cityFlash > 0 && Math.floor(uiT * 20) % 2 ? COL.yellow : '#e0e0ff', '#222');
   g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * tune.winPercent / 100), 20, 1, 11);
   text5(g, 'CIUDAD ' + Math.floor(st.city) + '%', 192, 31, COL.white, { align: 'center' });
@@ -716,6 +793,8 @@ function drawPlayHud() {
     g.globalAlpha = 1;
   } else if (inputMode === 'kb') text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   else if (inputMode === 'pad') text5(g, 'START PAUSA  SELECT REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
+  // the beam: the whole screen flashes white-blue
+  if (HX.flashT > 0) { g.fillStyle = 'rgba(210,245,255,' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(0, 0, RW, RH); }
   // a hit on the monster: the edges go red
   if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(0, 0, RW, 3); g.fillRect(0, RH - 3, RW, 3); g.fillRect(0, 0, 3, RH); g.fillRect(RW - 3, 0, 3, RH); }
   // low on health: the edges beat red like a heart
@@ -729,21 +808,22 @@ function drawPlayHud() {
 }
 function dimAll(a) { hud.fillStyle = 'rgba(8,4,16,' + a + ')'; hud.fillRect(0, 0, RW, RH); }
 function guideRows() { // the controls for what the player is using, in two columns
-  if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', 'FUEGO (MANTENER)']],
-    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['Y', 'OTRA CIUDAD']]];
+  if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', 'FUEGO (MANTENER)'], ['LB / LT', 'RAYO']],
+    [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['Y', 'OTRA CIUDAD'], ['CRUCETA', 'MODO (EN EL MENÚ)']]];
   if (inputMode === 'touch') return [[['PALANCA', 'CAMINAR'], ['ARRASTRA', 'GIRAR CÁMARA'], ['GOLPE', 'PUÑETAZO']],
-    [['PISOTÓN', 'ONDA DE CHOQUE'], ['FUEGO', 'MANTÉN PULSADO']]];
-  return [[['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', 'ALIENTO DE FUEGO']],
-    [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR'], ['N', 'OTRA CIUDAD']]];
+    [['PISOTÓN', 'ONDA DE CHOQUE'], ['FUEGO', 'MANTÉN PULSADO'], ['RAYO', 'CUANDO ESTÉ CARGADO']]];
+  return [[['WASD', 'CAMINAR'], ['FLECHAS/RATÓN', 'CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTENER)', 'ALIENTO DE FUEGO'], ['L', 'RAYO']],
+    [['P', 'PAUSA'], ['M', 'SONIDO'], ['V', 'MENOS TEMBLOR'], ['R', 'REINICIAR'], ['N', 'OTRA CIUDAD'], ['← →', 'MODO (EN EL MENÚ)']]];
 }
 function drawGuide(g, y) {
   const [colA, colB] = guideRows();
-  colA.forEach((r, i) => { key5(g, r[0], 98, y + i * 12); text5(g, r[1], 104, y + i * 12, COL.white); });
-  colB.forEach((r, i) => { key5(g, r[0], 250, y + i * 12); text5(g, r[1], 256, y + i * 12, COL.white); });
+  const gap = Math.max(colA.length, colB.length) > 5 ? 10 : 12;
+  colA.forEach((r, i) => { key5(g, r[0], 98, y + i * gap); text5(g, r[1], 104, y + i * gap, COL.white); });
+  colB.forEach((r, i) => { key5(g, r[0], 250, y + i * gap); text5(g, r[1], 256, y + i * gap, COL.white); });
 }
 function drawTop(g, y, mark) { // the five best rounds as a small table
   const top = readTop();
-  text5(g, 'MEJORES PUNTAJES', RW / 2, y, COL.yellow, { align: 'center' });
+  text5(g, mode === 'daily' ? 'RETO DE HOY · ' + dayLabel() + ' · CIUDAD ' + cityNum : 'MEJORES PUNTAJES · ' + MODE_NAME[mode], RW / 2, y, COL.yellow, { align: 'center' });
   for (let i = 0; i < 5; i++) {
     const r = top[i], yy = y + 11 + i * 10, c = i + 1 === mark ? COL.yellow : i === 0 ? COL.white : COL.gray;
     text5(g, String(i + 1), 30, yy, COL.orange);
@@ -772,14 +852,22 @@ function drawTitleHud() {
   const gr = g.createLinearGradient(0, 112, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.3, 'rgba(8,4,16,0.55)'); gr.addColorStop(1, 'rgba(8,4,16,0.85)');
   g.fillStyle = gr; g.fillRect(0, 112, RW, RH - 112);
   drawTitleWord(g, 9);
-  text5(g, 'UN MONSTRUO · UNA CIUDAD · 4 MINUTOS', RW / 2, 45, COL.white, { align: 'center' });
-  const goal = 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO', gw = textW(goal) + 12;
+  text5(g, 'UN MONSTRUO · UNA CIUDAD · ' + (timed() ? Math.round(tune.roundTime / 60) + ' MINUTOS' : 'SIN RELOJ'), RW / 2, 45, COL.white, { align: 'center' });
+  const goal = timed() ? 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO'
+    : 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE EL EJÉRCITO TE DERRIBE', gw = textW(goal) + 12;
   box5(g, Math.floor((RW - gw) / 2), 55, gw, 12, 'rgba(160,30,18,0.88)', '#2a0610');
   g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.floor((RW - gw) / 2) + 1, 56, gw - 2, 1);
   text5(g, goal, RW / 2, 58, COL.yellow, { align: 'center', shadowColor: '#4a0a08' });
   // which city this is, and how to get another
-  const cl = 'CIUDAD ' + cityNum + (inputMode === 'touch' ? '' : '  ·  ' + keyName('N', 'Y') + ': OTRA CIUDAD');
+  const cl = mode === 'daily' ? 'RETO DEL ' + dayLabel() + ' · CIUDAD ' + cityNum + ' · LA MISMA PARA TODOS'
+    : 'CIUDAD ' + cityNum + (inputMode === 'touch' ? '' : '  ·  ' + keyName('N', 'Y') + ': OTRA CIUDAD');
   text5(g, cl, RW / 2, 72, COL.white, { align: 'center' });
+  // the mode, with arrows to change it
+  const ml = '< ' + MODE_NAME[mode] + ' >', mw = textW(ml, 2) + 16;
+  panel5(g, Math.floor((RW - mw) / 2), 83, mw, 20, { fill: 'rgba(26,12,40,0.82)', edge: 'rgba(255,170,90,0.7)' });
+  textFx(g, ml, RW / 2, 87, mode === 'daily' ? FX.fire : FX.gold, { scale: 2, align: 'center' });
+  const sub = (inputMode === 'touch' ? '' : keyName('← →', 'CRUCETA') + ': CAMBIAR MODO') + (canInstall() && inputMode !== 'touch' ? '  ·  I: INSTALAR' : '');
+  if (sub) text5(g, sub, RW / 2, 107, COL.gray, { align: 'center' });
   // the controls and the best rounds take turns in the panel
   const showTop = readTop().length > 0 && Math.floor(uiT / 6) % 2 === 1;
   panel5(g, 8, 124, 368, 66);
@@ -789,10 +877,10 @@ function drawTitleHud() {
 function drawPauseHud() {
   dimAll(0.6);
   textFx(hud, 'PAUSA', RW / 2, 18, FX.white, { scale: 5, align: 'center' });
-  const rows = guideRows().flat(), gap = 11, h = rows.length * gap + 10;
-  panel5(hud, 60, 57, 264, h);
-  controlsList(hud, 64, gap);
-  text5(hud, 'CIUDAD ' + cityNum, RW / 2, 57 + h + 4, COL.gray, { align: 'center' });
+  const rows = guideRows().flat(), gap = rows.length > 10 ? 10 : 11, h = rows.length * gap + 10;
+  panel5(hud, 60, 50, 264, h);
+  controlsList(hud, 57, gap);
+  text5(hud, MODE_NAME[mode] + ' · CIUDAD ' + cityNum, RW / 2, 50 + h + 3, COL.gray, { align: 'center' });
   if (inputMode !== 'touch') pill(hud, keyName('P', 'START') + ': SEGUIR', 197, Math.floor(uiT * 2) % 2 === 0);
 }
 function countUp(v) { return Math.round(v * ease3((uiT - HX.screenT) / 1.1)); }
@@ -803,10 +891,12 @@ function statCard(y0, rows) { // a panel with the round's figures
 }
 function bestLine(st) {
   if (HX.place > 0) return () => text5(hud, '¡NUEVO RÉCORD! PUESTO ' + HX.place + ' DE 5', RW / 2, 118, Math.floor(uiT * 4) % 2 ? COL.yellow : COL.white, { align: 'center' });
-  return () => text5(hud, 'MEJOR ' + Math.max(HX.best, st.score), RW / 2, 118, COL.gray, { align: 'center' });
+  const top = readTop();
+  return () => text5(hud, 'MEJOR EN ' + MODE_NAME[mode] + ': ' + Math.max(top[0] ? top[0].s : 0, st.score), RW / 2, 118, COL.gray, { align: 'center' });
 }
 function endButtons() { // what to do next: a new city, or this one again
   if (inputMode === 'touch') return;
+  if (mode === 'daily') { pill(hud, keyName('ENTER', 'START') + ': OTRA VEZ EL RETO', 188, Math.floor(uiT * 2) % 2 === 0); return; }
   text5(hud, keyName('R', 'SELECT') + ': REPETIR CIUDAD ' + cityNum, RW / 2, 168, COL.gray, { align: 'center' });
   pill(hud, keyName('ENTER', 'START') + ': CIUDAD NUEVA', 188, Math.floor(uiT * 2) % 2 === 0);
 }
@@ -820,7 +910,7 @@ function drawOverHud() {
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
-    () => text5(hud, 'META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
+    () => text5(hud, MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
   ]);
   endButtons();
 }

@@ -1,0 +1,17 @@
+{
+  "name": "Aplasta Ciudad",
+  "short_name": "Aplasta Ciudad",
+  "description": "Eres un monstruo gigante que arrasa una ciudad mientras el ejército intenta detenerte. Arcade 3D con gráficos estilo PS1.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#12060f",
+  "theme_color": "#1a0820",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

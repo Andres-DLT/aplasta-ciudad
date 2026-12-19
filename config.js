@@ -39,6 +39,10 @@ window.CONFIG = {
   healBase: { value: 2, min: 0, max: 10, step: 0.5 },             // % health back for a whole building down
   healPerBlock: { value: 0.06, min: 0, max: 0.3, step: 0.01 },    // plus this per block the building had
   healMax: { value: 12, min: 2, max: 40, step: 1 },               // cap on that
+  rayGain: { value: 0.55, min: 0.1, max: 3, step: 0.05 },         // beam charge (of 100) per block you bring down
+  rayRange: { value: 72, min: 30, max: 140, step: 2 },            // how far the beam reaches
+  rayWidth: { value: 4.4, min: 2, max: 10, step: 0.2 },           // half-width of the street it clears
+  rayTime: { value: 1.0, min: 0.5, max: 2, step: 0.05 },          // seconds for the whole beam, wind-up included
 
   // ---- fire
   burnTime: { value: 5.5, min: 2, max: 15, step: 0.5 },           // seconds a wooden block burns before it falls

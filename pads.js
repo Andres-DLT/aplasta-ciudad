@@ -15,12 +15,13 @@ addEventListener('keydown', () => { if (inputMode !== 'kb') inputMode = 'kb'; })
 
 // ---- a game controller ----------------------------------------------------------------------------------
 // left stick or d-pad: walk · right stick: camera · A: punch · B: stomp · X, RB or RT: fire (hold)
-// Start: play / pause · Select: restart this city · Y: a new city (in the menus)
-const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'],
+// LB or LT: the beam · Start: play / pause · Select: restart this city · Y: a new city (in the menus)
+const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [4, 'KeyL'], [6, 'KeyL'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'],
   [12, 'KeyW'], [13, 'KeyS'], [14, 'KeyA'], [15, 'KeyD']];
-let padSeen = false;
+let padSeen = false, lastPad = null;
 function pollPads() {
-  if (document.body.dataset.scene !== scene) { document.body.dataset.scene = scene; showForScene(); }
+  if (document.body.dataset.scene !== scene || document.body.dataset.mode !== mode) { document.body.dataset.scene = scene; document.body.dataset.mode = mode; showForScene(); }
+  if (touchOn) { const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(M && M.ray >= 100)); }
   padWant.clear();
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let p = null;
@@ -32,6 +33,7 @@ function pollPads() {
     if (ly < 0) padWant.add('KeyW'); if (ly > 0) padWant.add('KeyS');
     if (rx > 0) padWant.add('ArrowRight'); if (rx < 0) padWant.add('ArrowLeft');
     if (ry < 0) padWant.add('ArrowUp'); if (ry > 0) padWant.add('ArrowDown');
+    lastPad = p;
     for (const [i, code] of PAD_BTN) { const b = p.buttons && p.buttons[i]; if (b && (b.pressed || b.value > 0.5)) padWant.add(code); }
     if (padWant.size) inputMode = 'pad';
     if (!padSeen) { padSeen = true; if (typeof showBanner === 'function') showBanner('CONTROL CONECTADO', 1.6, '#58e05a'); }
@@ -39,6 +41,30 @@ function pollPads() {
   applyVirt();
 }
 addEventListener('gamepadconnected', () => { inputMode = 'pad'; });
+
+// ---- vibration: the controller rumbles, or the phone buzzes, with the heavy hits ----------------------------------
+// Off with the calm camera (V), like the shake. Phones that can't vibrate (iPhone) just skip it.
+let lastRumble = 0;
+function rumble(power, ms) {
+  if (calm || typeof uiT !== 'number' || uiT - lastRumble < 0.06) return;
+  lastRumble = uiT;
+  try {
+    if (inputMode === 'pad' && lastPad && lastPad.vibrationActuator && lastPad.vibrationActuator.playEffect) {
+      lastPad.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, power), weakMagnitude: Math.min(1, power * 0.7) }).catch(() => {});
+    } else if (inputMode === 'touch' && navigator.vibrate) navigator.vibrate(Math.round(ms * Math.min(1, 0.4 + power * 0.6)));
+  } catch (e) { /* no vibration here */ }
+}
+
+// ---- install: the browser's own "add to home screen", where it offers one ------------------------------------
+let installAsk = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installAsk = e; if (touchOn) showForScene(); });
+addEventListener('appinstalled', () => { installAsk = null; if (touchOn) showForScene(); if (typeof showBanner === 'function') showBanner('JUEGO INSTALADO', 1.6, '#58e05a'); });
+function canInstall() { return !!installAsk; }
+function installGame() {
+  if (!installAsk) return;
+  const a = installAsk; installAsk = null;
+  a.prompt(); a.userChoice.finally(() => { if (touchOn) showForScene(); });
+}
 
 // ---- touch controls ------------------------------------------------------------------------------------
 // A stick on the left, action buttons on the right, pause and sound at the top, and one row of big
@@ -52,11 +78,13 @@ const TOUCH_CSS = `
 #stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 132px; height: 132px; border-radius: 50%;
   background: radial-gradient(circle, rgba(26,12,40,0.55) 0 55%, rgba(26,12,40,0.8) 56% 100%); border: 2px solid #05020a; box-shadow: inset 0 0 0 2px rgba(255,170,90,0.35); }
 #knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: #3a2650; border: 2px solid #05020a; box-shadow: inset 0 3px 0 #5e4580, inset 0 -3px 0 #1c1028; }
-#acts { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 176px; height: 150px; }
+#acts { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 176px; height: 210px; }
 #acts button { position: absolute; width: 76px; height: 76px; border-radius: 50%; padding: 0; font-size: 11px; }
 #acts [data-k=KeyJ] { right: 0; bottom: 46px; width: 84px; height: 84px; font-size: 13px; }
 #acts [data-k=Space] { right: 92px; bottom: 0; }
 #acts [data-k=KeyK] { right: 92px; bottom: 82px; color: #ff8a1e; }
+#acts [data-k=KeyL] { right: 4px; bottom: 140px; width: 70px; height: 70px; color: #8ae8ff; opacity: 0.5; }
+#acts [data-k=KeyL].ready { opacity: 1; color: #fff; background: rgba(40,110,160,0.9); box-shadow: inset 0 2px 0 #c8f4ff, 0 3px 0 #05020a, 0 0 18px rgba(138,232,255,0.7); }
 #tbar { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; }
 #tbar button { min-height: 40px; font-size: 11px; color: #e6e8ff; }
 #tmenu { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 0 16px; }
@@ -72,27 +100,34 @@ const TOUCH_HTML = `
   <button data-k="KeyJ" aria-label="Golpe">GOLPE</button>
   <button data-k="Space" aria-label="Pisotón">PISOTÓN</button>
   <button data-k="KeyK" aria-label="Fuego">FUEGO</button>
+  <button data-k="KeyL" id="raybtn" aria-label="Rayo">RAYO</button>
 </div>
 <div id="tbar" data-scenes="play">
   <button data-k="KeyP">PAUSA</button><button data-k="KeyM">SONIDO</button>
 </div>
 <div id="tmenu" data-scenes="title pause over results">
   <button class="main" data-k="Enter" data-scenes="title">JUGAR</button>
-  <button data-k="KeyN" data-scenes="title">OTRA CIUDAD</button>
+  <button data-k="ArrowRight" data-scenes="title">MODO</button>
+  <button data-k="KeyN" data-scenes="title" data-modes="time free">OTRA CIUDAD</button>
+  <button data-k="KeyI" data-scenes="title" data-install>INSTALAR</button>
   <button class="main" data-k="KeyP" data-scenes="pause">SEGUIR</button>
   <button data-k="KeyR" data-scenes="pause">REINICIAR</button>
   <button data-k="KeyM" data-scenes="pause">SONIDO</button>
-  <button class="main" data-k="Enter" data-scenes="over results">CIUDAD NUEVA</button>
-  <button data-k="KeyR" data-scenes="over results">REPETIR</button>
+  <button class="main" data-k="Enter" data-scenes="over results" data-modes="time free">CIUDAD NUEVA</button>
+  <button data-k="KeyR" data-scenes="over results" data-modes="time free">REPETIR</button>
+  <button class="main" data-k="Enter" data-scenes="over results" data-modes="daily">OTRA VEZ</button>
 </div>`;
 
 let touchOn = false;
 function showForScene() { // each touch control shows only in the scenes it lists
   if (!touchOn) return;
-  for (const el of document.querySelectorAll('#touch [data-scenes]')) el.hidden = !el.dataset.scenes.split(' ').includes(scene);
+  for (const el of document.querySelectorAll('#touch [data-scenes]')) {
+    el.hidden = !el.dataset.scenes.split(' ').includes(scene) || (el.dataset.modes && !el.dataset.modes.split(' ').includes(mode))
+      || (el.hasAttribute('data-install') && !installAsk);
+  }
   // a scene change lets go of the menu keys (the button that caused it may have just been hidden), and of
   // everything when the game stops
-  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM']) touchWant.delete(c);
+  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM', 'ArrowRight', 'KeyI']) touchWant.delete(c);
   if (scene !== 'play') touchWant.clear();
   for (const b of document.querySelectorAll('#touch .on')) b.classList.remove('on');
   applyVirt();

@@ -10,6 +10,12 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: con R repites la misma y con N o Enter pasas a otra. Haz clic dentro del juego una vez para que reciba el teclado.
 
+En el menú eliges entre tres modos con ← y →:
+
+- **Contrarreloj:** el modo de siempre, 4 minutos para llegar al 90 %.
+- **Libre:** sin reloj; la partida acaba cuando llegas al 90 % o te quedas sin vida.
+- **Reto diario:** una ciudad que sale de la fecha, la misma para todos ese día, con sus propios récords.
+
 | Control | Acción |
 |---|---|
 | W A S D | caminar |
@@ -17,21 +23,26 @@ Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cer
 | J | golpe |
 | Espacio | pisotón |
 | K (mantenida) | aliento de fuego |
+| L | rayo, cuando está cargado |
 | P o Esc | pausa |
 | M | sonido |
 | V | calmar el temblor de cámara |
 | R | reiniciar en la misma ciudad |
 | N | otra ciudad |
+| ← → (en el menú) | cambiar de modo |
+| I (en el menú) | instalar el juego, si el navegador lo permite |
 | Enter o Espacio | empezar |
 
-También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho fuego, Start pausa, Y otra ciudad) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón y fuego; arrastrar el dedo gira la cámara.
+También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho fuego, LB o gatillo izquierdo rayo, cruceta para cambiar de modo, Start pausa, Y otra ciudad) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón, fuego y rayo; arrastrar el dedo gira la cámara. El control y el teléfono vibran con cada golpe (V también calma la vibración).
 
 - Cada edificio se rompe pedazo a pedazo según su material: la madera arde y pasa el fuego a la siguiente, el ladrillo aguanta varios golpes y el vidrio estalla.
 - El ejército responde con soldados, tanques (el obús se avisa con una marca roja en el suelo) y helicópteros, que solo caen con fuego.
 - Golpear y pisar llena la furia, que gasta el aliento de fuego. Derribar un edificio entero cura un poco.
+- Derribar edificios carga el rayo: cuando la barra está llena, el monstruo lanza un rayo que arrasa toda la calle que tiene enfrente, con edificios, tanques y helicópteros.
 - El cielo pasa de atardecer a noche y, al final, casi solo alumbran tus incendios; de noche los helicópteros te buscan con reflectores.
 - La música chiptune se acelera en el último minuto.
-- Tus 5 mejores puntajes se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
+- Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
+- Se puede instalar en la pantalla de inicio del teléfono o en la computadora, y después se juega sin internet.
 
 ## Cómo está hecho
 
@@ -40,7 +51,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **El look PS1** vive en un shader propio (`ps1.js`): vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4, luz plana por vértice y niebla densa. El render se escala por números enteros, sin suavizar.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=` y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=` y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -54,11 +65,12 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |
 | `config.js` | valores de ajuste |
+| `sw.js`, `manifest.webmanifest`, `icons/` | instalación y juego sin internet |
 | `vendor/three.js` | three.js 0.186.1, empaquetado en un solo script |
 
 ## Ejecutarlo en local
 
-No necesita instalación ni servidor: abre `index.html` en un navegador con WebGL.
+No necesita instalación ni servidor: abre `index.html` en un navegador con WebGL. El juego sin internet y la instalación solo funcionan servidos por HTTPS o desde `localhost`.
 
 ## Licencia
 

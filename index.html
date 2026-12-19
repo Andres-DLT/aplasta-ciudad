@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#000000">
 <title>Aplasta Ciudad</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a0820">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aplasta Ciudad">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Aplasta Ciudad: juego de arcade 3D en el navegador. Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos, con gráficos estilo PlayStation 1. Se juega con teclado, control o en el teléfono.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Aplasta Ciudad">
@@ -168,8 +176,34 @@ let scene, state;
 const MANUAL = params.get('manual') === '1';
 let cityNum = Number(params.get('seed')) || (MANUAL ? CONFIG.seed : 2 + Math.floor(Math.random() * 9998));
 function newCityNum() { return MANUAL ? cityNum % 9999 + 1 : 2 + Math.floor(Math.random() * 9998); }
-function reset(fresh) { // fresh: a new city; otherwise the same one again
-  if (fresh) cityNum = newCityNum();
+// Modes: against the clock (4 minutes), free (no clock: the army keeps coming) and the daily challenge
+// (against the clock, on the same city for everyone that day, picked from the date).
+const MODES = ['time', 'free', 'daily'];
+const MODE_NAME = { time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO' };
+const MODE_KEY = 'aplasta-ciudad-mode';
+function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'time'; } catch (e) { return 'time'; } }
+let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 'time' : savedMode();
+function timed() { return mode !== 'free'; }
+function today() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+function dailyNum(day) { // the same number for a date on every device
+  let h = 2166136261;
+  for (const c of 'aplasta-' + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return 2 + ((h >>> 0) % 9998);
+}
+let ownCity = cityNum;   // the city the other modes go back to after the daily one
+if (mode === 'daily') cityNum = dailyNum(today());
+function setMode(m) {
+  if (m === mode) return;
+  if (mode === 'daily') cityNum = ownCity; else ownCity = cityNum;
+  mode = m;
+  if (mode === 'daily') cityNum = dailyNum(today());
+  try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* no storage */ }
+  reset();
+}
+function cycleMode(d) { setMode(MODES[(MODES.indexOf(mode) + d + MODES.length) % MODES.length]); sfx('swing', 0.5); }
+function reset(fresh) { // fresh: a new city; otherwise the same one again (the daily city stays the daily city)
+  if (mode === 'daily') cityNum = dailyNum(today());
+  else if (fresh) cityNum = newCityNum();
   seed = cityNum;
   state = newState();   // game.js: what tests read (time, score, health, the city's percent, gained)
   resetRun();           // game.js: the monster, the city whole again, the army gone, the sky at sunset
@@ -180,7 +214,14 @@ const scenes = {
     draw() { hudClear(); if (!renderer) { drawNoGL(); return; } drawFigures(); },
   },
   title: {
-    update() { ambience(false, false); if (pressed('KeyN')) { reset(true); return; } if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } },
+    update() {
+      ambience(false, false);
+      if (pressed('ArrowRight') || pressed('KeyD')) { cycleMode(1); return; }
+      if (pressed('ArrowLeft') || pressed('KeyA')) { cycleMode(-1); return; }
+      if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
+      if (pressed('KeyN') && mode !== 'daily') { reset(true); return; }
+      if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; }
+    },
     draw() { hudClear(); if (!renderer) { drawNoGL(); return; } titleCamera(); renderWorld(false); drawTitleHud(); },
   },
   play: {
@@ -235,6 +276,11 @@ window.game = {
     if (draw) { ALPHA = alpha; drawFrame(); }
   },
 };
+
+// ---- Offline: a service worker keeps a copy of every file, so the game installs and plays with no connection ----
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !MANUAL) {
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* this page can't install one: it still plays online */ }); });
+}
 
 reset();
 makeFavicon();
