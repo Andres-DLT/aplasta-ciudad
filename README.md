@@ -21,6 +21,7 @@ Hay cuatro monstruos, todos diseños propios hechos con bloques:
 
 Los modos:
 
+- **Campaña:** cinco ciudades seguidas, cada una más difícil. En cada nivel derribas una parte de la ciudad (del 60 % al 85 %) y entonces cae del cielo un robot gigante, el jefe del nivel: tienes que vencerlo para pasar. Al superar un nivel eliges uno de tres poderes, que te acompañan el resto de la campaña. Si pierdes, repites el mismo nivel con tus poderes; tu avance se guarda en el navegador.
 - **Contrarreloj:** el modo de siempre, 4 minutos para llegar al 90 %.
 - **Libre:** sin reloj; la partida acaba cuando llegas al 90 % o te quedas sin vida.
 - **Reto diario:** una ciudad que sale de la fecha, la misma para todos ese día, con sus propios récords.
@@ -39,18 +40,25 @@ Los modos:
 | R | reiniciar en la misma ciudad |
 | N | otra ciudad |
 | ← → (en el menú) | cambiar de modo |
+| N dos veces (en la campaña) | empezar la campaña desde el nivel 1 |
+| ← → y Enter (entre niveles) | elegir un poder |
 | ↑ ↓ (en el menú) | cambiar de monstruo |
 | T (en el menú) | empezar de noche o al atardecer |
 | I (en el menú) | instalar el juego, si el navegador lo permite |
 | Enter o Espacio | empezar |
 
-También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho el especial, LB o gatillo izquierdo rayo, cruceta para cambiar de modo y de monstruo, pulsar un stick para la noche, Start pausa, Y otra ciudad) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón, especial y rayo, y en el menú botones para el monstruo y la noche; arrastrar el dedo gira la cámara. El control y el teléfono vibran con cada golpe (V también calma la vibración).
+También se juega con un control de Xbox o PlayStation (stick izquierdo para caminar, derecho para la cámara, A golpe, B pisotón, X o gatillo derecho el especial, LB o gatillo izquierdo rayo, cruceta para cambiar de modo y de monstruo, pulsar un stick para la noche, Start pausa, Y otra ciudad) y en el teléfono, con una palanca en pantalla y botones de golpe, pisotón, especial y rayo, y en el menú botones para el monstruo y la noche; arrastrar el dedo gira la cámara. El control y el teléfono vibran con cada golpe, cada paso y cada derrumbe, con patrones distintos para los derrumbes grandes, la alerta y la llegada del jefe (V también calma la vibración; el iPhone no permite vibrar desde una página web).
 
 - Cada edificio se rompe pedazo a pedazo según su material: la madera arde y pasa el fuego a la siguiente, el ladrillo aguanta varios golpes y el vidrio estalla.
 - El ejército responde con soldados, tanques (el obús se avisa con una marca roja en el suelo) y helicópteros, que solo caen con el ataque especial o el rayo.
+- **Alerta:** mientras más ciudad cae, más sube la alerta (de una a cinco estrellas bajo el reloj). Con cada nivel el ejército llega más seguido y pega más fuerte. Desde la alerta 3 pasan cazas: una línea roja marca su ruta y luego sueltan una fila de bombas sobre ella. No se pueden derribar, hay que salirse de la línea.
+- **Los jefes:** Centinela, Centinela MK-II, Martillo, Acorazado y Titán de Acero, robots originales hechos de bloques. Golpean el suelo frente a ellos (círculo rojo; después se quedan atorados un momento, que es cuando más conviene pegarles), disparan misiles desde los hombros (círculos rojos pequeños) y, desde el tercero, un láser que barre la calle marcada en rojo. Mientras dura el duelo el reloj se detiene y no llegan tropas nuevas.
+- **Los poderes de la campaña:** Piel gruesa (+30 % de vida), Puños de roca (+50 % de daño al golpear), Terremoto (pisotón más amplio y más seguido), Núcleo radiante (el rayo carga 60 % más rápido), Sangre caliente (empiezas con la furia llena y ganas más), Escamas de acero (25 % menos daño), Regeneración (recuperas vida poco a poco) y Rugido sísmico (cada rugido derriba soldados y frena a los tanques cercanos).
 - Golpear y pisar llena la furia, que gasta el ataque especial. Derribar un edificio entero cura un poco.
 - Derribar edificios carga el rayo: cuando la barra está llena, el monstruo lanza un rayo del color de su especie que arrasa toda la calle que tiene enfrente, con edificios, tanques y helicópteros, y deja una marca quemada en el suelo.
-- Los edificios se derrumban con trozos grandes, polvo y una sacudida de cámara que crece con su tamaño.
+- Los edificios se derrumban con trozos grandes, polvo y una sacudida de cámara que crece con su tamaño, un estruendo grave, el crujido de la estructura y escombros que siguen cayendo un rato.
+- Los techos tienen detalle: tejados de dos aguas y chimeneas en las casas, tanques de agua y equipos de aire en los edificios de ladrillo, tragaluces y letreros de neón en las bodegas, y mástiles con luz roja en las torres. Todo se rompe con el bloque que lo sostiene.
+- El monstruo se siente pesado: el cuerpo se hunde en cada paso, el golpe empuja todo el cuerpo hacia adelante y rebota con lo que pega, y la cámara da un tirón con cada pisada, golpe y derrumbe.
 - El cielo pasa de atardecer a noche y, al final, casi solo alumbran tus incendios, que tiñen de naranja la calle; de noche los helicópteros te buscan con reflectores.
 - De noche se encienden las farolas, que el monstruo tumba a su paso, y las ventanas de un edificio golpeado parpadean y se apagan; mientras más ciudad cae, más cuadras se quedan sin luz.
 - La música chiptune se acelera en el último minuto.
@@ -64,7 +72,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **El look PS1** vive en un shader propio (`ps1.js`): vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4, luz plana por vértice y niebla densa. El render se escala por números enteros, sin suavizar.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo), `?night=1` y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -72,6 +80,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `game.js` | monstruo, ronda, puntaje, cámara y pantallas |
 | `city.js` | ciudad, bloques, fuego y escombros |
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
+| `campaign.js` | campaña, alerta, cazas, jefes, poderes y sus pantallas |
+| `props.js` | lo que hay sobre los techos: tejados, tanques de agua, antenas, letreros |
 | `ps1.js` | shader y materiales del look PS1, luces y cielo |
 | `fx.js` | atlas de sprites, partículas, luces de los incendios y efectos |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |

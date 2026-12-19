@@ -951,7 +951,8 @@ function drawPlayHud() {
     panel5(g, 24, y0 - 4, 336, H.length * 9 + 4);
     H.forEach((h, i) => text5(g, h, RW / 2, y0 + i * 9, i ? COL.gray : COL.white, { align: 'center' }));
     g.globalAlpha = 1;
-  } else if (inputMode === 'kb') text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
+  } else if (BOSS.on && !BOSS.dead) { /* the boss's bar takes the bottom of the screen */ }
+  else if (inputMode === 'kb') text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   else if (inputMode === 'pad') text5(g, 'START PAUSA  SELECT REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
   // the beam: the whole screen flashes white-blue
   if (HX.flashT > 0) { const c = MK().beam; g.fillStyle = 'rgba(' + Math.round(150 + 105 * c[0]) + ',' + Math.round(150 + 105 * c[1]) + ',' + Math.round(150 + 105 * c[2]) + ',' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(0, 0, RW, RH); }

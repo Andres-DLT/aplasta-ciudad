@@ -128,6 +128,7 @@ const TOUCH_HTML = `
   <button data-k="KeyS" data-scenes="title">MONSTRUO</button>
   <button data-k="KeyT" data-scenes="title" data-modes="time free daily" id="nightbtn">NOCHE</button>
   <button data-k="KeyN" data-scenes="title" data-modes="time free">OTRA CIUDAD</button>
+  <button data-k="KeyN" data-scenes="title" data-modes="campaign">DE CERO</button>
   <button data-k="KeyI" data-scenes="title" data-install>INSTALAR</button>
   <button class="main" data-k="KeyP" data-scenes="pause">SEGUIR</button>
   <button data-k="KeyR" data-scenes="pause">REINICIAR</button>
