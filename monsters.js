@@ -48,7 +48,7 @@ const MON = {
 function savedMonster() { try { const k = localStorage.getItem(MON_KEY); return MON[k] ? k : 'reptil'; } catch (e) { return 'reptil'; } }
 let monKind = 'reptil';
 function MK() { return MON[monKind]; }
-function maxHp() { return tune.monsterHp * MK().hp; }
+function maxHp() { return tune.monsterHp * MK().hp * PERK.hp; }
 
 // ---- materials for one monster: its own colours, so the hurt flash only whitens that one -------------------------
 function monMats(c) {
@@ -79,6 +79,21 @@ function rigOf(o) { return Object.assign({ tail: [], plates: [], eyes: [], arms:
 // ---- the reptile: the game's first monster -----------------------------------------------------------------
 function makeReptil() {
   const R = makeMonster();
+  // the details: brows, horns swept back from the cheeks, spikes on the shoulders and forearms, a ribbed belly, scales
+  for (const s of [-1, 1]) {
+    addBox(R.head, 0.95, 0.35, 0.7, MM.dark, s * 1.15, 1.95, 2.2);
+    const h = meshAt(spikeGeo(0.6, 1.8, 0.6), MM.bone, s * 1.6, 1.4, -0.7); h.rotation.set(-Math.PI / 2 + 0.35, 0, -s * 0.35); R.head.add(h);
+    addBox(R.head, 0.3, 0.2, 0.12, MM.mouth, s * 0.55, 0.8, 4.2);
+  }
+  R.arms.forEach((a, i) => {
+    const s = i ? 1 : -1;
+    const sp = meshAt(spikeGeo(0.8, 1.7, 0.8), MM.bone, s * 0.35, 0.2, -0.3); sp.rotation.z = -s * 0.55; a.sh.add(sp);
+    const f = meshAt(finGeo(0.45, 1.1, 1.6), MM.plate, s * 0.75, -1.4, -0.5); f.rotation.z = -s * Math.PI / 2; a.el.add(f);
+  });
+  R.legs.forEach(l => { const k = meshAt(spikeGeo(0.7, 1.2, 0.7), MM.bone, 0, -0.3, 1.1); k.rotation.x = Math.PI / 2; l.kn.add(k); });
+  for (const y of [1.4, 2.4, 3.4]) addBox(R.spine, 3.6, 0.22, 0.1, MM.dark, 0, y, 2.24);
+  for (const p of [[-1.6, 1.6], [1.4, 2.2], [-0.9, 3.8], [1.7, 4.4], [0.3, 1.0]]) addBox(R.spine, 0.9, 0.8, 0.12, MM.dark, p[0], p[1], -1.96);
+  R.tail.forEach((t, i) => { if (i < 3) addBox(t, [2.6, 2.0, 1.5][i], 0.25, 0.5, MM.dark, 0, 0, -0.8); });
   R.skin = { mat: MM.skin, rgb: [0.50, 0.93, 0.20] };
   return R;
 }
@@ -134,6 +149,11 @@ function makeCangrejo() {
     }
     legs.push({ hp, kn });
   }
+  // the details: barnacles on the shell, spines along its rim, feelers, teeth on the pincers
+  for (const p of [[-2.2, 1.8], [2.9, 0.6], [-3.2, -1.6], [1.2, -2.4], [3.4, -1.9], [-0.6, 2.4]]) addBox(spine, 0.7, 0.45, 0.7, C.belly, p[0], 3.95, p[1]);
+  for (const sx of [-1, 1]) for (const z of [-2.4, -0.8, 0.8]) { const sp = meshAt(spikeGeo(0.6, 1.2, 0.6), C.dark, sx * 4.8, 2.2, z); sp.rotation.z = -sx * 1.3; spine.add(sp); }
+  for (const sx of [-1, 1]) { const a = addBox(head, 0.15, 3.6, 0.15, C.dark, sx * 0.45, 1.8, 0.9); a.rotation.set(0.7, 0, -sx * 0.35); }
+  arms.forEach(a => { for (const z of [4.6, 5.4, 6.2]) { const t = meshAt(spikeGeo(0.35, 0.5, 0.35), C.bone, 0, -0.2, z); a.el.add(t); } });
   const R = rigOf({ root, body, hips, spine, neck, head, jaw, mouth, arms, legs, plates, eyes, pins });
   R.skin = { mat: C.skin, rgb: [0.92, 0.30, 0.16] };
   R.extra = (m, tt, walk) => {
@@ -199,6 +219,11 @@ function makeGolem() {
     veins.push(addBox(kn, 0.4, 1.8, 0.3, lava, 0.4, -1.0, 1.32));
     legs.push({ hp, kn });
   }
+  // the details: horns of rock, boulders grown into its back, glowing crystals, cracks down the legs
+  for (const sx of [-1, 1]) { const h = meshAt(spikeGeo(0.9, 1.8, 0.9), C.dark, sx * 1.25, 2.2, 0.1); h.rotation.z = -sx * 0.35; head.add(h); }
+  for (const p of [[-1.8, 5.2, 0.3], [1.6, 2.4, -0.2], [0.2, 4.0, 0.5], [-2.4, 1.8, -0.4]]) { const r = addBox(spine, 1.8, 1.5, 1.3, C.plate, p[0], p[1], -2.6); r.rotation.set(p[2], p[2] * 0.7, p[2] * 1.3); }
+  for (const p of [[-3.2, 7.6, -0.6, 0.5], [3.4, 7.4, -0.2, -0.4], [0.6, 6.6, -2.2, 0.15]]) { const c = meshAt(spikeGeo(0.7, 2.0, 0.7), lava, p[0], p[1], p[2]); c.rotation.z = p[3]; spine.add(c); veins.push(c); }
+  legs.forEach(l => { const v = addBox(l.hp, 0.35, 2.0, 0.3, lava, -0.5, -1.4, 1.52); v.rotation.z = 0.3; veins.push(v); });
   const R = rigOf({ root, body, hips, spine, neck, head, jaw, mouth, arms, legs, plates, eyes });
   R.skin = { mat: C.skin, rgb: [0.56, 0.47, 0.44] };
   R.extra = (m) => { // the cracks pulse with heat, brighter when it spits lava
@@ -256,6 +281,11 @@ function makePulpo() {
   const arms = [{ sh: all[0].base, el: all[0].segs[1] }, { sh: all[1].base, el: all[1].segs[1] }];
   const legs = [{ hp: all[2].base, kn: all[2].segs[1] }, { hp: all[3].base, kn: all[3].segs[1] }];
   for (let i = 4; i < 8; i++) tents.push(all[i]);
+  // the details: spots on the mantle, fins at its top, heavy brows over the eyes
+  for (const p of [[-3.22, 2.6, -1.6], [3.22, 3.2, 0.8], [-3.22, 5.0, 1.2], [3.22, 5.6, -2.2], [-2.62, 7.9, -0.2], [2.62, 7.4, -2.0]]) addBox(spine, 0.12, 0.8, 0.9, C.dark, p[0], p[1], p[2]);
+  for (const p of [[-1.8, 2.2], [1.4, 4.6], [-0.6, 6.0], [1.2, 1.6]]) addBox(spine, 0.9, 0.8, 0.12, C.dark, p[0], p[1], -3.32);
+  for (const sx of [-1, 1]) { const f = meshAt(finGeo(0.4, 1.8, 2.6), C.dark, sx * 2.5, 8.2, -1.0); f.rotation.z = -sx * 1.15; spine.add(f); }
+  for (const sx of [-1, 1]) { const b = addBox(head, 2.0, 0.4, 0.6, C.dark, sx * 1.65, 1.75, 0.35); b.rotation.z = sx * 0.22; }
   const R = rigOf({ root, body, hips, spine, neck, head, jaw, mouth, arms, legs, plates, eyes });
   R.skin = { mat: C.skin, rgb: [0.66, 0.34, 0.86] };
   R.extra = (m, tt, walk) => {

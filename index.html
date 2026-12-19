@@ -74,6 +74,8 @@
 <script src="fx.js"></script>
 <script src="city.js"></script>
 <script src="army.js"></script>
+<script src="campaign.js"></script>
+<script src="props.js"></script>
 <script src="game.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
@@ -179,16 +181,20 @@ let cityNum = Number(params.get('seed')) || (MANUAL ? CONFIG.seed : 2 + Math.flo
 function newCityNum() { return MANUAL ? cityNum % 9999 + 1 : 2 + Math.floor(Math.random() * 9998); }
 // Modes: against the clock (4 minutes), free (no clock: the army keeps coming) and the daily challenge
 // (against the clock, on the same city for everyone that day, picked from the date).
-const MODES = ['time', 'free', 'daily'];
-const MODE_NAME = { time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO' };
+// The campaign (campaign.js): five cities in a row, each ending with a boss, with a power to pick after each one.
+const MODES = ['campaign', 'time', 'free', 'daily'];
+const MODE_NAME = { campaign: 'CAMPAÑA', time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO' };
 const MODE_KEY = 'aplasta-ciudad-mode';
-function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'time'; } catch (e) { return 'time'; } }
+function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'campaign'; } catch (e) { return 'campaign'; } }
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 'time' : savedMode();
 function timed() { return mode !== 'free'; }
 // The monster (↑ ↓ in the menu) and the sky (T: start at night). ?monster= and ?night=1 pick them for tests.
 monKind = MON[params.get('monster')] ? params.get('monster') : MANUAL ? 'reptil' : savedMonster();
 const NIGHT_KEY = 'aplasta-ciudad-noche';
-let nightStart = params.has('night') ? params.get('night') === '1' : MANUAL ? false : (() => { try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch (e) { return false; } })();
+function savedNight() { try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch (e) { return false; } }
+let nightStart = params.has('night') ? params.get('night') === '1' : MANUAL ? false : savedNight();
+if (params.has('level')) { camp.lvl = Math.max(0, Math.min(CAMP_LEVELS.length - 1, Number(params.get('level')) - 1)); camp.perks = (params.get('perks') || '').split(',').filter(p => PERKS.some(q => q.id === p)); } // tests
+if (MANUAL && !params.has('level')) { camp.lvl = 0; camp.perks = []; }
 let monPickT = -99;   // when the monster last changed: the menu shows its card for a while
 function cycleMonster(d) {
   monKind = MON_ORDER[(MON_ORDER.indexOf(monKind) + d + MON_ORDER.length) % MON_ORDER.length];
@@ -196,6 +202,7 @@ function cycleMonster(d) {
   monPickT = uiT; reset(); sfx('roar', 0.35);
 }
 function toggleNight() {
+  if (mode === 'campaign') { showBanner('EN LA CAMPAÑA CADA NIVEL TRAE SU CIELO', 1.6, '#ffd34a'); return; }
   nightStart = !nightStart;
   try { localStorage.setItem(NIGHT_KEY, nightStart ? '1' : '0'); } catch (e) { /* no storage */ }
   reset(); sfx('swing', 0.5);
@@ -210,7 +217,8 @@ let ownCity = cityNum;   // the city the other modes go back to after the daily 
 if (mode === 'daily') cityNum = dailyNum(today());
 function setMode(m) {
   if (m === mode) return;
-  if (mode === 'daily') cityNum = ownCity; else ownCity = cityNum;
+  if (mode === 'daily' || mode === 'campaign') cityNum = ownCity; else ownCity = cityNum;
+  if (mode === 'campaign') nightStart = savedNight();
   mode = m;
   if (mode === 'daily') cityNum = dailyNum(today());
   try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* no storage */ }
@@ -219,6 +227,7 @@ function setMode(m) {
 function cycleMode(d) { setMode(MODES[(MODES.indexOf(mode) + d + MODES.length) % MODES.length]); sfx('swing', 0.5); }
 function reset(fresh) { // fresh: a new city; otherwise the same one again (the daily city stays the daily city)
   if (mode === 'daily') cityNum = dailyNum(today());
+  else if (mode === 'campaign') { cityNum = LV().city; if (!params.has('night')) nightStart = LV().night; }
   else if (fresh) cityNum = newCityNum();
   seed = cityNum;
   state = newState();   // game.js: what tests read (time, score, health, the city's percent, gained)
@@ -238,6 +247,12 @@ const scenes = {
       if (pressed('ArrowUp') || pressed('KeyW')) { cycleMonster(-1); return; }
       if (pressed('KeyT')) { toggleNight(); return; }
       if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
+      if (pressed('KeyN') && mode === 'campaign') { // start the campaign over: press twice
+        if (camp.lvl === 0 && !camp.perks.length) return;
+        if (uiT - (HX.restartAsk || -9) < 2.5) { restartCampaign(); reset(); showBanner('CAMPAÑA DESDE EL NIVEL 1', 1.6, '#ffd34a'); }
+        else { HX.restartAsk = uiT; showBanner('PULSA OTRA VEZ PARA EMPEZAR LA CAMPAÑA DE CERO', 2.4, '#ff8a3a'); }
+        return;
+      }
       if (pressed('KeyN') && mode !== 'daily') { reset(true); return; }
       if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; }
     },
@@ -252,12 +267,37 @@ const scenes = {
     draw() { scenes.play.draw(); if (renderer) drawPauseHud(); },
   },
   over: {
-    update(dt) { ambience(false, false); endScreenTick(dt); if (pressed('KeyR')) { reset(); scene = 'play'; } else if (pressed('Enter') || pressed('KeyN')) { reset(true); scene = 'play'; } },
+    update(dt) {
+      ambience(false, false); endScreenTick(dt);
+      if (mode === 'campaign') { if (pressed('KeyR') || pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } return; } // the same level again
+      if (pressed('KeyR')) { reset(); scene = 'play'; } else if (pressed('Enter') || pressed('KeyN')) { reset(true); scene = 'play'; }
+    },
     draw() { scenes.play.draw(); if (renderer) drawOverHud(); },
   },
   results: {
-    update(dt) { ambience(false, false); endScreenTick(dt); if (pressed('KeyR')) { reset(); scene = 'play'; } else if (pressed('Enter') || pressed('KeyN')) { reset(true); scene = 'play'; } },
+    update(dt) {
+      ambience(false, false); endScreenTick(dt);
+      if (mode === 'campaign') {
+        if (uiT - HX.screenT < 0.8) return;   // a moment to see the result before a key moves on
+        if (pressed('Enter') || pressed('Space')) {
+          if (HX.campDone) { HX.campDone = false; reset(); scene = 'play'; }   // the campaign was won: a new one
+          else { openPerks(); scene = 'perk'; sfx('swing', 0.6); }
+        }
+        return;
+      }
+      if (pressed('KeyR')) { reset(); scene = 'play'; } else if (pressed('Enter') || pressed('KeyN')) { reset(true); scene = 'play'; }
+    },
     draw() { scenes.play.draw(); if (renderer) drawResultsHud(); },
+  },
+  perk: { // between campaign levels: pick one of three powers
+    update(dt) {
+      ambience(false, false); endScreenTick(dt);
+      const n = (HX.offer || []).length;
+      if (pressed('ArrowLeft') || pressed('KeyA')) { HX.psel = (HX.psel + n - 1) % n; sfx('swing', 0.4); }
+      if (pressed('ArrowRight') || pressed('KeyD')) { HX.psel = (HX.psel + 1) % n; sfx('swing', 0.4); }
+      if (uiT - HX.screenT > 0.4 && (pressed('Enter') || pressed('Space') || pressed('KeyJ'))) { choosePerk(); reset(); scene = 'play'; sfx('roar', 0.6); }
+    },
+    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } renderWorld(true); drawPerkHud(); },
   },
 };
 

@@ -59,6 +59,17 @@ function rumble(power, ms) {
     } else if (inputMode === 'touch' && navigator.vibrate) navigator.vibrate(Math.round(ms * Math.min(1, 0.4 + power * 0.6)));
   } catch (e) { /* no vibration here */ }
 }
+// a pattern of buzzes (on, off, on...): a building's fall rattles, a boss's landing pounds
+function rumblePattern(pat, power) {
+  if (calm || typeof uiT !== 'number') return;
+  lastRumble = uiT;
+  try {
+    if (inputMode === 'pad' && lastPad && lastPad.vibrationActuator && lastPad.vibrationActuator.playEffect) {
+      let t = 0;
+      pat.forEach((ms, i) => { if (i % 2 === 0) setTimeout(() => lastPad.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, power), weakMagnitude: Math.min(1, power * 0.6) }).catch(() => {}), t); t += ms; });
+    } else if (inputMode === 'touch' && navigator.vibrate) navigator.vibrate(pat.map((ms, i) => i % 2 ? ms : Math.round(ms * Math.min(1, 0.4 + power * 0.6))));
+  } catch (e) { /* no vibration here */ }
+}
 
 // ---- install: the browser's own "add to home screen", where it offers one ------------------------------------
 let installAsk = null;
@@ -111,11 +122,11 @@ const TOUCH_HTML = `
 <div id="tbar" data-scenes="play">
   <button data-k="KeyP">PAUSA</button><button data-k="KeyM">SONIDO</button>
 </div>
-<div id="tmenu" data-scenes="title pause over results">
+<div id="tmenu" data-scenes="title pause over results perk">
   <button class="main" data-k="Enter" data-scenes="title">JUGAR</button>
   <button data-k="ArrowRight" data-scenes="title">MODO</button>
   <button data-k="KeyS" data-scenes="title">MONSTRUO</button>
-  <button data-k="KeyT" data-scenes="title" id="nightbtn">NOCHE</button>
+  <button data-k="KeyT" data-scenes="title" data-modes="time free daily" id="nightbtn">NOCHE</button>
   <button data-k="KeyN" data-scenes="title" data-modes="time free">OTRA CIUDAD</button>
   <button data-k="KeyI" data-scenes="title" data-install>INSTALAR</button>
   <button class="main" data-k="KeyP" data-scenes="pause">SEGUIR</button>
@@ -124,6 +135,11 @@ const TOUCH_HTML = `
   <button class="main" data-k="Enter" data-scenes="over results" data-modes="time free">CIUDAD NUEVA</button>
   <button data-k="KeyR" data-scenes="over results" data-modes="time free">REPETIR</button>
   <button class="main" data-k="Enter" data-scenes="over results" data-modes="daily">OTRA VEZ</button>
+  <button class="main" data-k="Enter" data-scenes="over" data-modes="campaign">REINTENTAR</button>
+  <button class="main" data-k="Enter" data-scenes="results" data-modes="campaign">SEGUIR</button>
+  <button data-k="ArrowLeft" data-scenes="perk" aria-label="Poder anterior">&lt;</button>
+  <button class="main" data-k="Enter" data-scenes="perk">ELEGIR</button>
+  <button data-k="ArrowRight" data-scenes="perk" aria-label="Poder siguiente">&gt;</button>
 </div>`;
 
 let touchOn = false;
@@ -135,7 +151,7 @@ function showForScene() { // each touch control shows only in the scenes it list
   }
   // a scene change lets go of the menu keys (the button that caused it may have just been hidden), and of
   // everything when the game stops
-  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM', 'ArrowRight', 'KeyI', 'KeyS', 'KeyT']) touchWant.delete(c);
+  for (const c of ['Enter', 'KeyN', 'KeyR', 'KeyP', 'KeyM', 'ArrowRight', 'ArrowLeft', 'KeyI', 'KeyS', 'KeyT']) touchWant.delete(c);
   if (scene !== 'play') touchWant.clear();
   for (const b of document.querySelectorAll('#touch .on')) b.classList.remove('on');
   applyVirt();

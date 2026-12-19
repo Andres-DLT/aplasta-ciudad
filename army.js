@@ -140,7 +140,7 @@ function updateSoldiers(dt) {
 function shellPos(s) { const u = Math.min(1, s.t / s.dur); return [s.sx + (s.tx - s.sx) * u, s.sy * (1 - u) + 38 * 4 * u * (1 - u), s.sz + (s.tz - s.sz) * u]; }
 function rocketPos(r) { const u = Math.min(1, r.t / r.dur); return [r.sx + (r.tx - r.sx) * u, r.sy * (1 - u) * (1 - u) + 0.4, r.sz + (r.tz - r.sz) * u]; }
 // the shots as one-frame sprites, rebuilt at every drawing from the lists
-function collectSprites() {
+function collectSprites() { // (the jets' bombs and the boss's missiles are in campaign.js)
   for (const b of ARMY.bullets) { // a tracer: a hot head and a dimmer tail
     fxNow('ember', b.x, b.y, b.z, 0.42, 1.0, 0.36, 0.18, 1, 1.4);
     fxNow('ember', b.x - b.vx * 0.014, b.y - b.vy * 0.014, b.z - b.vz * 0.014, 0.3, 1.0, 0.22, 0.12, 0.8, 1.0);
@@ -389,12 +389,15 @@ function flameArmy(mx, my, mz, dx, dy, dz, range, half, dt) {
   for (const t of ARMY.tanks.slice()) if (test(t.x, 1.8, t.z, 3)) hurtTank(t, tune.breathTankDamage * dt, 'fire');
   for (const h of ARMY.helis.slice()) if (test(h.x, h.y, h.z, 4.5)) hurtHeli(h, tune.breathHeliDamage * dt);
   for (const f of CITY.fuel) if (f.alive && test(f.x, 2.3, f.z, 2)) { f.heat += dt; if (f.heat > 0.55) startFuelBoom(f, 0.05); }
+  bossInCone(test, dt);
 }
 
 // ---- the waves -------------------------------------------------------------------------------------------------------------------------------------------------
 function updateWaves() {
   const w = ARMY.w, t = state.t;
-  const fin = w.final ? 0.65 : 1;
+  if (BOSS.on) { w.soldierNext = Math.max(w.soldierNext, t + 4); w.tankNext = Math.max(w.tankNext, t + 6); w.heliNext = Math.max(w.heliNext, t + 8); return; } // a duel: no new troops
+  const fin = (w.final ? 0.65 : 1) / armyPace();   // the alert (and the campaign's level) brings them sooner
+  const extra = ALERT.lvl >= 4 ? 1 : 0;
   if (t >= w.soldierNext) {
     const n = Math.min(SMAX - ARMY.soldiers.length, tune.soldierMax - ARMY.soldiers.length, tune.soldierGroup + 2 * Math.floor(w.soldierWave / 2));
     if (n > 0) { spawnSoldiers(n); if (w.soldierWave === 0) showBanner('¡EL EJÉRCITO!', 2.4, '#ffd34a'); }
@@ -402,14 +405,14 @@ function updateWaves() {
     w.soldierNext = t + Math.max(9, tune.soldierEvery - 1.5 * w.soldierWave) * fin;
   }
   if (t >= w.tankNext) {
-    if (ARMY.tanks.length < tune.tankMax + (w.final ? 2 : 0)) { spawnTank(); if (!w.tankSeen) { w.tankSeen = true; showBanner('¡TANQUES!', 2.4, '#ff8a3a'); } }
+    if (ARMY.tanks.length < tune.tankMax + extra + (w.final ? 2 : 0)) { spawnTank(); if (!w.tankSeen) { w.tankSeen = true; showBanner('¡TANQUES!', 2.4, '#ff8a3a'); } }
     w.tankNext = t + tune.tankEvery * fin;
   }
   if (t >= w.heliNext) {
-    if (ARMY.helis.length < tune.heliMax + (w.final ? 1 : 0)) { spawnHeli(); if (!w.heliSeen) { w.heliSeen = true; showBanner('¡HELICÓPTEROS! ¡SÓLO EL FUEGO LOS BAJA!', 3.2, '#ff5a4a'); } }
+    if (ARMY.helis.length < tune.heliMax + extra + (w.final ? 1 : 0)) { spawnHeli(); if (!w.heliSeen) { w.heliSeen = true; showBanner('¡HELICÓPTEROS! ¡SÓLO EL FUEGO LOS BAJA!', 3.2, '#ff5a4a'); } }
     w.heliNext = t + tune.heliEvery * fin;
   }
-  if (!w.final && t >= tune.finalWave) {
+  if (!w.final && !inCamp() && t >= tune.finalWave) {
     w.final = true; showBanner('¡OLA FINAL!', 3, '#ff3a3a');
     spawnSoldiers(Math.min(10, SMAX - ARMY.soldiers.length));
     spawnTank(); spawnTank(); spawnHeli(); spawnHeli();

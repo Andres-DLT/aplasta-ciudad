@@ -94,6 +94,18 @@ window.CONFIG = {
   heliWarn: { value: 1.4, min: 0.6, max: 3, step: 0.1 },          // seconds the red line shows before the pass
   heliDamage: { value: 3, min: 0.5, max: 12, step: 0.5 },         // health lost per rocket that lands on you
   finalWave: { value: 180, min: 60, max: 300, step: 5 },          // seconds: the last, biggest wave
+  jetEvery: { value: 24, min: 8, max: 80, step: 1 },              // seconds between bombing runs, from alert 3 on
+  jetWarn: { value: 1.7, min: 0.8, max: 3.5, step: 0.1 },         // seconds the red line shows before the jet arrives
+  jetSpeed: { value: 95, min: 40, max: 160, step: 5 },            // units per second
+  jetSplash: { value: 5, min: 2, max: 9, step: 0.5 },             // radius of each bomb
+  jetDamage: { value: 9, min: 1, max: 30, step: 1 },              // health lost per bomb that lands on you
+
+  // ---- the boss at the end of each campaign level (its health and attacks are in campaign.js)
+  bossPunchMult: { value: 4, min: 1, max: 10, step: 0.5 },        // a punch on the boss does this many times its damage to blocks
+  bossStompDamage: { value: 9, min: 1, max: 30, step: 1 },        // a stomp that reaches the boss
+  bossSpecialDps: { value: 16, min: 2, max: 60, step: 1 },        // the special, per second, on the boss
+  bossRayDamage: { value: 70, min: 10, max: 200, step: 5 },       // the beam on the boss
+  pointsBoss: { value: 2500, min: 100, max: 10000, step: 100 },   // times the boss's number (1 to 5)
 
   // ---- the camera
   camDist: { value: 44, min: 20, max: 70, step: 1 },              // distance behind the monster
