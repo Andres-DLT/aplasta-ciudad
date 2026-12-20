@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e8dcc4">
+<title>Control · Aplasta Ciudad</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Tu celular como control de Aplasta Ciudad en la tele.">
+<style>
+  @font-face { font-family: "Patrick Hand"; src: url(../fonts/PatrickHand-Regular.ttf); font-display: swap; }
+  @font-face { font-family: "Permanent Marker"; src: url(../fonts/PermanentMarker-Regular.ttf); font-display: swap; }
+  :root { --ink: #33261c; --paper: #f6efe0; --wash: #eccea0; --sienna: #b84a1a; --ochre: #a8640f; --p: #a8640f; color-scheme: light; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { background: radial-gradient(ellipse 90% 70% at 50% 40%, #efe4cf 0%, #e2d2b6 65%, #cdb894 100%); color: var(--ink);
+    font: 20px/1.25 "Patrick Hand", "Comic Sans MS", "Chalkboard SE", cursive; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none; }
+  body.p1 { --p: #a8640f; } body.p2 { --p: #2a6f8c; }
+  .scr { position: fixed; inset: 0; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
+  .scr[hidden] { display: none; }
+  h1 { font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--sienna); margin: 0 0 6px; letter-spacing: 0.02em; }
+  p { margin: 6px 0; }
+  .soft { color: #6f604f; }
+  button { font: inherit; color: var(--ink); background: rgba(246,239,224,0.96); border: 1.5px solid rgba(51,38,28,0.75); border-radius: 16px;
+    box-shadow: 0 3px 0 rgba(51,38,28,0.35); touch-action: none; -webkit-tap-highlight-color: transparent; }
+  button.on, button:active { background: var(--wash); color: #6e3a08; transform: translateY(2px); box-shadow: inset 0 0 0 2px #8a4e0c, 0 1px 0 rgba(51,38,28,0.35); }
+  .main { background: var(--wash); color: #6e3a08; font-size: 26px; min-height: 64px; width: 100%; }
+  /* the code */
+  #s-code { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; }
+  #s-code form { display: flex; flex-direction: column; gap: 12px; width: min(340px, 88vw); }
+  #code { font: 40px/1 "Patrick Hand", ui-monospace, monospace; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; padding: 10px; border-radius: 14px;
+    border: 1.5px solid rgba(51,38,28,0.75); background: #fffaf0; color: var(--ink); width: 100%; box-sizing: border-box; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+  /* a message in the middle: looking for the TV, the TV is full, it closed */
+  #s-msg { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 12px; }
+  #s-msg .big { font-size: 28px; }
+  #s-msg button { min-height: 54px; padding: 0 22px; }
+  /* the bar on top of the remote and the controller */
+  .bar { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
+  .who { font: 30px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--p); }
+  .mon { font-size: 22px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #3d7330; margin-left: auto; flex: 0 0 auto; }
+  .dot.slow { background: #a8640f; } .dot.off { background: #a82a22; }
+  .bar button { min-height: 46px; padding: 0 18px; font-size: 20px; }
+  .tip { position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + 54px); text-align: center; color: #6f604f; font-size: 18px; pointer-events: none; padding: 0 12px; }
+  /* the remote: arrows on the left, OK and back on the right */
+  #pad { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); width: min(62vmin, 300px); height: min(62vmin, 300px); }
+  #pad button { position: absolute; width: 34%; height: 34%; font-size: 34px; padding: 0; border-radius: 18px; }
+  #pad [data-k=ArrowUp] { left: 33%; top: 0; } #pad [data-k=ArrowDown] { left: 33%; bottom: 0; }
+  #pad [data-k=ArrowLeft] { left: 0; top: 33%; } #pad [data-k=ArrowRight] { right: 0; top: 33%; }
+  #okb { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(60px, calc(env(safe-area-inset-bottom) + 50px)); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #okb [data-k=Enter] { width: min(34vmin, 150px); height: min(34vmin, 150px); border-radius: 50%; font-size: 36px; background: var(--wash); color: #6e3a08; }
+  #okb [data-k=Escape] { min-height: 50px; padding: 0 22px; font-size: 20px; }
+  /* the controller: a stick on the left half, four buttons on the right */
+  #stickzone { position: absolute; left: 0; top: 70px; bottom: 0; width: 50%; }
+  #stick { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; left: 25%; top: 62%;
+    background: radial-gradient(circle, rgba(246,239,224,0.55) 0 55%, rgba(246,239,224,0.85) 56% 100%); border: 1.5px solid rgba(51,38,28,0.7); pointer-events: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: #e9d9bb; border: 1.5px solid rgba(51,38,28,0.8); box-shadow: inset 0 -4px 0 rgba(120,90,60,0.35); }
+  #acts { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: min(48vw, 270px); height: min(48vw, 270px); max-height: calc(100% - 90px); }
+  #acts button { position: absolute; border-radius: 50%; padding: 0; width: 44%; height: 44%; font-size: 19px; line-height: 1; }
+  #acts [data-k=KeyJ] { right: 0; bottom: 18%; width: 52%; height: 52%; font-size: 24px; background: var(--wash); color: #6e3a08; }
+  #acts [data-k=Space] { left: 0; bottom: 0; }
+  #acts [data-k=KeyK] { left: 2%; top: 6%; color: var(--sienna); }
+  #acts [data-k=KeyL] { right: 4%; top: 0; width: 38%; height: 38%; color: #2a6f8c; opacity: 0.45; }
+  #acts [data-k=KeyL].ready { opacity: 1; background: #cfe6ee; box-shadow: 0 0 0 3px #2a6f8c, 0 0 22px rgba(42,111,140,0.6); animation: glow 0.8s ease-in-out infinite alternate; }
+  @keyframes glow { to { box-shadow: 0 0 0 3px #2a6f8c, 0 0 34px rgba(42,111,140,0.9); } }
+  @media (prefers-reduced-motion: reduce) { #acts [data-k=KeyL].ready { animation: none; } button:active, button.on { transform: none; } }
+  @media (orientation: portrait) { #stickzone { top: 45%; width: 55%; } #stick { top: 55%; left: 45%; } #acts { width: min(56vw, 270px); height: min(56vw, 270px); } }
+</style>
+</head>
+<body class="p1">
+<div class="scr" id="s-code" hidden>
+  <h1>Aplasta Ciudad</h1>
+  <p>Tu celular será el control.<br><span class="soft">Escribe el código que sale en la tele.</span></p>
+  <form id="codeform"><input id="code" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" aria-label="Código de la tele"><button class="main" type="submit">Entrar</button></form>
+  <p class="soft" style="font-size:16px">En la tele: abre el juego, toca <b>Con amigos</b> y luego <b>Tele + celulares</b>.</p>
+</div>
+<div class="scr" id="s-msg" hidden>
+  <h1 id="msg-h">Buscando la tele…</h1>
+  <p class="big" id="msg-t"></p>
+  <p class="soft" id="msg-s"></p>
+  <button id="msg-b" type="button" hidden>Cambiar código</button>
+</div>
+<div class="scr" id="s-menu" hidden>
+  <div class="bar"><span class="who" data-who>J1</span><span class="mon" data-mon></span><span class="dot" data-dot></span></div>
+  <div class="tip">Muévete en la tele con las flechas y <b>OK</b>.</div>
+  <div id="pad"><button data-k="ArrowUp" aria-label="Arriba">▲</button><button data-k="ArrowLeft" aria-label="Izquierda">◀</button><button data-k="ArrowRight" aria-label="Derecha">▶</button><button data-k="ArrowDown" aria-label="Abajo">▼</button></div>
+  <div id="okb"><button data-k="Enter">OK</button><button data-k="Escape">Atrás</button></div>
+</div>
+<div class="scr" id="s-play" hidden>
+  <div class="bar"><span class="who" data-who>J1</span><span class="mon" data-mon></span><span class="dot" data-dot></span><button data-k="KeyP">Pausa</button></div>
+  <div class="tip" id="ptip">Izquierda: camina · Desliza arriba para girar la cámara</div>
+  <div id="stickzone"><div id="stick"><div id="knob"></div></div></div>
+  <div id="acts"><button data-k="KeyK" id="spb">Fuego</button><button data-k="KeyL" id="rayb">Rayo</button><button data-k="Space">Pisotón</button><button data-k="KeyJ">Golpe</button></div>
+</div>
+<script src="../net.js"></script>
+<script src="../sala.js"></script>
+<script>
+'use strict';
+// A phone as the controller for the game on the TV (tele.js): it holds and presses the game's own keys and sends them.
+// In the TV's menus it is a remote (arrows, OK, back); in play a stick and four buttons. The TV says which.
+const Q = new URLSearchParams(location.search);
+const $ = s => document.querySelector(s);
+const C = { S: null, code: '', ui: '', slot: -1, held: 0, taps: 0, q: 0, sentT: 0, sendAt: 0, lookT: 0, closed: false, stick: 0, cam: 0, lock: null };
+const bit = code => 1 << TELE_KEYS.indexOf(code);
+let myId = '';
+try { myId = sessionStorage.getItem('aplasta-control-id') || ''; } catch (e) { /* no storage */ }
+if (!myId) { myId = netRand(10); try { sessionStorage.setItem('aplasta-control-id', myId); } catch (e) { /* no storage */ } }
+
+function show(id) { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; }
+function msg(h, t, s, btn) { $('#msg-h').textContent = h; $('#msg-t').textContent = t || ''; $('#msg-s').textContent = s || ''; $('#msg-b').hidden = !btn; show('s-msg'); C.ui = 'msg'; }
+function codeOf(s) { s = String(s || '').toUpperCase(); const m = s.match(/[?&]S=([A-Z0-9]{5})/); if (m) return m[1]; const c = s.replace(/[^A-Z0-9]/g, ''); return c.length === 5 ? c : ''; }
+
+// ---- joining the TV ---------------------------------------------------------------------------------------------------
+function join(code) {
+  if (C.S) C.S.close();
+  C.code = code; C.closed = false; C.ui = ''; C.lookT = salaNow();
+  try { history.replaceState(null, '', location.pathname + '?s=' + code + (Q.get('broker') ? '&broker=' + encodeURIComponent(Q.get('broker')) : '')); } catch (e) { /* keep it */ }
+  msg('Buscando la tele…', 'Código ' + code, 'La tele tiene que estar en «Tele + celulares».', false);
+  C.S = salaOpen({ role: 'phone', code, id: myId, onMsg, onPeer });
+}
+function onPeer(id, st) {
+  if (st === 'found') { if (C.ui === 'msg') msg('¡Tele encontrada!', 'Conectando…', '', false); }
+  if (st === 'lost' && !C.closed) { C.lookT = salaNow(); msg('Se perdió la tele', 'Buscándola otra vez…', 'Revisa que la tele siga con el juego abierto.', true); }
+}
+function onMsg(f, o) {
+  if (o.t === 'st') { state(o); return; }
+  if (o.t === 'buzz') { if (navigator.vibrate) navigator.vibrate(Math.min(600, o.ms | 0)); return; }
+  if (o.t === 'cerrada') { C.closed = true; msg('La tele cerró la sala', '', 'Si vuelven a abrirla, escribe el código nuevo.', true); if (C.S) C.S.close(); C.S = null; }
+}
+function state(o) {
+  C.slot = o.slot;
+  document.body.className = o.slot === 1 ? 'p2' : 'p1';
+  for (const e of document.querySelectorAll('[data-who]')) e.textContent = o.slot >= 0 ? 'J' + (o.slot + 1) : '';
+  for (const e of document.querySelectorAll('[data-mon]')) e.textContent = o.mon ? cap(o.mon) : '';
+  $('#spb').textContent = cap(o.sp || 'Especial');
+  $('#rayb').classList.toggle('ready', !!o.ray);
+  const ui = o.ui;
+  if (ui === C.ui) return;
+  release();
+  C.ui = ui;
+  if (ui === 'full') msg('La tele ya tiene 2 jugadores', 'Entras en cuanto haya lugar.', 'Déjalo abierto: te avisa solo.', false);
+  else if (ui === 'watch') msg('Juega J1', 'Mira la tele.', 'Este modo es de un jugador. Para jugar de 2, en la tele elige modo 2 jugadores o VS.', false);
+  else if (ui === 'play') { show('s-play'); setTimeout(() => { $('#ptip').hidden = true; }, 6000); $('#ptip').hidden = false; }
+  else { show('s-menu'); }
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+function cap(s) { s = String(s).toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// ---- the keys: held ones and quick taps, sent at once and again every quarter of a second ------------------------------------
+function press(code) { const b = bit(code); if (!(C.held & b)) { C.held |= b; C.taps |= b; send(); } }
+function lift(code) { const b = bit(code); if (C.held & b) { C.held &= ~b; send(); } }
+function release() { C.held = 0; C.taps = 0; for (const b of document.querySelectorAll('button.on')) b.classList.remove('on'); knob(0, 0); send(); }
+function send() {
+  if (!C.S || !C.S.tv) return;
+  const t = salaNow();
+  if (t - C.sentT < 0.03) { if (!C.sendAt) C.sendAt = setTimeout(() => { C.sendAt = 0; send(); }, 35); return; }   // at most ~30 a second
+  C.sentT = t;
+  C.S.send(C.S.tv, { t: 'in', q: ++C.q, m: C.held, k: C.taps });
+  C.taps = 0;
+}
+setInterval(() => {
+  if (C.S && C.S.tv && salaNow() - C.sentT > 0.25) send();
+  const d = document.querySelectorAll('[data-dot]'), l = C.S ? C.S.link() : '';
+  for (const e of d) e.className = 'dot' + (!C.S || !C.S.tv ? ' off' : l === 'p2p' ? '' : ' slow');
+  if (C.S && !C.S.tv && !C.closed && C.ui === 'msg' && salaNow() - C.lookT > 12) msg('No encuentro la tele', 'Código ' + C.code, 'Revisa el código, o que la tele siga en «Tele + celulares». Sigo buscando.', true);
+}, 250);
+
+// the buttons: a finger on one holds its key; sliding off lets go
+for (const b of document.querySelectorAll('button[data-k]')) {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId); b.classList.add('on'); press(k); if (navigator.vibrate) navigator.vibrate(8); awake(); });
+  const up = () => { b.classList.remove('on'); lift(k); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+// the stick: wherever the thumb lands on the left half; eight ways, as W A S D
+const zone = $('#stickzone'), stick = $('#stick');
+function knob(x, y) { $('#knob').style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+function setDir(dx, dy) {
+  const want = new Set();
+  if (dy < -0.38) want.add('KeyW'); if (dy > 0.38) want.add('KeyS'); if (dx < -0.38) want.add('KeyA'); if (dx > 0.38) want.add('KeyD');
+  for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) (want.has(c) ? press : lift)(c);
+}
+zone.addEventListener('pointerdown', e => {
+  if (C.stick) return;
+  C.stick = e.pointerId; zone.setPointerCapture && zone.setPointerCapture(e.pointerId);
+  const r = zone.getBoundingClientRect();
+  stick.style.left = (e.clientX - r.left) + 'px'; stick.style.top = (e.clientY - r.top) + 'px';
+  C.sx = e.clientX; C.sy = e.clientY; awake();
+});
+zone.addEventListener('pointermove', e => {
+  if (e.pointerId !== C.stick) return;
+  let dx = e.clientX - C.sx, dy = e.clientY - C.sy; const R = 55, d = Math.hypot(dx, dy);
+  if (d > R) { dx *= R / d; dy *= R / d; }
+  knob(dx, dy); setDir(dx / R, dy / R);
+});
+const stickUp = e => { if (e.pointerId !== C.stick) return; C.stick = 0; knob(0, 0); setDir(0, 0); stick.style.left = ''; stick.style.top = ''; };
+zone.addEventListener('pointerup', stickUp); zone.addEventListener('pointercancel', stickUp);
+// the camera: a finger sliding across the rest of the screen turns it, as the arrows do
+const playScr = $('#s-play');
+playScr.addEventListener('pointerdown', e => { if (e.target !== playScr && !e.target.classList.contains('tip')) return; C.cam = e.pointerId; C.cx = e.clientX; C.cy = e.clientY; C.camT = salaNow(); });
+playScr.addEventListener('pointermove', e => {
+  if (e.pointerId !== C.cam) return;
+  const dx = e.clientX - C.cx, dy = e.clientY - C.cy;
+  (dx < -6 ? press : lift)('ArrowLeft'); (dx > 6 ? press : lift)('ArrowRight');
+  (dy < -8 ? press : lift)('ArrowUp'); (dy > 8 ? press : lift)('ArrowDown');
+  if (Math.abs(dx) > 6 || Math.abs(dy) > 8) { C.cx = e.clientX; C.cy = e.clientY; C.camT = salaNow(); }
+});
+const camUp = e => { if (e.pointerId !== C.cam) return; C.cam = 0; for (const c of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) lift(c); };
+playScr.addEventListener('pointerup', camUp); playScr.addEventListener('pointercancel', camUp);
+setInterval(() => { if (C.cam && salaNow() - C.camT > 0.12) for (const c of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) lift(c); }, 60);   // the finger stopped: the camera stops
+
+// the screen stays on while it is the controller
+async function awake() { try { if (!C.lock && navigator.wakeLock) { C.lock = await navigator.wakeLock.request('screen'); C.lock.addEventListener('release', () => { C.lock = null; }); } } catch (e) { /* fine */ } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) release(); else if (C.S) { C.S.kick(); awake(); } });
+addEventListener('pagehide', () => { if (C.S) C.S.close(); });
+
+// ---- the start: the code from the QR's link, or typed ------------------------------------------------------------------------
+function askCode() { if (C.S) C.S.close(); C.S = null; C.ui = 'code'; show('s-code'); setTimeout(() => $('#code').focus(), 50); }
+$('#codeform').addEventListener('submit', e => { e.preventDefault(); const c = codeOf($('#code').value); if (!c) { $('#code').value = ''; $('#code').placeholder = '5 letras'; return; } $('#code').blur(); join(c); awake(); });
+$('#msg-b').addEventListener('click', askCode);
+const first = codeOf('?S=' + (Q.get('s') || ''));
+if (first) join(first); else askCode();
+</script>
+</body>
+</html>

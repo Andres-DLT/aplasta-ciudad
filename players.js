@@ -19,7 +19,8 @@ function savePKinds() { try { localStorage.setItem(P2_KEY, JSON.stringify(PL.kin
 
 // ---- the inputs of each player, from the keyboard and the controllers ------------------------------------------------------
 // each player gets the keys of one-player play (KeyW.., KeyJ punch, Space stomp, KeyK special, KeyL beam, arrows camera)
-function playerPads() { const n = PADS.length; return n >= 2 ? [PADS[0], PADS[1]] : n === 1 ? [null, PADS[0]] : [null, null]; }
+function playerPads() { if (typeof TV !== 'undefined' && TV.on) return [TV_PADS[0] || PADS[0] || null, TV_PADS[1] || (TV_PADS[0] ? PADS[0] : PADS[1]) || null];   // tele.js: J1's phone, J2's phone
+  const n = PADS.length; return n >= 2 ? [PADS[0], PADS[1]] : n === 1 ? [null, PADS[0]] : [null, null]; }
 function buildInputs() {
   if (NET.lock) { PL.inp = [netKeys(0), netKeys(1)]; return; }   // online: each player's keys from its own phone (net.js)
   const pads = playerPads();
@@ -301,7 +302,7 @@ function drawHud2() {
     if (m.dead && !vs) text5(g, 'VUELVE EN ' + Math.max(0, Math.ceil(6 - m.deadT)), x0 + w / 2, 100, PCOL[i], { align: 'center', scale: 1 });
     const hurt = m.hurtFx || 0;
     if (hurt > 0) { g.fillStyle = 'rgba(255,30,10,' + clamp(hurt * 1.6, 0, 0.5).toFixed(2) + ')'; g.fillRect(x0, 0, w, 3); g.fillRect(x0, RH - 3, w, 3); g.fillRect(x0, 0, 3, RH); g.fillRect(x0 + w - 3, 0, 3, RH); m.hurtFx = Math.max(0, hurt - STEP); }
-    if (st.t < 10) text5(g, i === 0 ? (PADS.length >= 2 ? 'CONTROL 1' : 'WASD · F G H · T') : (PADS.length >= 1 ? 'CONTROL ' + (PADS.length >= 2 ? 2 : 1) : 'FLECHAS · K L O · I'), x0 + w / 2, RH - 12, COL.gray, { align: 'center' });
+    if (st.t < 10) text5(g, TV.on ? (TV_PADS[i] ? 'CELULAR ' + (i + 1) : 'J' + (i + 1) + ': SIN CELULAR') : i === 0 ? (PADS.length >= 2 ? 'CONTROL 1' : 'WASD · F G H · T') : (PADS.length >= 1 ? 'CONTROL ' + (PADS.length >= 2 ? 2 : 1) : 'FLECHAS · K L O · I'), x0 + w / 2, RH - 12, COL.gray, { align: 'center' });
   });
   g.fillStyle = '#05020a'; g.fillRect(w - 1, 0, 2, RH);   // the line between the halves
   if (vs) {

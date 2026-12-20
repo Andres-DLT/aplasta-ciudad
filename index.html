@@ -104,6 +104,9 @@
 <script src="music.js"></script>
 <script src="pads.js"></script>
 <script src="net.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="sala.js"></script>
+<script src="tele.js"></script>
 <script>
 'use strict';
 // Test hooks: the fixed step, the clock, window.game, the play and figures
@@ -367,6 +370,7 @@ reset();
 makeFavicon();
 scene = params.get('scene') || 'title';
 netBoot();   // net.js: the game opened from a room's link joins that room
+teleBoot();  // tele.js: ?tele=1 opens the game as the TV, waiting for phones
 if (params.get('touch') === '1') enableTouch(); // to see the touch controls without a touch screen
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();

@@ -20,6 +20,7 @@ addEventListener('keydown', () => { if (inputMode !== 'kb') inputMode = 'kb'; })
 const PAD_BTN = [[0, 'KeyJ'], [1, 'Space'], [2, 'KeyK'], [5, 'KeyK'], [7, 'KeyK'], [4, 'KeyL'], [6, 'KeyL'], [8, 'KeyR'], [9, 'Enter'], [9, 'KeyP'], [3, 'KeyN'], [10, 'KeyT'], [11, 'KeyT'],
   [12, 'KeyW'], [13, 'KeyS'], [14, 'KeyA'], [15, 'KeyD']];
 let padSeen = false, lastPad = null;
+let TV_PADS = [null, null];
 const PADS = [];   // every controller connected: what it holds and what it pressed this step, as keys (for two players)
 function padKeys(p) {
   const s = new Set();
@@ -51,13 +52,15 @@ function pollPads() {
     if (!p) p = q;
   }
   PADS.length = n;
-  if (p && typeof twoP === 'function' && twoP() && scene === 'play' && !NET.on) {   // two players: each controller moves its own monster
-    for (const pd of PADS) for (const c of pd.down) if (c === 'KeyP' || c === 'Enter') padWant.add(c);
-    if (padWant.size) inputMode = 'pad';
-    lastPad = p;
+  const tp = TV_PADS = typeof telePads === 'function' ? telePads() : [null, null];   // tele.js: the phones used as controllers
+  if ((p || tp[0] || tp[1]) && typeof twoP === 'function' && twoP() && scene === 'play' && !NET.on) {   // two players: each controller moves its own monster
+    for (const pd of PADS.concat(tp)) if (pd) for (const c of pd.down) if (c === 'KeyP' || c === 'Enter') padWant.add(c);
+    if (padWant.size && p) inputMode = 'pad';
+    if (p) lastPad = p;
     applyVirt();
     return;
   }
+  for (const pd of tp) if (pd && (pd.tele === 0 || scene !== 'play')) for (const c of pd.down) padWant.add(c);   // one player: J1's phone plays; in the menus any phone moves through them
   if (p) {
     const ax = i => (p.axes && Math.abs(p.axes[i] || 0) > 0.35 ? p.axes[i] : 0);
     const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
@@ -78,6 +81,7 @@ addEventListener('gamepadconnected', () => { inputMode = 'pad'; });
 // Off with the calm camera (V), like the shake. Phones that can't vibrate (iPhone) just skip it.
 let lastRumble = 0;
 function rumble(power, ms) {
+  if (typeof TV !== 'undefined' && TV.on) { teleBuzz(power, ms); return; }   // tele.js: the phone in the player's hand buzzes
   if (calm || typeof uiT !== 'number' || uiT - lastRumble < 0.06) return;
   lastRumble = uiT;
   try {
@@ -88,6 +92,7 @@ function rumble(power, ms) {
 }
 // a pattern of buzzes (on, off, on...): a building's fall rattles, a boss's landing pounds
 function rumblePattern(pat, power) {
+  if (typeof TV !== 'undefined' && TV.on) { teleBuzz(power, pat.reduce((a, b) => a + b, 0)); return; }
   if (calm || typeof uiT !== 'number') return;
   lastRumble = uiT;
   try {

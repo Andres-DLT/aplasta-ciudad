@@ -213,7 +213,7 @@ function doStomp() {
   if (MK().puddles && cz < 78) addPuddle(cx, cz, 3.4, 7);   // the golem's stomp splashes lava
 }
 // ---- the beam: charged by bringing buildings down, it clears a whole street ahead ------------------------------
-function rayKey() { return inputMode === 'pad' ? 'LB' : inputMode === 'touch' ? 'RAYO' : 'L'; }
+function rayKey() { return inputMode === 'pad' ? 'LB' : inputMode === 'touch' || inputMode === 'tele' ? 'RAYO' : 'L'; }
 function chargeRay(blocks) {
   const m = M;
   if (m.ray >= 100 || blocks <= 0) return;
@@ -485,7 +485,7 @@ function updateCamera(dt) {
   const ay = (down.has('ArrowLeft') ? 1 : 0) - (down.has('ArrowRight') ? 1 : 0), ap = (down.has('ArrowDown') ? 1 : 0) - (down.has('ArrowUp') ? 1 : 0);
   cam.yaw += ay * 2.2 * dt; cam.pitch = clamp(cam.pitch + ap * 1.1 * dt, 0.12, 1.25);
   if (state.ending) { cam.yaw += dt * 0.45; cam.pitch += (0.42 - cam.pitch) * Math.min(1, dt); } // the end: a slow turn round the monster
-  else if (PL.n > 1 && !ay && M.speed > 2 && !M.dead) cam.yaw += angDiff(cam.yaw, M.yaw) * Math.min(1, dt * 1.6);   // two players: each camera follows behind its monster
+  else if ((PL.n > 1 || TV.on) && !ay && M.speed > 2 && !M.dead) cam.yaw += angDiff(cam.yaw, M.yaw) * Math.min(1, dt * 1.6);   // two players, or a phone as the controller: the camera follows behind the monster
   const k = 1 - Math.exp(-8 * dt);
   // aim a little ahead of the monster, so it sits low in the picture and does not hide what it hits
   const ax = M.x + Math.sin(cam.yaw) * 9, az = M.z + Math.cos(cam.yaw) * 9;
@@ -784,11 +784,18 @@ function project(x, y, z) {
 
 // ---- the HUD ---------------------------------------------------------------------------------------------------------------------------------
 const COL = { white: '#ffffff', yellow: '#ffd34a', orange: '#ff8a1e', red: '#ff4a3a', green: '#58e05a', gray: '#a8aec0', dim: 'rgba(8,4,16,0.55)', night: 'rgba(8,4,16,0.62)' };
-function hints1() { const n = MK().spName, sp = n.length > 6 ? ' ' : '  '; return ['WASD: CAMINAR', 'J: GOLPE', 'ESPACIO: PISOTÓN', 'K: ' + n, 'L: RAYO'].join(sp); }
-const HINTS2 = 'FLECHAS/RATÓN: CÁMARA  P: PAUSA  M: SONIDO  R: REINICIAR';
-const HINTS3 = 'V: CÁMARA TRANQUILA (MENOS TEMBLOR)';
-function padHints() { return ['STICK: CAMINAR  A: GOLPE  B: PISOTÓN  X/RT: ' + MK().spName, 'LB/LT: RAYO  STICK DERECHO: CÁMARA  START: PAUSA']; }
 const TOUCH_HINTS = ['ARRASTRA LA PANTALLA PARA GIRAR LA CÁMARA', 'DERRIBA EDIFICIOS PARA CARGAR EL RAYO'];
+// the first seconds of a round: one short tip at a time, in the order a new player needs them, never all the keys at once
+const TIPS_KEY = 'aplasta-ciudad-rondas';
+let tipRounds = 0, tipCounted = false;
+try { tipRounds = Number(localStorage.getItem(TIPS_KEY)) || 0; } catch (e) { /* no storage */ }
+function firstTips() {
+  const sp = MK().spName;
+  if (inputMode === 'tele') return ['MUEVE LA PALANCA DE TU CELULAR PARA CAMINAR', 'GOLPE, PISOTÓN Y ' + sp + ' ESTÁN EN TU CELULAR', 'DERRIBA EDIFICIOS: EL RAYO SE USA CUANDO SU BOTÓN BRILLA'];
+  if (inputMode === 'touch') return TOUCH_HINTS;
+  if (inputMode === 'pad') return ['STICK: CAMINAR   A: GOLPE', 'B: PISOTÓN   X: ' + sp, 'DERRIBA EDIFICIOS PARA CARGAR EL RAYO (LB) · START: PAUSA'];
+  return ['WASD: CAMINAR   J: GOLPE', 'ESPACIO: PISOTÓN   K: ' + sp, 'DERRIBA EDIFICIOS PARA CARGAR EL RAYO (L) · P: PAUSA'];
+}
 const FX = {
   fire: ['#fff0a0', '#ffd34a', '#ffa02a', '#ff6a1a', '#e0401a', '#b02414'],
   gold: ['#fffbe0', '#ffe27a', '#ffd34a', '#ffb52a', '#e08a14'],
@@ -881,18 +888,21 @@ function drawPlayHud() {
     if (b.max - b.t < 0.1) { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0, by, RW, bh); }
     g.globalAlpha = 1;
   }
-  // the controls, always on screen: all of them at the start, the keys that matter afterwards
+  // the controls: a new player gets one tip at a time for the first seconds (three rounds), then only how to pause
+  const tipEnd = tipRounds < 3 ? 18 : 6;
+  if (scene === 'play' && st.t > tipEnd && !tipCounted) { tipCounted = true; tipRounds++; try { localStorage.setItem(TIPS_KEY, String(tipRounds)); } catch (e) { /* no storage */ } }
+  if (st.t < 0.5) tipCounted = false;
   if (scene !== 'play') { /* a menu is open over the game: it lists the keys itself */ }
-  else if (st.t < 18 && !BOSS.on) {
-    g.globalAlpha = clamp((18 - st.t) / 2, 0, 1);
-    const H = inputMode === 'pad' ? padHints() : inputMode === 'touch' ? TOUCH_HINTS : [hints1(), HINTS2, HINTS3];
-    const y0 = 213 - H.length * 9 - 3;
-    panel5(g, 24, y0 - 4, 336, H.length * 9 + 4);
-    H.forEach((h, i) => text5(g, h, RW / 2, y0 + i * 9, i ? COL.gray : COL.white, { align: 'center' }));
+  else if (st.t < tipEnd && !BOSS.on) {
+    const T = firstTips(), k = tipRounds < 3 ? Math.min(T.length - 1, Math.floor(st.t / 6)) : 0, tt = st.t - k * 6;
+    g.globalAlpha = clamp(Math.min(tt / 0.3, (tipEnd - st.t) / 0.6, k < T.length - 1 && tipRounds < 3 ? (6 - tt) / 0.4 : 9), 0, 1);
+    const tw = Math.min(352, textW(T[k]) + 24);
+    panel5(g, (RW - tw) / 2, 196, tw, 15);
+    text5(g, T[k], RW / 2, 200, COL.white, { align: 'center' });
     g.globalAlpha = 1;
   } else if (BOSS.on && !BOSS.dead) { /* the boss's bar takes the bottom of the screen */ }
-  else if (inputMode === 'kb') text5(g, 'P PAUSA  M SONIDO  V TEMBLOR  R REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
-  else if (inputMode === 'pad') text5(g, 'START PAUSA  SELECT REINICIAR', RW - 3, 207, COL.gray, { align: 'right' });
+  else if (inputMode === 'kb') text5(g, 'P: PAUSA Y AJUSTES', RW - 3, 207, COL.gray, { align: 'right' });
+  else if (inputMode === 'pad') text5(g, 'START: PAUSA', RW - 3, 207, COL.gray, { align: 'right' });
   // the beam: the whole screen flashes white-blue
   if (HX.flashT > 0) { const c = MK().beam; g.fillStyle = 'rgba(' + Math.round(150 + 105 * c[0]) + ',' + Math.round(150 + 105 * c[1]) + ',' + Math.round(150 + 105 * c[2]) + ',' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(0, 0, RW, RH); }
   // a hit on the monster: the edges go red

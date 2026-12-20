@@ -18,7 +18,10 @@ const LX = 10, LW = 168, RX = 188, RWD = 186, PY = 42; // the left list and the 
 
 // ---- what each item does --------------------------------------------------------------------------------------
 function startPlay() { reset(); scene = 'play'; sfx('roar', 0.5); }
-function toTitle() { reset(); scene = 'title'; UI.scr = 'main'; UI.pick = null; UI.from = []; UI.key = ''; }
+function toTitle() {
+  reset(); scene = 'title'; UI.scr = 'main'; UI.pick = null; UI.from = []; UI.key = '';
+  if (TV.on) { UI.from = [['main', null, 'friends'], ['friends', null, 'tele']]; UI.scr = 'tele'; }   // the TV goes back to its own lobby
+}
 const CITY_BACK = [];
 function otherCity(d) {
   if (d < 0 && CITY_BACK.length) { cityNum = CITY_BACK.pop(); reset(); }
@@ -36,6 +39,7 @@ function campProgress() { return camp.lvl > 0 || camp.perks.length > 0; }
 function openScr(scr, pick) { UI.from.push([UI.scr, UI.pick, cur() && cur().id]); UI.scr = scr; UI.pick = pick || null; UI.key = ''; sfx('ui_open'); }
 function goBack() {
   if (UI.scr === 'lobby' && NET.on) netLeave();   // out of the lobby is out of the room (net.js)
+  if (UI.scr === 'tele' && TV.on) teleClose();    // out of the TV's lobby is the end of the TV mode (tele.js)
   const f = UI.from.pop();
   if (!f) return false;
   UI.scr = f[0]; UI.pick = f[1]; UI.key = ''; UI.want = f[2]; sfx('ui_back');
@@ -80,6 +84,7 @@ function titleItems() {
     L.push({ t: 'text', label: 'AJUSTES', x: LX, y, w: LW, h: 10 }); y += 12;
     y = soundRows(L, y);
     y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
+    y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
     if (canInstall()) y = row(L, y, 'install', 'INSTALAR EL JUEGO', '', installGame);
     if (campProgress()) {
@@ -92,6 +97,8 @@ function titleItems() {
     row(L, y + 4, 'back', 'VOLVER', '', goBack);
     return L;
   }
+  if (UI.scr === 'friends') return friendsItems(L, PY + 4);
+  if (UI.scr === 'tele') return teleItems(L, row, PY + 4);          // the TV with phones as controllers (tele.js)
   if (UI.scr === 'net') return netIntroItems(L, row, PY + 4);     // online (net.js): before a room, and the room itself
   if (UI.scr === 'lobby') return netItems(L, row, PY + 4);
   if (UI.scr === 'controls' || UI.scr === 'records') {
@@ -106,10 +113,31 @@ function titleItems() {
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => openScr('pick', { what: 'mon' }), d => cycleMonster(d));
   if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
   if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', String(cityNum), () => otherCity(1), otherCity);
-  y = row(L, y, 'net', 'JUGAR EN LÍNEA', '', () => openScr('net'), null, { more: true });
-  if (!twoP()) y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });   // two players: the keys show on the right
-  row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });
+  y = row(L, y, 'friends', 'CON AMIGOS', '', () => openScr('friends'), null, { more: true });
+  row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });   // CONTROLES is in AJUSTES: in play the keys show by themselves
   return L;
+}
+// CON AMIGOS: every way to play with someone else, each in one line
+const FRIENDS = {
+  tele: ['TELE + CELULARES', 'ABRE EL JUEGO EN LA TELE (O EN LA COMPU CONECTADA A ELLA). CADA QUIEN ESCANEA EL CÓDIGO CON SU CELULAR Y LO USA DE CONTROL. SIN COMPRAR CONTROLES.'],
+  net: ['EN LÍNEA', 'CADA QUIEN JUEGA EN SU PROPIO CELULAR O COMPU, AUNQUE ESTÉN LEJOS. CREA UNA SALA Y MANDA EL LINK.'],
+  same: ['EN ESTA PANTALLA', 'DOS EN EL MISMO TECLADO O CON DOS CONTROLES, CON LA PANTALLA PARTIDA A LA MITAD.'],
+  ctl: ['SOY EL CONTROL', 'SI LA TELE YA MUESTRA UN CÓDIGO, ESTE CELULAR SE VUELVE TU CONTROL.'],
+};
+function friendsItems(L, y) {
+  L.push({ t: 'text', label: 'JUEGA CON ALGUIEN MÁS', x: LX, y, w: LW, h: 10 }); y += 12;
+  y = row(L, y, 'tele', 'TELE + CELULARES', '', () => { teleOpen(); openScr('tele'); }, null, { more: true });
+  y = row(L, y, 'net', 'EN LÍNEA', '', () => openScr('net'), null, { more: true });
+  y = row(L, y, 'same', 'EN ESTA PANTALLA', '', () => { if (!twoP()) setMode('coop'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
+  if (document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'SOY EL CONTROL', '', () => { location.href = 'c/'; }, null, { more: true });
+  row(L, y + 2, 'back', 'VOLVER', '', goBack);
+  return L;
+}
+function drawFriendsRight(g, x, y, w, h) {
+  const it = cur(), f = FRIENDS[it && it.id] || ['CON AMIGOS', 'ELIGE CÓMO QUIEREN JUGAR. TODO ES GRATIS Y SIN CUENTAS.'];
+  textFx(g, f[0], x + 6, y + 4, FX.gold, { scale: 2 });
+  let yy = y + 24;
+  for (const s of wrap5(f[1], w - 12)) { text5(g, s, x + 6, yy, COL.white); yy += 9; }
 }
 function pauseItems() {
   const L = [];
@@ -270,7 +298,7 @@ function menuDraw(g) {
 function menuHint(g, x, y, w, back) {
   if (inputMode === 'touch') return;
   if (tallTouch()) return;
-  const s = inputMode === 'pad' ? 'CRUCETA · A: ACEPTAR' + (back ? ' · B: ' + back.split(': ')[1] : '')
+  const s = inputMode === 'tele' ? 'FLECHAS Y OK EN TU CELULAR' : inputMode === 'pad' ? 'CRUCETA · A: ACEPTAR' + (back ? ' · B: ' + back.split(': ')[1] : '')
     : UI.mouse ? 'HAZ CLIC' + (back ? ' · ' + back : ' O USA LAS FLECHAS') : 'FLECHAS · ENTER' + (back ? ' · ' + back : ' · O HAZ CLIC');
   text5(g, s, x + w / 2, y, COL.gray, { align: 'center' });
 }
@@ -335,6 +363,8 @@ function drawTitleRight(g) {
   const it = cur(), pk = UI.scr === 'pick' && it && it.opt ? it.opt : null;
   if (UI.scr === 'set') { drawSettingsInfo(g, it ? it.id : '', x, y, w, h); return; }
   if (UI.scr === 'net' || UI.scr === 'lobby') { drawNetRight(g, x, y, w, h); return; }
+  if (UI.scr === 'friends') { drawFriendsRight(g, x, y, w, h); return; }
+  if (UI.scr === 'tele') { drawTeleRight(g, x, y, w, h); return; }
   const m = UI.pick && UI.pick.what === 'mode' && pk ? pk : mode;
   drawModeInfo(g, m, x, y, w);
   g.fillStyle = 'rgba(255,170,90,0.25)'; g.fillRect(x + 6, y + 63, w - 12, 1);
