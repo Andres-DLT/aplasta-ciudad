@@ -6,6 +6,15 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 ![Aplasta Ciudad en acuarela: el reptil de fuego, junto al mar, escupe un chorro de fuego sobre las casas de la ciudad, que empiezan a arder](docs/screenshot.png)
 
+## Prueba guiada
+
+Acércate a un edificio y ataca. Compara la puntuación con el porcentaje de destrucción antes y después del impacto. Son dos medidas distintas de la partida. Sigue la lógica en [el juego](game.js), [la ciudad](city.js) y [los efectos](fx.js).
+
+```mermaid
+flowchart LR
+  A["Controles"] --> B["Movimiento y ataque"] --> C["Impacto"] --> D["Daño en la ciudad"] --> E["Puntuación y efectos"]
+```
+
 ## Cómo se juega
 
 Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: al terminar eliges repetir la misma, pasar a otra o volver al menú.
