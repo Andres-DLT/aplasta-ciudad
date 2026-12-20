@@ -376,3 +376,16 @@ function styleEnd(cam) {
   renderer.setRenderTarget(null);
   renderer.render(POST.scene, POST.cam);
 }
+// A part of the picture, in HUD pixels (384 x 216, y from the bottom): the split screen and the menu's monster.
+// Drawing into the post target uses the target's own viewport, so both are set.
+function styleViewport(x, y, w, h) {
+  const k = VK, t = renderer.getRenderTarget();
+  if (t) { t.viewport.set(x * k, y * k, w * k, h * k); t.scissor.set(x * k, y * k, w * k, h * k); t.scissorTest = true; }
+  renderer.setScissorTest(true);
+  renderer.setScissor(x * k, y * k, w * k, h * k); renderer.setViewport(x * k, y * k, w * k, h * k);
+}
+function styleViewportReset() {
+  const t = renderer.getRenderTarget();
+  if (t) { t.viewport.set(0, 0, t.width, t.height); t.scissor.set(0, 0, t.width, t.height); t.scissorTest = false; }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, VW, VH);
+}

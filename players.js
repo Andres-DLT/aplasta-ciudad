@@ -268,16 +268,18 @@ function renderSplit() {
   syncParticles();
   SHARED.uTime.value = uiT;
   const w = RW / 2;
-  renderer.setScissorTest(true);
+  renderShadows(worldScene, [0, 0, 26]);   // one shadow map over the whole city, for both halves
+  styleBegin();
   PL.list.forEach((p, i) => {
     swapIn(p);
     placeCamera();
     camera.aspect = w / RH; camera.fov = tune.camFov + 10; camera.updateProjectionMatrix();
-    renderer.setScissor(i * w, 0, w, RH); renderer.setViewport(i * w, 0, w, RH);
+    styleViewport(i * w, 0, w, RH);
     renderer.render(worldScene, camera);
     swapOut(p);
   });
-  renderer.setScissorTest(false); renderer.setViewport(0, 0, RW, RH);
+  styleViewportReset();
+  styleEnd(camera);
   camera.aspect = RW / RH; camera.fov = cam.fov = tune.camFov; camera.updateProjectionMatrix();
   swapIn(PL.list[0]); swapOut(PL.list[0]);
 }

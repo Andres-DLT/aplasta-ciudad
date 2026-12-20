@@ -1075,11 +1075,12 @@ function drawMonsterPreview(x, y, w, h) {
   const d = it.h * 2.9;
   PREV.cam.aspect = w / h; PREV.cam.updateProjectionMatrix();
   PREV.cam.position.set(0, it.cy + it.h * 0.55, d); PREV.cam.lookAt(0, it.cy * 0.9, 0); PREV.cam.updateMatrixWorld(true);
-  renderer.setScissorTest(true);
-  renderer.setScissor(x, RH - y - h, w, h); renderer.setViewport(x, RH - y - h, w, h);
+  styleViewport(x, RH - y - h, w, h);
   renderer.setClearColor(nightStart ? 0x0a0818 : 0x2a1030, 1);
+  const sh = SHARED.uShadowOn.value; SHARED.uShadowOn.value = 0;   // the world's shadows don't reach this little stage
   renderer.render(PREV.scene, PREV.cam);
-  renderer.setScissorTest(false); renderer.setViewport(0, 0, RW, RH); renderer.setClearColor(0x000000, 1);
+  SHARED.uShadowOn.value = sh;
+  styleViewportReset(); renderer.setClearColor(0x000000, 1);
 }
 function statBar(g, label, v, x, y) {
   text5(g, label, x, y, COL.gray);
