@@ -7,7 +7,8 @@
 //  - linear fog is the draw distance; light is per vertex and flat on boxes
 // Everything is drawn in code: no image files.
 
-const RW = 384, RH = 216;
+let RW = 384; const RH = 216;   // RW: the width of the HUD's box, in units (it grows in play on a phone held sideways: index.html fit)
+let VIEWW = 384, SAFE_L = 0;      // the 3D picture's width in units (wider than 384 edge to edge on a sideways phone), and where the HUD's box starts in it
 
 const SHARED = {
   uRes: { value: new THREE.Vector2(RW, RH) },

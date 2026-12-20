@@ -347,7 +347,7 @@ function postSetup(w, h) {
   if (POST.w === w && POST.h === h) return;
   if (POST.rt) { POST.rt.dispose(); POST.small.dispose(); }
   POST.w = w; POST.h = h;
-  POST.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, samples: 4 });
+  POST.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, samples: POST.samples || 4 });
   POST.rt.depthTexture = new THREE.DepthTexture(w, h);
   POST.rt.depthTexture.type = THREE.UnsignedIntType;
   const sw = Math.max(1, Math.floor(w / 4)), sh = Math.max(1, Math.floor(h / 4));
@@ -362,20 +362,26 @@ function postSetup(w, h) {
 // ---- the size of the picture ---------------------------------------------------------------------------
 // The PS1 style draws 384 x 216 pixels and lets CSS scale them up; the others draw as many pixels as the
 // screen shows (capped, so a phone stays fast), and the HUD canvas keeps its own size on top.
-let VW = 384, VH = 216, VK = 1;   // the size of the 3D picture, and how many of its pixels make one HUD pixel
-let QUALITY = 1, lastCss = [384, 216];   // QUALITY drops on its own when frames come slowly (styleEnd)
+let VW = 384, VH = 216, VK = 1, HK = 1;   // the 3D picture in pixels; VK: its pixels per unit; HK: the HUD's pixels per unit
+let QUALITY = 1, lastCss = [384, 216];   // QUALITY drops on its own when frames come slowly, and comes back (watchFrames)
+const MAX_PIX = 3.2e6;   // the most pixels the picture draws: a phone's whole screen at its own sharpness (an iPhone at 3x is 3 million)
 function styleResize(cssW, cssH) {
   if (!renderer || !HIRES) return;
   lastCss = [cssW, cssH];
-  const dpr = Math.min(window.devicePixelRatio || 1, 2) * QUALITY;
-  let w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
-  const cap = Math.min(1, 1920 / w, 1080 / h);
-  w = Math.max(RW, Math.round(w * cap)); h = Math.max(RH, Math.round(w * RH / RW));
+  const dev = Math.min(window.devicePixelRatio || 1, 3);
+  // the HUD: always at the screen's own pixels, so the words and the score stay sharp whatever the picture does
+  const hh = Math.round(cssH * dev), hw = Math.round(hh * VIEWW / RH);
+  if (hudCanvas.width !== hw || hudCanvas.height !== hh) { hudCanvas.width = hw; hudCanvas.height = hh; hud.imageSmoothingEnabled = true; }
+  HK = hh / RH;
+  // the picture: the screen's own pixels too, fewer only when the device can't keep up (QUALITY) or past MAX_PIX
+  let h = cssH * dev * QUALITY, w = h * VIEWW / RH;
+  const cap = Math.min(1, Math.sqrt(MAX_PIX / (w * h)));
+  h = Math.max(RH, Math.round(h * cap)); w = Math.round(h * VIEWW / RH);
+  PERF.skip = 90;   // the frames right after a resize say nothing about speed
   if (w === VW && h === VH) return;
-  VW = w; VH = h; VK = VW / RW;
+  VW = w; VH = h; VK = VH / RH;
+  POST.samples = VH / cssH >= 2.4 ? 2 : 4;   // at 3x the pixels are too small to need more smoothing than that
   renderer.setSize(VW, VH, false);
-  hudCanvas.width = VW; hudCanvas.height = VH;   // the HUD as sharp as the picture
-  hud.imageSmoothingEnabled = true;
 }
 if (STYLE.ui) document.body.classList.add(STYLE.ui);
 // The 3D canvas is drawn into the post target (when the style has one), then finished on screen.
@@ -385,17 +391,29 @@ function styleBegin() {
   renderer.setRenderTarget(POST.rt);
   renderer.clear();
 }
-// Watch how long frames take: if the device can't keep up, draw fewer pixels (down to half), once every few seconds.
-const PERF = { last: 0, avg: 16, n: 0 };
+// Watch how long frames take. Under about 38 frames a second for about two seconds: draw fewer pixels (down to
+// half; much slower, a bigger step). Steady again for eight seconds: draw more, but not back up to a level that was
+// too slow; that level gets one more try after a minute, and is left alone once it has been too slow twice.
+const PERF = { last: 0, avg: 16, n: 0, slow: 0, skip: 90, cap: 9, capT: 0, fails: 0 };
 function watchFrames() {
   const now = performance.now(), dt = now - PERF.last;
   PERF.last = now;
-  if (dt > 200 || document.hidden) return;   // a pause or a hidden tab says nothing about speed
+  if (dt > 200 || document.hidden) { PERF.skip = 60; return; }   // a pause or a hidden tab says nothing about speed
+  if (PERF.skip > 0) { PERF.skip--; PERF.n = 0; PERF.avg = 16; return; }   // nor a resize or a scene being built
   PERF.avg += (dt - PERF.avg) * 0.05;
-  if (++PERF.n > 150 && PERF.avg > 24 && QUALITY > 0.5) {
-    QUALITY = Math.max(0.5, QUALITY * 0.8); PERF.n = 0; PERF.avg = 16;
-    VW = 0; styleResize(lastCss[0], lastCss[1]);
+  PERF.n++;
+  PERF.slow = PERF.avg > 26 ? PERF.slow + 1 : 0;   // slow frames in a row: a moment's hitch is not enough
+  let q = QUALITY;
+  if (PERF.n > 90 && PERF.slow > 50 && QUALITY > 0.5) {
+    if (PERF.cap > 1.5 || QUALITY >= PERF.cap - 0.01) PERF.fails++;
+    PERF.cap = QUALITY; PERF.capT = now;
+    q = Math.max(0.5, QUALITY * (PERF.avg > 40 ? 0.7 : 0.85));
+  } else if (PERF.n > 480 && PERF.avg < 18.5 && QUALITY < 1) {
+    if (now - PERF.capT > 60000 && PERF.fails < 2) PERF.cap = 9;
+    q = Math.min(1, QUALITY * 1.1, PERF.cap * 0.95);
+    if (q <= QUALITY + 0.01) { PERF.n = 0; return; }
   }
+  if (q !== QUALITY) { QUALITY = q; PERF.slow = 0; VW = 0; styleResize(lastCss[0], lastCss[1]); PERF.skip = 20; }
 }
 function styleEnd(cam) {
   if (!HIRES || !renderer) return;
@@ -415,7 +433,7 @@ function styleEnd(cam) {
   renderer.setRenderTarget(null);
   renderer.render(POST.scene, POST.cam);
 }
-// A part of the picture, in HUD pixels (384 x 216, y from the bottom): the split screen and the menu's monster.
+// A part of the picture, in its units (VIEWW x 216, y from the bottom): the split screen and the menu's monster.
 // Drawing into the post target uses the target's own viewport, so both are set.
 function styleViewport(x, y, w, h) {
   const k = VK, t = renderer.getRenderTarget();

@@ -41,7 +41,7 @@ function addTop(st) { // returns the place this round took (1..5), or 0
 // ---- the world, built once ----------------------------------------------------------------------------------------
 function initWorld() {
   worldScene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(60, RW / RH, 0.5, 520);
+  camera = new THREE.PerspectiveCamera(60, VIEWW / RH, 0.5, 520);
   worldScene.add(makeSky());
   buildCityOnce(worldScene);
   monster = monsterModel(monKind);
@@ -779,7 +779,7 @@ function renderWorld(showMonster) {
 }
 function project(x, y, z) {
   _pv.set(x, y, z).project(camera);
-  return _pv.z > 1 ? null : [(_pv.x * 0.5 + 0.5) * RW, (-_pv.y * 0.5 + 0.5) * RH];
+  return _pv.z > 1 ? null : [(_pv.x * 0.5 + 0.5) * VIEWW - SAFE_L, (-_pv.y * 0.5 + 0.5) * RH];   // in the HUD's units
 }
 
 // ---- the HUD ---------------------------------------------------------------------------------------------------------------------------------
@@ -806,7 +806,7 @@ function bandsOf(c) { return c === COL.yellow ? FX.gold : c === COL.red ? FX.red
 function topShade(h, a) { // a dark band fading down from the top edge, so titles read over the sky
   const gr = hud.createLinearGradient(0, 0, 0, h);
   gr.addColorStop(0, veil(a)); gr.addColorStop(1, veil(0));
-  hud.fillStyle = gr; hud.fillRect(0, 0, RW, h);
+  hud.fillStyle = gr; hud.fillRect(-SAFE_L, 0, VIEWW, h);
 }
 // ?poster=1: no HUD, only the title over the picture, for a clean image of the game (the link's preview)
 function posterMode() { return params.get('poster') === '1'; }
@@ -840,7 +840,9 @@ function drawPlayHud() {
   bar5(g, 38, 25, 80, 7, m.ray / 100, rr ? (Math.floor(uiT * 5) % 2 ? '#ffffff' : bc) : '#3a8cc0');
   if (muted) text5(g, 'SIN SONIDO', 5, 40, COL.gray);
   if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 49 : 40, COL.gray);
-  // the clock and the city bar
+  // the clock and the city bar, in the middle of the HUD's box (wider than 384 on a sideways phone)
+  const mid = (RW - RW0) / 2;
+  g.save(); g.translate(mid, 0);
   panel5(g, 146, 2, 92, 46);
   const left = timed() ? Math.max(0, tune.roundTime - clockT()) : 999, duel = BOSS.on && !BOSS.dead;
   if (duel) textFx(g, 'JEFE', 192, 6, Math.floor(uiT * 3) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
@@ -851,7 +853,9 @@ function drawPlayHud() {
   g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * goalPct() / 100), 20, 1, 11);
   text5(g, 'CIUDAD ' + Math.floor(st.city) + '%', 192, 31, COL.white, { align: 'center' });
   drawAlert(g, 192, 40);
-  // points and combo
+  g.restore();
+  // points and combo, at the right edge
+  g.save(); g.translate(RW - RW0, 0);
   panel5(g, 262, 2, 120, 38);
   text5(g, 'PUNTOS', 378, 6, COL.gray, { align: 'right' });
   textFx(g, String(st.score), 378, 15, FX.gold, { scale: 2, align: 'right' });
@@ -866,6 +870,7 @@ function drawPlayHud() {
     text5(g, '¡X' + comboMult() + '!', 322, 46 - Math.round(Math.max(0, HX.multPop - 0.45) * 30), COL.yellow, { scale: 2, align: 'center', shadowColor: '#5a1010' });
     g.globalAlpha = 1;
   }
+  g.restore();
   // popups over where the points came from
   for (const p of HX.popups) {
     const s = project(p.x, p.y + p.age * 5, p.z);
@@ -904,20 +909,20 @@ function drawPlayHud() {
   else if (inputMode === 'kb') text5(g, 'P: PAUSA Y AJUSTES', RW - 3, 207, COL.gray, { align: 'right' });
   else if (inputMode === 'pad') text5(g, 'START: PAUSA', RW - 3, 207, COL.gray, { align: 'right' });
   // the beam: the whole screen flashes white-blue
-  if (HX.flashT > 0) { const c = MK().beam; g.fillStyle = 'rgba(' + Math.round(150 + 105 * c[0]) + ',' + Math.round(150 + 105 * c[1]) + ',' + Math.round(150 + 105 * c[2]) + ',' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(0, 0, RW, RH); }
+  if (HX.flashT > 0) { const c = MK().beam; g.fillStyle = 'rgba(' + Math.round(150 + 105 * c[0]) + ',' + Math.round(150 + 105 * c[1]) + ',' + Math.round(150 + 105 * c[2]) + ',' + clamp(HX.flashT * 2.2, 0, 0.6).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, RH); }
   // a hit on the monster: the edges go red
-  if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(0, 0, RW, 3); g.fillRect(0, RH - 3, RW, 3); g.fillRect(0, 0, 3, RH); g.fillRect(RW - 3, 0, 3, RH); }
+  if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, 3); g.fillRect(-SAFE_L, RH - 3, VIEWW, 3); g.fillRect(-SAFE_L, 0, 3, RH); g.fillRect(VIEWW - SAFE_L - 3, 0, 3, RH); }
   // low on health: the edges beat red like a heart
   if (hf < 0.3 && !st.ending) {
     const beat = Math.pow(Math.max(0, Math.sin(uiT * 6.5)), 6);
-    if (beat > 0.05) { const w = 2 + Math.round(4 * beat); g.fillStyle = 'rgba(255,20,10,' + (0.35 * beat).toFixed(2) + ')'; g.fillRect(0, 0, RW, w); g.fillRect(0, RH - w, RW, w); g.fillRect(0, 0, w, RH); g.fillRect(RW - w, 0, w, RH); }
+    if (beat > 0.05) { const w = 2 + Math.round(4 * beat); g.fillStyle = 'rgba(255,20,10,' + (0.35 * beat).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, w); g.fillRect(-SAFE_L, RH - w, VIEWW, w); g.fillRect(-SAFE_L, 0, w, RH); g.fillRect(VIEWW - SAFE_L - w, 0, w, RH); }
   }
   // the last stretch: a red frame
   drawBossBar();
-  if (left < 15 && !st.ending && !(BOSS.on && !BOSS.dead)) { g.fillStyle = 'rgba(255,40,20,0.35)'; if (Math.floor(uiT * 3) % 2) { g.fillRect(0, 0, RW, 1); g.fillRect(0, RH - 1, RW, 1); } }
+  if (left < 15 && !st.ending && !(BOSS.on && !BOSS.dead)) { g.fillStyle = 'rgba(255,40,20,0.35)'; if (Math.floor(uiT * 3) % 2) { g.fillRect(-SAFE_L, 0, VIEWW, 1); g.fillRect(-SAFE_L, RH - 1, VIEWW, 1); } }
   if (st.ending === 'win' && scene === 'play') textFx(g, inCamp() ? '¡NIVEL SUPERADO!' : '¡CIUDAD ARRASADA!', RW / 2, 90, FX.gold, { scale: 3, align: 'center' });
 }
-function dimAll(a) { hud.fillStyle = veil(a); hud.fillRect(0, 0, RW, RH); }
+function dimAll(a) { hud.fillStyle = veil(a); hud.fillRect(-SAFE_L, 0, VIEWW, RH); }   // edge to edge, past the HUD's box
 function guideRows() { // the controls for what the player is using, in two columns
   const sp = MK();
   if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', sp.spName], ['LB / LT', 'RAYO']],
@@ -987,7 +992,7 @@ function drawMonsterPreview(x, y, w, h) {
   const d = it.h * 2.9;
   PREV.cam.aspect = w / h; PREV.cam.updateProjectionMatrix();
   PREV.cam.position.set(0, it.cy + it.h * 0.55, d); PREV.cam.lookAt(0, it.cy * 0.9, 0); PREV.cam.updateMatrixWorld(true);
-  styleViewport(x, RH - y - h, w, h);
+  styleViewport(x + SAFE_L, RH - y - h, w, h);
   renderer.setClearColor(STYLE.ui === 'paint' ? (nightStart ? 0x9a92a8 : 0xe8dcc4) : nightStart ? 0x0a0818 : 0x2a1030, 1);
   const sh = SHARED.uShadowOn.value; SHARED.uShadowOn.value = 0;   // the world's shadows don't reach this little stage
   renderer.render(PREV.scene, PREV.cam);
@@ -1013,15 +1018,20 @@ function drawMonsterCard(g, y) {
 }
 function drawTitleHud() { // the title: the name on top, the menu on the left, what the round will be on the right (menu.js)
   const g = hud;
-  g.fillStyle = veil(0.16); g.fillRect(0, 0, RW, RH);
+  g.fillStyle = veil(0.16); g.fillRect(-SAFE_L, 0, VIEWW, RH);
   topShade(80, 0.8);
   if (posterMode()) { drawTitleWord(g, 9); return; }
   const gr = g.createLinearGradient(0, 30, 0, RH); gr.addColorStop(0, veil(0)); gr.addColorStop(0.4, veil(0.5)); gr.addColorStop(1, veil(0.8));
-  g.fillStyle = gr; g.fillRect(0, 30, RW, RH - 30);
+  g.fillStyle = gr; g.fillRect(-SAFE_L, 30, VIEWW, RH - 30);
   drawTitleWord(g, 6);
-  if (UI.scr === 'controls' || UI.scr === 'records') {
+  if (UI.scr === 'controls' || UI.scr === 'records' || UI.scr === 'home') {
     panel5(g, 8, 42, 368, 142);
-    if (UI.scr === 'controls') {
+    if (UI.scr === 'home') {   // an iPhone has no full-screen button in Safari: the game opened from the home screen has the whole screen
+      text5(g, 'PANTALLA COMPLETA EN IPHONE', RW / 2, 50, COL.orange, { align: 'center' });
+      ['1. EN SAFARI, TOCA COMPARTIR (EL CUADRO CON LA FLECHA)', '2. ELIGE «AGREGAR A INICIO» Y LUEGO «AGREGAR»', '3. ABRE APLASTA CIUDAD DESDE SU ÍCONO'].forEach((t, i) => text5(g, t, 30, 72 + i * 18, COL.white));
+      text5(g, 'SE ABRE SIN BARRAS, DE ORILLA A ORILLA, Y JUEGA SIN INTERNET', RW / 2, 136, COL.gray, { align: 'center' });
+      text5(g, 'GIRA EL TELÉFONO PARA VERLO EN GRANDE', RW / 2, 152, COL.gray, { align: 'center' });
+    } else if (UI.scr === 'controls') {
       text5(g, 'CONTROLES', RW / 2, 48, COL.orange, { align: 'center' }); drawGuide(g, 64);
       text5(g, 'DOS JUGADORES: J1 WASD + F G H T · J2 FLECHAS + K L O I', RW / 2, 152, COL.gray, { align: 'center' });
       text5(g, 'MENÚS: FLECHAS Y ENTER, CLIC O TOQUE · ESC VUELVE', RW / 2, 164, COL.gray, { align: 'center' });
@@ -1036,7 +1046,7 @@ function drawTitleHud() { // the title: the name on top, the menu on the left, w
 }
 function drawPauseHud() {
   dimAll(0.7);
-  hud.fillStyle = veil(0.8); hud.fillRect(0, 0, RW, PY);
+  hud.fillStyle = veil(0.8); hud.fillRect(-SAFE_L, 0, VIEWW, PY);
   textFx(hud, 'PAUSA', RW / 2, 8, FX.white, { scale: 4, align: 'center' });
   panel5(hud, LX - 4, PY - 2, LW + 8, RH - PY - 2);
   menuDraw(hud);
@@ -1095,7 +1105,7 @@ function drawResultsHud() {
 }
 function drawNoGL() {
   const g = hud;
-  g.fillStyle = '#100818'; g.fillRect(0, 0, RW, RH);
+  g.fillStyle = '#100818'; g.fillRect(-SAFE_L, 0, VIEWW, RH);
   text5(g, 'ESTE NAVEGADOR NO OFRECE WEBGL', RW / 2, 90, COL.white, { align: 'center' });
   text5(g, 'EL JUEGO NECESITA WEBGL PARA DIBUJAR LA CIUDAD', RW / 2, 104, COL.gray, { align: 'center' });
 }
@@ -1104,7 +1114,7 @@ function drawNoGL() {
 let figScene = null, figCam = null, fig = null;
 function buildFigures() {
   figScene = new THREE.Scene();
-  figCam = new THREE.PerspectiveCamera(34, RW / RH, 0.5, 300);
+  figCam = new THREE.PerspectiveCamera(34, VIEWW / RH, 0.5, 300);
   figScene.add(makeSky());
   const floor = new THREE.Mesh(makeBox(120, 1, 40, 2), ps1Mat({ mat: 0, base: [0.28, 0.24, 0.34], texel: 8 }));
   floor.position.set(0, -0.5, 0); figScene.add(floor);
@@ -1135,7 +1145,7 @@ function drawFigures() {
   hud.fillStyle = 'rgba(8,4,16,0.0)';
   fig.items.forEach((it, i) => {   // the names take two rows, so the long ones never run together
     _pv.set(it.x, -0.4, 0).project(figCam);
-    const sx = (_pv.x * 0.5 + 0.5) * RW, sy = (-_pv.y * 0.5 + 0.5) * RH;
+    const sx = (_pv.x * 0.5 + 0.5) * VIEWW - SAFE_L, sy = (-_pv.y * 0.5 + 0.5) * RH;
     text5(hud, it.name, sx, clamp(sy + 6 + (i % 2) * 11, 0, RH - 12), COL.white, { align: 'center' });
   });
   text5(hud, 'CADA FIGURA A SU PROPIA ESCALA', RW / 2, 8, COL.gray, { align: 'center' });

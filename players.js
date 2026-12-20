@@ -272,7 +272,7 @@ function renderSplit() {
   uploadLights(given);
   syncParticles();
   SHARED.uTime.value = uiT;
-  const w = RW / 2;
+  const w = VIEWW / 2;   // each half of the whole picture (edge to edge on a sideways phone)
   renderShadows(worldScene, [0, 0, 26]);   // one shadow map over the whole city, for both halves
   styleBegin();
   PL.list.forEach((p, i) => {
@@ -285,7 +285,7 @@ function renderSplit() {
   });
   styleViewportReset();
   styleEnd(camera);
-  camera.aspect = RW / RH; camera.fov = cam.fov = tune.camFov; camera.updateProjectionMatrix();
+  camera.aspect = VIEWW / RH; camera.fov = cam.fov = tune.camFov; camera.updateProjectionMatrix();
   swapIn(PL.list[0]); swapOut(PL.list[0]);
 }
 // the HUD for two: each half its own bars, the middle the clock and the city (together) or the rounds (VS)
