@@ -55,7 +55,8 @@ function mqttConn(url, topic, onMsg, onState) {
     };
     ws.onclose = down; ws.onerror = down;
   }
-  function later() { c.retry = Math.min(c.retry + 1, 6); setTimeout(() => { if (!c.closed && !c.ws) open(); }, 400 * c.retry * c.retry); }
+  function later() { c.retry = Math.min(c.retry + 1, 4); setTimeout(() => { if (!c.closed && !c.ws) open(); }, 400 * c.retry * c.retry); }
+  c.kick = () => { if (!c.closed && !c.ws) open(); };   // back from another app: try again at once
   function feed(data) {
     c.buf = cat(c.buf, data);
     for (;;) {
@@ -233,7 +234,8 @@ function netRecv(o, via) {
     const fresh = NET.peerId !== o.f;
     NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil';
     viaBrokers({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode });
-    if (fresh || NET.state !== 'ready') { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || scene !== 'title') netToLobby(); startOffer(); }
+    // a join means the guest has no link (new, reloaded, or it lost us): set one up again, once a second at most
+    if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || ['play', 'pause', 'over', 'results'].includes(scene)) netToLobby(); startOffer(); }
     return;
   }
   if (t === 'welcome') {
@@ -609,6 +611,7 @@ function netBoot() {
   UI.from = [['main', null, 'net'], ['net', null, 'joincode']];
   UI.scr = 'lobby'; UI.key = '';
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && NET.on) { for (const b of NET.brokers) b.kick(); NET.lastHeard = Math.max(NET.lastHeard, netNow() - 4); } });   // a phone back from sharing the link
 addEventListener('pagehide', () => { if (NET.on) { try { netSend({ t: 'bye' }, 'ctl'); } catch (e) { /* gone */ } } });
 // tests (?debug=1): the parts of the fingerprint, to find where two copies part ways
 function netParts() {

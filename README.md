@@ -31,6 +31,10 @@ Los modos:
 - **2 Jugadores:** pantalla dividida para jugar en la tele: los dos monstruos juntos contra el reloj y el ejército. Si uno cae, vuelve del mar a los pocos segundos; pierden si caen los dos a la vez.
 - **VS:** monstruo contra monstruo en pantalla dividida, al mejor de tres rondas de dos minutos. Cada especial hace algo distinto al rival: el hielo lo frena, la lava lo sigue quemando, el vapor le roba furia, los tentáculos lo jalan, el rayo en cadena lo interrumpe y la embestida lo avienta. Derribar edificios sigue curando y cargando el rayo.
 
+- **En línea:** dos jugadores, cada uno en su teléfono (o computadora). Uno elige JUGAR EN LÍNEA y CREAR SALA, y comparte el link (o el código de 5 letras); el otro abre el link, o entra con UNIRME CON CÓDIGO. Juegan juntos contra la ciudad o en VS, cada quien con su monstruo y su cámara.
+
+Cómo funciona el modo en línea, sin servidor propio: los dos navegadores se encuentran a través de dos brokers MQTT públicos y gratuitos (HiveMQ y EMQX, por WebSocket seguro; se usan los dos a la vez por si uno falla) y desde ahí abren una conexión directa WebRTC entre ellos. Si la red no deja abrir la conexión directa, el juego sigue pasando por los brokers, un poco más lento. Cada teléfono corre el juego completo con las teclas de los dos jugadores, paso a paso: un paso solo avanza cuando llegaron las teclas de ambos, y las matemáticas que el navegador puede redondear distinto (seno, coseno, exponencial) se cambian durante el paso por unas exactas (`detmath.js`), para que el iPhone y el Android calculen lo mismo bit por bit. Cada dos segundos los dos comparan una huella del juego. Lo que se manda por los brokers (las teclas y el código de la sala) es visible para quien escuche ese tema; no se manda nada personal.
+
 Para jugar de dos en la tele, conecta la computadora o el teléfono a la tele (por cable HDMI o duplicando la pantalla) y usa dos controles, o un control y el teclado. Con un solo control, el control es del jugador 2 y el jugador 1 usa el teclado. En el teclado, el jugador 1 usa W A S D para caminar, F golpe, G pisotón, H especial y T rayo; el jugador 2 usa las flechas, K golpe, L pisotón, O especial e I rayo. Cada cámara sigue sola a su monstruo, y una luz de color sobre cada monstruo ayuda a encontrar al otro. En el teléfono, los modos de dos jugadores necesitan controles Bluetooth.
 
 | Control | Acción |
@@ -78,7 +82,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **Efectos:** fuego, explosiones, humo, polvo, chispas y agua son sprites de un atlas que se dibuja en código al arrancar. Hasta ocho luces (incendios, el aliento, explosiones) iluminan la ciudad.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?broker=` cambia los brokers (para probar con uno local), `?p2p=0` juega solo por los brokers, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -91,6 +95,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `street.js` | la calle: árboles, coches, semáforos, hidrantes, paradas, bancas, la fuente y el horizonte lejano |
 | `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |
+| `net.js` | el modo en línea: salas, conexión entre los dos navegadores y el juego paso a paso |
+| `detmath.js` | seno, coseno, exponencial y demás, exactos en cualquier navegador, para el modo en línea |
 | `menu.js` | los menús: título, listas de modos y monstruos, ajustes, pausa y fin de ronda, con teclado, control, mouse y tacto |
 | `ps1.js` | shaders y materiales de todos los estilos, luces y cielo |
 | `style.js` | los estilos: acuarela (el de siempre) y los demás, sombras, resolución y la pasada final sobre la imagen |

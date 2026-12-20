@@ -107,7 +107,7 @@ function titleItems() {
   if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
   if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', String(cityNum), () => otherCity(1), otherCity);
   y = row(L, y, 'net', 'JUGAR EN LÍNEA', '', () => openScr('net'), null, { more: true });
-  y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
+  if (!twoP()) y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });   // two players: the keys show on the right
   row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });
   return L;
 }
