@@ -116,7 +116,7 @@ function titleItems() {
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'JUGADOR ' + (i + 1), MON[PL.kinds[i]].tag, () => openScr('pick', { what: 'p' + i }), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => openScr('pick', { what: 'mon' }), d => cycleMonster(d));
   if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
-  if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', String(cityNum), () => otherCity(1), otherCity);
+  if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', cityLabel(cityNum), askCityNum, otherCity);   // cities.js: the number box
   y = row(L, y, 'friends', 'CON AMIGOS', '', () => openScr('friends'), null, { more: true });
   row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });   // CONTROLES is in AJUSTES: in play the keys show by themselves
   return L;

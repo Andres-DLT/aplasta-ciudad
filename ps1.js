@@ -160,6 +160,7 @@ uniform float uDetail;
 uniform float uPxK;
 uniform float uPattern;
 uniform float uGlowK;
+uniform float uFogMax;
 uniform vec3 uAmbient;
 ${GLSL_COMMON}
 float nh(vec2 p) { return mix(0.5, hash21(p), uDetail); }   // texture noise, softened by the style
@@ -213,6 +214,22 @@ void main() {
     } else {
       col = vec3(0.34, 0.27, 0.25) * (0.9 + 0.2 * nh(q + seed * 3.0)) * (0.8 + 0.4 * vTint.r);
     }
+  } else if (m < 2.5 && seed < 0.0) {
+    // painted wall or smooth stone (cities.js): the tint is the colour; from -0.5 up it has windows
+    float sd = -seed;
+    col = vTint.rgb * (0.93 + 0.1 * nh(q * 0.5 + sd * 31.0));
+    if (side > 0.5) {
+      if (mod(q.y, 8.0) < 0.6) col *= mix(1.0, 0.9, uPattern);
+      float hasWin = step(sd, 0.5) * step(0.2, hash21(vec2(sd * 7.0, 2.7)));
+      if (hasWin > 0.5 && q.x >= 2.0 && q.x <= 5.0 && q.y >= 3.0 && q.y <= 5.0) {
+        if (q.x < 2.5 || q.x > 4.5 || q.y < 3.5) {
+          col *= 1.08;
+        } else {
+          winE = step(hash21(vec2(sd * 91.0, 5.3)), 0.24 + 0.7 * uNight);
+          col = vec3(0.09, 0.11, 0.19);
+        }
+      }
+    } else col *= 0.86;
   } else if (m < 2.5) {
     // brick, with windows
     if (side > 0.5) {
@@ -502,7 +519,7 @@ void main() {
     vec3 fire = mix(vec3(0.85, 0.22, 0.05), vec3(1.0, 0.78, 0.22), fl);
     lit = mix(lit * 0.30, fire, clamp(vBurn, 0.0, 1.0) * (0.30 + 0.70 * ember));
   }
-  float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+  float f = min(clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0), uFogMax);   // uFogMax: far mountains stay seen through the haze
   lit = mix(lit, uFogColor, f);
   float d = bayer4(gl_FragCoord.xy);
   if (uAlpha < 0.999 && d >= uAlpha * 0.94) discard;
@@ -764,6 +781,7 @@ function ps1Mat(o) {
     uGlow: { value: o.glow },
     uTexel: { value: o.texel },
     uAlpha: { value: o.alpha },
+    uFogMax: { value: o.fogMax === undefined ? 1 : o.fogMax },
   }, SHARED);
   const defines = { STYLE: STYLE.id };
   if (o.tintAttr) defines.USE_TINT_ATTR = '';

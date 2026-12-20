@@ -48,7 +48,9 @@ function buildSkyline(scene) {
     });
     m.count = list.length; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aTint.needsUpdate = true;
     scene.add(m);
+    ST.sky.push({ m, list, glass });
   };
+  ST.sky = [];
   make(true); make(false);
   ST.skyTops = spots.filter(p => p.h > 26).map(p => [p.x, p.h + 0.5, p.z]);   // red lights on the tallest
 }
@@ -99,8 +101,27 @@ function writeItem(it) {
 }
 
 // ---- what goes where: the same city number always gets the same streets -------------------------------------------
+// a real city (cities.js) paints the far skyline its own colours, and may add what is seen beyond it (volcanoes, a mountain)
+function themeSkyline() {
+  const T = CITY.T || {};
+  if (ST.skyTheme === CITY.theme) return;
+  ST.skyTheme = CITY.theme;
+  for (const S of ST.sky) {
+    const t = S.m.geometry.attributes.aTint.array;
+    const k = T.skyH || 1;   // how tall the rest of the city stands
+    S.list.forEach((p, i) => {
+      _sm.compose(_sp.set(p.x, 0, p.z), _sq.identity(), _ss.set(p.w, p.h * k, p.d)); S.m.setMatrixAt(i, _sm);
+      const pal = (S.glass ? T.skyGlass : T.skyWall) || (S.glass ? GLASS_TINTS : BRICK_TINTS), c = pal[Math.floor(p.t * pal.length)];
+      t[i * 4] = c[0] * 0.8; t[i * 4 + 1] = c[1] * 0.8; t[i * 4 + 2] = c[2] * 0.85; t[i * 4 + 3] = (S.glass || !T.skyWall) ? p.t : -(0.05 + 0.4 * p.t);
+    });
+    S.m.geometry.attributes.aTint.needsUpdate = true; S.m.instanceMatrix.needsUpdate = true;
+  }
+  ST.skyK = T.skyH || 1;
+  if (typeof cityBackdrop === 'function') cityBackdrop();
+}
 function resetStreet() {
   if (!ST.ready) return;
+  themeSkyline();
   ST.items.length = 0; ST.movers.length = 0; ST.spray.length = 0; ST.nb = 0; ST.nc = 0;
   let s = (CITY.num * 2654435761) | 0;
   const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -121,8 +142,11 @@ function resetStreet() {
     if (r() < 0.6) { const x = px + (r() < 0.5 ? -2.6 : 2.6), z = pz + (r() - 0.5) * 8; if (free(x, z, 1)) bench(x, z, Math.PI / 2 * (x > px ? 1 : -1)); }
   }
   // the plaza: a ring of trees round the fountain, benches facing it
-  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.39, x = Math.cos(a) * 6.3, z = Math.sin(a) * 6.3; if (Math.abs(x) > 1.8 && Math.abs(z) > 1.8) tree(x, z, false); }
-  for (const a of [0, 1.57, 3.14, 4.71]) bench(Math.cos(a) * 5.0, Math.sin(a) * 5.0, -a + Math.PI / 2);
+  // (a city with a monument in the middle, cities.js, has no fountain there: the trees ring the monument instead)
+  const mid = !!(CITY.T && CITY.T.midMon);
+  if (ST.fountain) ST.fountain.visible = !mid;
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.39, rr = mid ? 7.4 : 6.3, x = Math.cos(a) * rr, z = Math.sin(a) * rr; if ((mid || Math.abs(x) > 1.8 && Math.abs(z) > 1.8) && free(x, z, 1.0)) tree(x, z, false); }
+  if (!mid) for (const a of [0, 1.57, 3.14, 4.71]) bench(Math.cos(a) * 5.0, Math.sin(a) * 5.0, -a + Math.PI / 2);
   // the kerbs inside the city: trees and hydrants where there is room, a bus stop now and then
   for (let pz = -24; pz <= 48; pz += 24) for (let px = -48; px <= 48; px += 24) {
     if (px === 0 && pz === 0) continue;
@@ -157,7 +181,7 @@ function resetStreet() {
 }
 function l24(v) { return ((v + 12) % 24 + 24) % 24 - 12; }   // where a point sits inside its plot, from -12 to 12
 function car(x, z, yaw, r) {
-  const c = CAR_TINTS[Math.floor(r() * CAR_TINTS.length)];
+  const CT = (CITY.T && CITY.T.cars) || CAR_TINTS, c = CT[Math.floor(r() * CT.length)];
   const van = r() < 0.18;
   const parts = [part(false, 0, 0.2, 0, 1.8, 0.35, 3.8, [0.12, 0.12, 0.14]),                  // wheels
     part(false, 0, 0.5, 0, 1.9, 0.75, 4.0, c),                                                 // body
@@ -283,7 +307,7 @@ function syncStreet() {
       fxNow('glow', it.x + fx0 * 2.1, 0.8, it.z + fz0 * 2.1, 0.7, 1, 0.95, 0.7, 1, 0.9 * night);
     }
   }
-  if (night > 0.2) for (const p of ST.skyTops || []) if (Math.floor(uiT * 1.3 + p[0]) % 2 === 0) fxNow('glow', p[0], p[1], p[2], 1.4, 1, 0.15, 0.1, 1, 0.7 * night);
+  if (night > 0.2) for (const p of ST.skyTops || []) if (Math.floor(uiT * 1.3 + p[0]) % 2 === 0) fxNow('glow', p[0], (p[1] - 0.5) * (ST.skyK || 1) + 0.5, p[2], 1.4, 1, 0.15, 0.1, 1, 0.7 * night);
   // the fountain: a column of water falling back into the bowl
-  if (vrng() < 0.6) fx('drop', vspread(0.3), 3.1, vspread(0.3), vspread(2.2), vrand(4, 6), vspread(2.2), 0.8, 0.4, 0.25);
+  if (ST.fountain && ST.fountain.visible && vrng() < 0.6) fx('drop', vspread(0.3), 3.1, vspread(0.3), vspread(2.2), vrand(4, 6), vspread(2.2), 0.8, 0.4, 0.25);
 }

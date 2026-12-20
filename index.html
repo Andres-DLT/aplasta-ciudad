@@ -104,6 +104,7 @@
 <script src="monsters.js"></script>
 <script src="fx.js"></script>
 <script src="city.js"></script>
+<script src="cities.js"></script>
 <script src="army.js"></script>
 <script src="campaign.js"></script>
 <script src="props.js"></script>
@@ -261,8 +262,10 @@ addEventListener('mousemove', e => { // the mouse turns the camera while a butto
 let scene, state;
 // The city's number: ?seed= picks one; tests (?manual=1) start on city 1, the original; players get a random one.
 const MANUAL = params.get('manual') === '1';
-let cityNum = Number(params.get('seed')) || (MANUAL ? CONFIG.seed : 2 + Math.floor(Math.random() * 9998));
-function newCityNum() { return MANUAL ? cityNum % 9999 + 1 : 2 + Math.floor(Math.random() * 9998); }
+// A few numbers are secret (cities.js): only typing them, or ?seed=, opens their city; chance never lands on them.
+function luckyNum() { let n; do n = 2 + Math.floor(Math.random() * 9998); while (secretCity(n)); return n; }
+let cityNum = Math.floor(Number(params.get('seed'))) || (MANUAL ? CONFIG.seed : luckyNum());
+function newCityNum() { return MANUAL ? cityNum % 9999 + 1 : luckyNum(); }
 // Modes: against the clock (4 minutes), free (no clock: the army keeps coming) and the daily challenge
 // (against the clock, on the same city for everyone that day, picked from the date).
 // The campaign (campaign.js): five cities in a row, each ending with a boss, with a power to pick after each one.
@@ -296,7 +299,9 @@ function today() { const d = new Date(); return d.getFullYear() * 10000 + (d.get
 function dailyNum(day) { // the same number for a date on every device
   let h = 2166136261;
   for (const c of 'aplasta-' + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return 2 + ((h >>> 0) % 9998);
+  let n = 2 + ((h >>> 0) % 9998);
+  while (secretCity(n)) n = n % 9999 + 2;
+  return n;
 }
 let ownCity = cityNum;   // the city the other modes go back to after the daily one
 if (mode === 'daily') cityNum = dailyNum(today());

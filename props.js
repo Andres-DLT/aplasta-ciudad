@@ -6,7 +6,7 @@
 
 const PROPS = { list: [], box: null, roof: null, tank: null, spire: null, n: { box: 0, roof: 0, tank: 0, spire: 0 }, ready: false };
 const PROP_KINDS = ['box', 'roof', 'tank', 'spire'];
-const PROP_MAX = { box: 2600, roof: 160, tank: 80, spire: 20 };
+const PROP_MAX = { box: 2600, roof: 200, tank: 240, spire: 80 };
 
 // a gabled roof one unit wide, high and deep, standing on y = 0, the ridge along x
 function makeGable() {
@@ -67,6 +67,9 @@ function resetProps() {
     const corner = (cx, cz) => topBlock(b, cx, cz);
     const all = []; for (let iz = 0; iz < b.nz; iz++) for (let ix = 0; ix < b.nx; ix++) all.push(topBlock(b, ix, iz));
     const f = frontOf(b);
+    // a city's own buildings and monuments dress themselves (cities.js); a city can also dress the common ones its way
+    if (ARCH[b.key] && ARCH[b.key].deco) { ARCH[b.key].deco(b, { top, x0, z0, bx, bz, corner, all, f, h1, h2, h3 }); continue; }
+    if (CITY.T && CITY.T.deco && CITY.T.deco(b, { top, x0, z0, bx, bz, corner, all, f, h1, h2, h3 })) continue;
     if (b.key === 'H3') { // a house: a pitched roof over the whole top, a chimney, and now and then an awning over the door
       const along = h1 < 0.5, t = ROOF_TINTS[Math.floor(h2 * ROOF_TINTS.length)];
       addProp('roof', all, b.cx, top, b.cz, b.nx * BS + 0.6, 2.4, b.nz * BS + 0.6, t, { ry: along ? 0 : Math.PI / 2 });

@@ -194,7 +194,10 @@ function homeHtml(sheet) {
       h += '<div class="sub">' + t('La ciudad', 'The city') + '</div><div class="twin">' +
         btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('Atardecer', 'Sunset'), () => { if (nightStart) toggleNight(); }) +
         btn('opt' + (nightStart ? ' on' : ''), dico('moon') + ' ' + t('Noche', 'Night'), () => { if (!nightStart) toggleNight(); }) + '</div>';
-      if (mode !== 'daily') h += btn('row', dico('city') + '<div><b>' + t('Otra ciudad', 'Another city') + '</b><small>' + t('Ciudad ', 'City ') + cityNum + '</small></div><span class="end">↻</span>', () => otherCity(1));
+      if (mode !== 'daily') {   // cities.js: every number is a real city; the box takes a number of your own
+        h += btn('row', dico('city') + '<div><b>' + t('Otra ciudad', 'Another city') + '</b><small>' + dEsc(cityLine(cityNum)) + '</small></div><span class="end">↻</span>', () => otherCity(1));
+        h += btn('row', '<span class="end" style="margin:0 6px 0 2px">#</span><div><b>' + t('Escribir un número', 'Type a number') + '</b><small>' + t('Cada número es una ciudad. Algunos esconden una sorpresa.', 'Every number is a city. Some hide a surprise.') + '</small></div>', () => askCityNum());
+      }
     }
     h += '</div>';
   }
@@ -270,7 +273,7 @@ function endHtml() {
   h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });
   if (DUI.det) {
     const top = readTop(), best = Math.max(top[0] ? top[0].s : 0, st.score);
-    h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ': ' + LV().name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + t('Ciudad ', 'City ') + cityNum + '</div>';
+    h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ': ' + LV().name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + dEsc(cityLine(cityNum)) + '</div>';
   }
   return h + '</div></div>';
 }

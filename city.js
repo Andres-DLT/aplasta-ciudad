@@ -74,42 +74,35 @@ const burning = [];
 const settleList = [];
 const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1, steam: 1, lava: 1, drag: 1, charge: 1, shock: 1, ice: 1 };
 
-// ---- building the city once --------------------------------------------------------------------
-function layoutItems() {
+// ---- building the city -------------------------------------------------------------------------------------
+// Every city number belongs to a city (cities.js): its own buildings and monuments on the same plots and roads.
+// The blocks of the city in play are rebuilt only when the city changes; the meshes are made once, big enough
+// for the largest city.
+const THEMES = { bahia: { key: 'bahia', layout: LAYOUT, fixed: FIXED_PLOTS_BAHIA() } };
+function FIXED_PLOTS_BAHIA() { return ['48,48', '0,0', '48,24', '48,-24']; }
+function themeOf(n) { return (typeof cityTheme === 'function' && cityTheme(n)) || 'bahia'; }
+function layoutItems(layout) {
   let others = 0;
-  for (const p of LAYOUT) for (const it of p[2]) if (it[0] !== 'TOWER') { const a = ARCH[it[0]]; others += a.nx * a.nz * a.ny; }
+  for (const p of layout) for (const it of p[2]) if (it[0] !== 'TOWER') { const a = ARCH[it[0]]; others += a.nx * a.nz * a.ny; }
   const floors = Math.max(7, Math.min(14, Math.round(0.12 * others / 0.88 / 16))); // the port tower is about 12% of the city, 14 floors at most
   const items = [];
-  for (const p of LAYOUT) for (const it of p[2]) {
+  layout.forEach((p, pi) => { for (const it of p[2]) {
     const a = Object.assign({}, ARCH[it[0]], { key: it[0] });
     if (it[0] === 'TOWER') a.ny = floors;
-    items.push({ a, px: p[0], pz: p[1], ox: it[1], oz: it[2], pi: LAYOUT.indexOf(p) });
-  }
+    items.push({ a, px: p[0], pz: p[1], ox: it[1], oz: it[2], pi });
+  } });
   return items;
 }
 function colIndex(x, z) { return Math.floor((x + GOFF) / BS) + Math.floor((z + GOFF) / BS) * GRID; }
+function itemCount(items) {
+  const n = [0, 0, 0, 0];
+  for (const it of items) { const a = it.a; for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) { const m = a.shape ? a.shape(ix, iy, iz) : a.glassFrom !== undefined && iy >= a.glassFrom ? 3 : a.mat; if (m) n[m]++; } }
+  return n;
+}
 
 function buildCityOnce(scene) {
-  const items = layoutItems();
-  items.forEach((it, id) => {
-    const a = it.a;
-    const b = { id, key: a.key, name: a.name, main: !!a.main, nx: a.nx, ny: a.ny, nz: a.nz, mat: a.mat, blocks: [], grid: new Array(a.nx * a.ny * a.nz).fill(null),
-      alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1], pi: it.pi, ox0: it.ox, oz0: it.oz };
-    const x0 = it.px - 8 + it.ox * BS, z0 = it.pz - 8 + it.oz * BS;
-    b.cx = x0 + a.nx; b.cz = z0 + a.nz;
-    for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) {
-      const mat = a.shape ? a.shape(ix, iy, iz) : a.glassFrom !== undefined && iy >= a.glassFrom ? 3 : a.mat;
-      if (!mat) continue;   // a shaped building: nothing here
-      const bl = { x: x0 + ix * BS + 1, y: iy * BS + 1, z: z0 + iz * BS + 1, mat, ix, iy, iz, b, hp: MAT_HP[mat], alive: 1, burn: 0, heat: 0, seed: 0, tr: 1, tg: 1, tb: 1, shade: 1, slot: 0, col: 0 };
-      bl.col = colIndex(bl.x, bl.z);
-      bl.slot = CITY.count[mat]++;
-      b.blocks.push(bl); b.grid[(iy * a.nz + iz) * a.nx + ix] = bl; CITY.blocks.push(bl);
-    }
-    b.total = b.blocks.length;
-    CITY.buildings.push(b);
-    if (b.main) CITY.tower = b;
-  });
-  CITY.total = CITY.blocks.length;
+  const cap = [0, 0, 0, 0];
+  for (const k in THEMES) { const n = itemCount(layoutItems(THEMES[k].layout)); for (let m = 1; m <= 3; m++) cap[m] = Math.max(cap[m], n[m]); }
   FUEL_AT.forEach(f => { CITY.fuel.push({ x: f[0], z: f[1], hp: 3, alive: 1, boomT: -1, heat: 0, mesh: null }); });
   // one instanced mesh per material, each with its own tint and burn attributes
   const defs = [null,
@@ -117,14 +110,46 @@ function buildCityOnce(scene) {
     { mat: ps1Mat({ mat: 2, base: [0.80, 0.32, 0.25], texel: 8, tintAttr: true, burnAttr: true }) },
     { mat: ps1Mat({ mat: 3, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true }) }];
   for (let m = 1; m <= 3; m++) {
-    const mesh = makeInstanced(makeBox(BS, BS, BS, 2), defs[m].mat, Math.max(1, CITY.count[m]), { tint: true, burn: true });
-    mesh.count = CITY.count[m];
+    const mesh = makeInstanced(makeBox(BS, BS, BS, 2), defs[m].mat, Math.max(1, cap[m]), { tint: true, burn: true });
+    mesh.count = 0;
     scene.add(mesh); CITY.meshes[m] = mesh;
   }
+  buildCity(themeOf(typeof cityNum === 'number' ? cityNum : 1));
   buildGround(scene);
   initDebris(scene);
   initParticles(scene);
   CITY.built = true;
+}
+// the blocks of one city: its buildings stand on the plots of its layout (placeCity moves them for each number)
+function buildCity(key) {
+  const T = THEMES[key] || THEMES.bahia;
+  CITY.theme = T.key; CITY.T = T; CITY.num = -1;
+  CITY.blocks.length = 0; CITY.buildings.length = 0; CITY.count = [0, 0, 0, 0]; CITY.tower = null;
+  for (let m = 1; m <= 3; m++) if (CITY.meshes[m]) CITY.meshes[m].instanceMatrix.array.fill(0);
+  layoutItems(T.layout).forEach((it, id) => {
+    const a = it.a;
+    const b = { id, key: a.key, name: a.name, main: !!a.main, mon: !!a.mon, nx: a.nx, ny: a.ny, nz: a.nz, mat: a.mat, blocks: [], grid: new Array(a.nx * a.ny * a.nz).fill(null),
+      alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1], pi: it.pi, ox0: it.ox, oz0: it.oz, hang: [], legs: 0, hangFell: false };
+    const x0 = it.px - 8 + it.ox * BS, z0 = it.pz - 8 + it.oz * BS;
+    b.cx = x0 + a.nx; b.cz = z0 + a.nz;
+    for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) {
+      const mat = a.shape ? a.shape(ix, iy, iz) : a.glassFrom !== undefined && iy >= a.glassFrom ? 3 : a.mat;
+      if (!mat) continue;   // a shaped building: nothing here
+      const bl = { x: x0 + ix * BS + 1, y: iy * BS + 1, z: z0 + iz * BS + 1, mat, ix, iy, iz, b, hp: MAT_HP[mat], alive: 1, burn: 0, heat: 0, seed: 0, tr: 1, tg: 1, tb: 1, shade: 1, slot: 0, col: 0,
+        paint: a.paint ? a.paint(ix, iy, iz) : null };
+      bl.col = colIndex(bl.x, bl.z);
+      bl.slot = CITY.count[mat]++;
+      b.blocks.push(bl); b.grid[(iy * a.nz + iz) * a.nx + ix] = bl; CITY.blocks.push(bl);
+    }
+    // an arch or a deck: blocks whose column does not reach the ground hang from the rest, and fall when half the legs are gone
+    for (const bl of b.blocks) { if (b.grid[bl.iz * a.nx + bl.ix]) b.legs++; else b.hang.push(bl); }
+    b.total = b.blocks.length;
+    const topY = Math.max(...b.blocks.map(bl => bl.iy)); b.crown = b.blocks.filter(bl => bl.iy === topY);   // a monument is down when its top is
+    CITY.buildings.push(b);
+    if (b.main) CITY.tower = b;
+  });
+  CITY.total = CITY.blocks.length;
+  for (let m = 1; m <= 3; m++) if (CITY.meshes[m]) CITY.meshes[m].count = CITY.count[m];
 }
 
 function buildGround(scene) {
@@ -163,15 +188,15 @@ function buildGround(scene) {
 // The plots stay where they are (roads, plaza, port tower, fuel farms); the other sixteen trade their
 // buildings and may be mirrored, so every city has the same blocks of each material, in new places.
 // City 1 is the original layout.
-const FIXED_PLOTS = ['48,48', '0,0', '48,24', '48,-24'];
 function cityPlan(n) {
-  const plan = LAYOUT.map(p => ({ px: p[0], pz: p[1], mx: false, mz: false }));
+  const T = CITY.T || THEMES.bahia, LAY = T.layout, FIXED_PLOTS = T.fixed;
+  const plan = LAY.map(p => ({ px: p[0], pz: p[1], mx: false, mz: false }));
   if (n === 1) return plan;
   let s = (n * 2654435761) | 0;
   const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const free = [];
-  LAYOUT.forEach((p, i) => { if (!FIXED_PLOTS.includes(p[0] + ',' + p[1])) free.push(i); });
-  const spots = free.map(i => [LAYOUT[i][0], LAYOUT[i][1]]);
+  LAY.forEach((p, i) => { if (!FIXED_PLOTS.includes(p[0] + ',' + p[1])) free.push(i); });
+  const spots = free.map(i => [LAY[i][0], LAY[i][1]]);
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = spots[i]; spots[i] = spots[j]; spots[j] = t; }
   free.forEach((i, k) => { plan[i] = { px: spots[k][0], pz: spots[k][1], mx: r() < 0.5, mz: r() < 0.5 }; });
   return plan;
@@ -190,21 +215,29 @@ function placeCity(n) {
 }
 
 function resetCity() {
-  placeCity(typeof cityNum === 'number' ? cityNum : 1);
+  const n = typeof cityNum === 'number' ? cityNum : 1;
+  if (themeOf(n) !== CITY.theme) buildCity(themeOf(n));
+  placeCity(n);
   CITY.colH.fill(0);
   burning.length = 0; settleList.length = 0;
   G.destroyed = 0; G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;
   G.accX = G.accY = G.accZ = 0; G.fireClock = 0; G.shake = 0; G.freeze = 0; G.noSettle = false;
   for (const b of CITY.buildings) {
-    b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0;
+    b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0; b.hangFell = false; b.said = false;
+    // the city's own colours (cities.js): tint picks one for the building; plain is a wall in that colour, painted, not brick
+    const own = CITY.T.tint ? CITY.T.tint(b, rng) : null;
     const pal = b.key === 'SHOP' ? SHOP_TINTS : b.key === 'CHURCH' ? STONE_TINTS : b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
-    b.tint = pal[Math.floor(rng() * pal.length)];
+    const pick = pal[Math.floor(rng() * pal.length)];
+    b.tint = own && own.c ? own.c : pick;
     for (const bl of b.blocks) {
       const base = bl.mat === 1 ? WOOD_TINTS : bl.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
-      const t = bl.mat === b.mat ? b.tint : base[0];
-      const sh = 0.92 + 0.16 * rng();
+      const t = bl.paint || (bl.mat === b.mat ? b.tint : base[0]);
+      const sh = bl.paint ? 0.96 + 0.08 * rng() : 0.92 + 0.16 * rng();
       bl.alive = 1; bl.hp = MAT_HP[bl.mat]; bl.burn = 0; bl.heat = 0; bl.shade = sh; bl.frozen = false;
       bl.tr = t[0] * sh; bl.tg = t[1] * sh; bl.tb = t[2] * sh; bl.seed = rng();
+      // below zero the shader paints the wall in its tint: down to -0.5 with windows, below that smooth stone
+      if (bl.paint) bl.seed = bl.paint[3] ? -(0.05 + 0.4 * bl.seed) : -(0.55 + 0.4 * bl.seed);
+      else if (own && own.plain && bl.mat === b.mat) bl.seed = -(0.05 + 0.4 * bl.seed);
       CITY.colH[bl.col]++;
       writeBlock(bl);
     }
@@ -274,6 +307,11 @@ function settleColumns() {
       if (!bl) break;   // the top of a shaped building's column
       if (!bl.alive) { if (gapY < 0) gapY = iy; }
       else if (gapY >= 0) killBlock(bl, 'fall', 0, 0, 0, 0.10 + (iy - gapY) * 0.06 + vrng() * 0.12);
+    }
+    if (b.hang.length && !b.hangFell) {   // an arch, a deck, the arms of a statue: down when half its legs are gone
+      let up = 0;
+      for (const bl of b.blocks) if (bl.alive && b.grid[bl.iz * b.nx + bl.ix]) up++;
+      if (up <= b.legs * 0.5) { b.hangFell = true; for (const bl of b.hang) if (bl.alive) killBlock(bl, 'fall', 0, 0, 0, 0.08 + bl.iy * 0.03 + vrng() * 0.15); }
     }
   }
   G.noSettle = false;

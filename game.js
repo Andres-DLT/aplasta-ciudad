@@ -110,6 +110,7 @@ function resetRun() {
   SHARED.uBlackAmt.value = 0;
   applyTimeOfDay(nightStart ? 1 : 0, 0);
   if (PL.n > 1) setupPlayers();
+  if (CITY.T && CITY.T.name) showBanner(CITY.T.name, 2.6, '#ffd34a');   // a real city says its name as the round starts
 }
 function newState() { // what tests read: small, plain and JSON-safe
   applyPerks();
@@ -405,12 +406,17 @@ function onBuildingDown(b) {
   }
   if (b.main) {
     HX.blackT = 0.9; SHARED.uBlack.value.set(b.cx, b.cz, 56); G.shake = 1;
-    showBanner('¡CAYÓ LA TORRE DEL PUERTO! SE APAGAN LAS LUCES', 3.4, '#ffd34a');
+    showBanner('¡CAYÓ ' + (b.name || 'LA TORRE DEL PUERTO').toUpperCase() + '! SE APAGAN LAS LUCES', 3.4, '#ffd34a');
     sfx('boom', 1); rumble(1, 260);
   }
 }
 function updateBuildings(dt) {
   for (const b of CITY.buildings) {
+    if (b.mon && !b.main && !b.said && b.crown.every(bl => !bl.alive)) {   // a monument of a real city (cities.js): down once its top is
+      b.said = true; G.shake = Math.max(G.shake, 0.8);
+      showBanner('¡DERRIBASTE ' + b.name.toUpperCase() + '!', 3.0, '#ffd34a');
+      sfx('boom', 0.8); rumble(0.8, 200);
+    }
     if (b.done) continue;
     if (b.alive === 0) { b.done = true; onBuildingDown(b); continue; }
     if (b.crumble >= 0) {
