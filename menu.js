@@ -81,6 +81,7 @@ function titleItems() {
     y = soundRows(L, y);
     y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
+    y = fullRow(L, y, row, false);   // pads.js
     if (canInstall()) y = row(L, y, 'install', 'INSTALAR EL JUEGO', '', installGame);
     if (campProgress()) {
       const asking = uiT - UI.askT < 3;
@@ -94,7 +95,7 @@ function titleItems() {
   }
   if (UI.scr === 'net') return netIntroItems(L, row, PY + 4);     // online (net.js): before a room, and the room itself
   if (UI.scr === 'lobby') return netItems(L, row, PY + 4);
-  if (UI.scr === 'controls' || UI.scr === 'records') {
+  if (UI.scr === 'controls' || UI.scr === 'records' || UI.scr === 'home') {
     L.push({ id: 'back', t: 'btn', label: 'VOLVER', x: (RW - 80) / 2, y: 190, w: 80, h: 20, act: goBack });
     return L;
   }
@@ -119,6 +120,7 @@ function pauseItems() {
   y = row(L, y, 'again', inCamp() ? 'REINTENTAR NIVEL' : 'REINICIAR CIUDAD', '', () => { reset(); scene = 'play'; });
   y = soundRows(L, y);
   y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
+  if (inputMode === 'touch') y = fullRow(L, y, row, true);   // pads.js
   row(L, y, 'menu', 'MENÚ PRINCIPAL', '', toTitle);
   return L;
 }
@@ -153,7 +155,7 @@ function buildItems() {
 // ---- the pointer: the mouse and fingers, in the picture's own pixels ------------------------------------------------
 function ptrAt(e) {
   const r = stage.getBoundingClientRect();
-  return [(e.clientX - r.left) / r.width * RW, (e.clientY - r.top) / r.height * RH];
+  return [(e.clientX - r.left) / r.width * VIEWW - SAFE_L, (e.clientY - r.top) / r.height * RH];   // the HUD's units (its box may sit inside a wider picture)
 }
 function itemAt(x, y) {
   for (let i = 0; i < UI.items.length; i++) { const it = UI.items[i]; if (it.t !== 'text' && x >= it.x - 2 && x < it.x + it.w + 2 && y >= it.y - 1 && y < it.y + it.h + 1) return i; }

@@ -72,6 +72,9 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **El sonido:** cada monstruo tiene su propio rugido, sus pisadas y el sonido de su especial (llama, vapor, lava, agua, electricidad, el zumbido del escarabajo, aire helado). Los golpes, derrumbes y explosiones tienen capas (el crujido, el golpe grave, los escombros que siguen cayendo) y un eco de ciudad. Lo que pasa lejos se oye más bajo y apagado, y a la izquierda o a la derecha según dónde está; en dos jugadores, lo que pasa junto al jugador 1 suena a la izquierda y junto al jugador 2 a la derecha. Se oyen los coches aplastados (a veces con su alarma), los cláxones, los árboles, los hidrantes, el viento, una sirena lejana y el fuego que crece con los incendios.
 - Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
 - Se puede instalar en la pantalla de inicio del teléfono o en la computadora, y después se juega sin internet.
+- En el teléfono se ve a la resolución real de la pantalla (3x en iPhone) y baja la calidad sola solo si el teléfono no alcanza, para volver a subirla cuando puede. Las letras y el marcador siempre se dibujan al tamaño de la pantalla.
+- Con el teléfono en horizontal, la imagen llena la pantalla de orilla a orilla, también detrás del notch, y el marcador y los botones se quedan dentro de la zona segura. Los botones táctiles son más chicos y van en las esquinas. En vertical, un aviso sugiere girar el teléfono.
+- AJUSTES tiene PANTALLA COMPLETA: en Android y en la computadora la activa (y en el teléfono la deja en horizontal); en iPhone explica cómo agregar el juego a la pantalla de inicio, que es la forma de verlo sin barras en Safari.
 
 ## Cómo está hecho
 

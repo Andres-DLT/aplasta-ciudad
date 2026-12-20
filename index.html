@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Aplasta Ciudad</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -64,6 +64,8 @@
   /* the styles that draw at the screen's own size: a smooth picture, no scanlines */
   #stage.hires canvas { image-rendering: auto; }
   #stage.hires::after { background: none; }
+  /* a phone held sideways: the picture from edge to edge, behind the notch too; the HUD keeps clear of it */
+  body #stage.wide { box-shadow: none; }
   /* the watercolour style: a sheet of paper on a painter's table, and paper buttons with ink */
   body.paint { background: radial-gradient(ellipse 80% 70% at 50% 45%, #efe4cf 0%, #e2d2b6 60%, #cdb894 100%); }
   body.paint::before { display: none; }
@@ -113,7 +115,6 @@
 const params = new URLSearchParams(location.search);
 const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.walkSpeed is CONFIG.walkSpeed.value
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
-const W = RW, H = RH;           // logical size: the PS1 picture, scaled up by whole numbers
 const PIXEL = true;             // whole-number scale, no smoothing
 const TITLE = 'Aplasta Ciudad';
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // tests may inject one
@@ -131,37 +132,89 @@ const events = []; // window.game.events: the loop steps (act, result, reward) a
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('game');
 const hudCanvas = document.getElementById('hud');
-hudCanvas.width = W; hudCanvas.height = H;
+hudCanvas.width = RW; hudCanvas.height = RH;
 const hud = hudCanvas.getContext('2d');
 hud.imageSmoothingEnabled = false;
 let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(1);
-  renderer.setSize(W, H, false);
+  renderer.setSize(RW, RH, false);
   renderer.setClearColor(0x000000, 1);
 } catch (e) { renderer = null; }
-function fit() { // whole-number scale when it nearly fills the window (sharp, even pixels); otherwise fill it
-  const m = Math.max(10, Math.min(28, Math.floor(Math.min(innerWidth, innerHeight) * 0.03)));
+// The notch and the rounded corners: where the page may draw but should not put words or buttons (CSS px: left,
+// right, top, bottom). ?safe=47,47,0,21 stands in for a phone's in tests.
+const SAFE_TEST = (params.get('safe') || '').split(',').map(Number);
+let safeProbe = null;
+function safeInsets() {
+  if (SAFE_TEST.length === 4 && SAFE_TEST.every(n => n >= 0)) return SAFE_TEST;
+  if (!safeProbe) {
+    safeProbe = document.createElement('div');
+    safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(safeProbe);
+  }
+  const c = getComputedStyle(safeProbe);
+  return [c.paddingLeft, c.paddingRight, c.paddingTop, c.paddingBottom].map(v => parseFloat(v) || 0);
+}
+// A phone or tablet held sideways, in a smooth style: the picture fills the screen from edge to edge, as wide as the
+// screen is (up to 2.4 : 1); l and r: how far the notch reaches into it, in units.
+const WIDE = { on: false, l: 0, r: 0 };
+function fit() {
+  const touch = document.body.classList.contains('touch');
   // touch controls on a tall screen: the picture sits higher, the stick and buttons get the space below it
-  const tall = document.body.classList.contains('touch') && innerHeight > innerWidth * 1.15;
+  const tall = touch && innerHeight > innerWidth * 1.15;
   const menu = !['play', undefined].includes(document.body.dataset.scene); // in the menus the big buttons go under the picture (menu.js)
-  const room = tall ? (menu ? innerHeight * 0.58 : Math.min(250, innerHeight * 0.4)) : 0;
-  const f = Math.min((innerWidth - 2 * m) / W, (innerHeight - 2 * m - room) / H);
-  let k = Math.floor(f);
-  if (f < 1) k = Math.max(0.5, Math.min(1, innerWidth / W, innerHeight / H)); // a small screen: drop the margin first
-  else if (k < f * 0.85 || HIRES) k = f;   // a smooth style needs no whole-number scale
-  const sw = Math.floor(W * k), sh = Math.floor(H * k);
+  WIDE.on = HIRES && touch && innerWidth > innerHeight;
+  let k, sw, sh, left, top;
+  if (WIDE.on) {
+    k = Math.min(innerHeight / RH, innerWidth / 384);   // narrower than 16:9 (a tablet): a band above and below instead
+    sh = Math.round(RH * k);
+    sw = Math.round(Math.min(Math.max(384, innerWidth / k), RH * 2.4) * k);
+    VIEWW = sw / k;
+    left = Math.floor((innerWidth - sw) / 2); top = Math.floor((innerHeight - sh) / 2);
+    const ins = safeInsets();
+    WIDE.l = Math.max(0, ins[0] - left) / k; WIDE.r = Math.max(0, ins[1] - (innerWidth - left - sw)) / k;
+  } else {
+    VIEWW = 384; WIDE.l = WIDE.r = 0;
+    const m = Math.max(10, Math.min(28, Math.floor(Math.min(innerWidth, innerHeight) * 0.03)));
+    const room = tall ? (menu ? innerHeight * 0.58 : Math.min(250, innerHeight * 0.4)) : 0;
+    const f = Math.min((innerWidth - 2 * m) / RW0, (innerHeight - 2 * m - room) / RH);
+    k = Math.floor(f);
+    if (f < 1) k = Math.max(0.5, Math.min(1, innerWidth / RW0, innerHeight / RH)); // a small screen: drop the margin first
+    else if (k < f * 0.85 || HIRES) k = f;   // a smooth style needs no whole-number scale
+    sw = Math.floor(RW0 * k); sh = Math.floor(RH * k);
+    left = Math.max(0, Math.floor((innerWidth - sw) / 2));
+    top = Math.max(0, Math.floor((innerHeight - room - sh) / 2));
+  }
   stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
-  stage.style.left = Math.max(0, Math.floor((innerWidth - sw) / 2)) + 'px';
-  stage.style.top = Math.max(0, Math.floor((innerHeight - room - sh) / 2)) + 'px';
+  stage.style.left = left + 'px'; stage.style.top = top + 'px';
   stage.style.setProperty('--k', k + 'px');
+  const bs = document.body.style, ins = safeInsets();   // what the touch controls line up with (pads.js), in CSS px
+  bs.setProperty('--u', k + 'px'); bs.setProperty('--stop', top + 'px'); bs.setProperty('--sbot', (top + sh) + 'px');
+  ['--sl', '--sr', '--st', '--sb'].forEach((v, i) => bs.setProperty(v, ins[i] + 'px'));
+  document.body.classList.toggle('tall', tall);
   stage.classList.toggle('k1', k < 2);
   stage.classList.toggle('hires', HIRES);
+  stage.classList.toggle('wide', WIDE.on);
+  document.body.classList.toggle('wide', WIDE.on);
+  if (camera) { camera.aspect = VIEWW / RH; camera.updateProjectionMatrix(); }
+  hudBox(true);   // the next step or frame sets the box for its own scene
   styleResize(sw, sh);
 }
+const RW0 = 384;   // the HUD's own width: the menus are laid out on it
+// The HUD's box inside the picture. In play, from one edge of the notch to the other, so the bars and the score
+// reach the corners; the menus and the screens over the round keep their 384-wide layout, centred.
+function hudBox(menu) {
+  if (!WIDE.on) { RW = RW0; SAFE_L = 0; return; }
+  const free = VIEWW - WIDE.l - WIDE.r;
+  if (menu || free < RW0) { RW = RW0; SAFE_L = Math.min(Math.max((VIEWW - RW0) / 2, WIDE.l), Math.max(0, VIEWW - WIDE.r - RW0)); }
+  else { RW = free; SAFE_L = WIDE.l; }
+}
+// Lifting the phone to sideways and back: Safari reports the new size a moment after the turn.
+addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 500); });
 addEventListener('resize', fit); fit();
-function hudClear() { hud.setTransform(VK, 0, 0, VK, 0, 0); hud.clearRect(0, 0, W, H); }   // the HUD draws in 384 x 216 units at any size
+function hudClear(menu) { hud.setTransform(1, 0, 0, 1, 0, 0); hud.clearRect(0, 0, hudCanvas.width, hudCanvas.height); hudXform(menu); }
+function hudXform(menu) { hudBox(menu); hud.setTransform(HK, 0, 0, HK, SAFE_L * HK, 0); }   // the HUD draws in units (its box RW x 216) at the screen's own sharpness
 
 // ---- Input: keys by position (event.code), OS key repeat ignored ------------------------
 const down = new Set(), hit = new Set();
@@ -252,7 +305,7 @@ function reset(fresh) { // fresh: a new city; otherwise the same one again (the 
 const scenes = {
   figures: {
     update(dt) { state.t += dt; },
-    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } drawFigures(); },
+    draw() { hudClear(true); if (!renderer) { drawNoGL(); return; } drawFigures(); },
   },
   title: { // menu.js: JUGAR, MODO, MONSTRUO, CIELO, CIUDAD, AJUSTES; the keys below are shortcuts
     update() {
@@ -265,11 +318,11 @@ const scenes = {
       if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
       menuStep();
     },
-    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } titleCamera(); renderWorld(false); drawTitleHud(); },
+    draw() { hudClear(true); if (!renderer) { drawNoGL(); return; } titleCamera(); renderWorld(false); drawTitleHud(); },
   },
   play: {
     update(dt) { updatePlay(dt); },
-    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } if (PL.n > 1 && NET.on && NET.L) { renderNet(); drawHudNet(); } else if (PL.n > 1) { renderSplit(); drawHud2(); } else { renderWorld(true); drawPlayHud(); } },
+    draw() { hudClear(false); if (!renderer) { drawNoGL(); return; } if (PL.n > 1 && NET.on && NET.L) { renderNet(); drawHudNet(); } else if (PL.n > 1) { renderSplit(); drawHud2(); } else { renderWorld(true); drawPlayHud(); } },
   },
   pause: {
     update() {
@@ -279,7 +332,7 @@ const scenes = {
       if (pressed('KeyR') && !NET.lock) { reset(); scene = 'play'; return; }
       menuStep();   // menu.js: SEGUIR, REINICIAR, SONIDO, CÁMARA, MENÚ PRINCIPAL; Escape goes back to play
     },
-    draw() { scenes.play.draw(); if (renderer) drawPauseHud(); },
+    draw() { scenes.play.draw(); hudXform(true); if (renderer) drawPauseHud(); },
   },
   over: {
     update(dt) {
@@ -290,7 +343,7 @@ const scenes = {
       }
       menuStep();   // menu.js: the buttons under the figures
     },
-    draw() { scenes.play.draw(); if (renderer) drawOverHud(); },
+    draw() { scenes.play.draw(); hudXform(true); if (renderer) drawOverHud(); },
   },
   results: {
     update(dt) {
@@ -301,11 +354,11 @@ const scenes = {
       }
       menuStep();
     },
-    draw() { scenes.play.draw(); if (renderer) drawResultsHud(); },
+    draw() { scenes.play.draw(); hudXform(true); if (renderer) drawResultsHud(); },
   },
   perk: { // between campaign levels: pick one of three powers (menu.js: arrows, click or tap a card)
     update(dt) { ambience(false, false); endScreenTick(dt); menuStep(); },
-    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } renderWorld(true); drawPerkHud(); },
+    draw() { hudClear(true); if (!renderer) { drawNoGL(); return; } renderWorld(true); drawPerkHud(); },
   },
 };
 
@@ -319,6 +372,7 @@ function step() { // false: online, the other phone's keys for this step are not
     if (!netBeforeStep()) return false;              // wait, keeping what was pressed
   }
   uiT += STEP;
+  hudBox(scene !== 'play');   // the menus lay out on their own box
   if (net) { detOn(); seed = NET.rs[0]; vseed = NET.rs[1]; if (NET.trace) { NET.tr = []; NET.trace.set(NET.L.f, { s: vseed, c: NET.tr }); NET.trace.delete(NET.L.f - 400); } }   // the random numbers as the last step left them, whatever ran in between
   try { scenes[scene].update(STEP); } finally { if (net) { detOff(); NET.rs[0] = seed; NET.rs[1] = vseed; } }
   if (net) netAfterStep();

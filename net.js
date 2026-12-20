@@ -562,7 +562,7 @@ function drawHudNet() {
   if (me.M.dead && !vs) text5(g, 'VUELVES EN ' + Math.max(0, Math.ceil(6 - me.M.deadT)), RW / 2, 100, PCOL[me.idx], { align: 'center', scale: 1 });
   if (oth.M.dead && !vs) text5(g, 'TU AMIGO VUELVE EN ' + Math.max(0, Math.ceil(6 - oth.M.deadT)), RW / 2, 112, PCOL[oth.idx], { align: 'center' });
   const hurt = me.M.hurtFx || 0;
-  if (hurt > 0) { g.fillStyle = 'rgba(255,30,10,' + clamp(hurt * 1.6, 0, 0.5).toFixed(2) + ')'; g.fillRect(0, 0, RW, 3); g.fillRect(0, RH - 3, RW, 3); g.fillRect(0, 0, 3, RH); g.fillRect(RW - 3, 0, 3, RH); me.M.hurtFx = Math.max(0, hurt - STEP); }
+  if (hurt > 0) { g.fillStyle = 'rgba(255,30,10,' + clamp(hurt * 1.6, 0, 0.5).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, 3); g.fillRect(-SAFE_L, RH - 3, VIEWW, 3); g.fillRect(-SAFE_L, 0, 3, RH); g.fillRect(VIEWW - SAFE_L - 3, 0, 3, RH); me.M.hurtFx = Math.max(0, hurt - STEP); }
   const w = RW / 2;
   if (vs) {
     const R = PL.round;
