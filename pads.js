@@ -36,8 +36,9 @@ function pollPads() {
     if (touchOn && (was === 'play') !== (scene === 'play') && typeof fit === 'function') fit();   // an upright phone: room for the stick in play, for the menu buttons outside it
   }
   if (touchOn) {
-    const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(M && M.ray >= 100));
-    const k = document.getElementById('spbtn'), nm = MK().spName; if (k && k.textContent !== nm) { k.textContent = nm; k.setAttribute('aria-label', nm); }
+    const own = NET.on && PL.n > 1 && PL.list.length ? ownP() : null, om = own ? own.M : M;
+    const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(om && om.ray >= 100));
+    const k = document.getElementById('spbtn'), nm = own ? MON[own.kind].spName : MK().spName; if (k && k.textContent !== nm) { k.textContent = nm; k.setAttribute('aria-label', nm); }
   }
   if (typeof syncTouchList === 'function') syncTouchList();   // menu.js: big buttons under the picture on an upright phone
   padWant.clear();
@@ -50,7 +51,7 @@ function pollPads() {
     if (!p) p = q;
   }
   PADS.length = n;
-  if (p && typeof twoP === 'function' && twoP() && scene === 'play') {   // two players: each controller moves its own monster
+  if (p && typeof twoP === 'function' && twoP() && scene === 'play' && !NET.on) {   // two players: each controller moves its own monster
     for (const pd of PADS) for (const c of pd.down) if (c === 'KeyP' || c === 'Enter') padWant.add(c);
     if (padWant.size) inputMode = 'pad';
     lastPad = p;
@@ -199,7 +200,7 @@ function enableTouch() {
   addEventListener('pointermove', e => {
     if (e.pointerId !== cid) return;
     const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
-    if (scene === 'play') { cam.yaw -= dx * 0.008; cam.pitch = Math.max(0.12, Math.min(1.25, cam.pitch + dy * 0.006)); }
+    if (scene === 'play') camNudge(dx * 0.008, dy * 0.006);
   });
   const cend = e => { if (e.pointerId === cid) cid = null; };
   addEventListener('pointerup', cend); addEventListener('pointercancel', cend);

@@ -171,22 +171,29 @@ function writeProp(p) {
   const t = m.geometry.attributes.aTint.array, k = p.slot * 4;
   t[k] = p.tint[0]; t[k + 1] = p.tint[1]; t[k + 2] = p.tint[2]; t[k + 3] = 0.5;
 }
-// once per drawing: a piece whose block has gone breaks up; masts blink, neon signs glow at night
-function syncProps() {
+// a piece whose block has gone breaks up: once per drawing, or online once per step (net.js), where the debris it
+// throws must come out the same on both phones
+function breakProps() {
   if (!PROPS.ready) return;
-  const dirty = { box: false, roof: false, tank: false, spire: false };
-  const night = SHARED.uNight.value, blinkOn = Math.floor(uiT * 1.6) % 2 === 0;
   for (const p of PROPS.list) {
     if (!p.alive) continue;
     let ok = true;
     for (const s of p.sup) if (!s || !s.alive) { ok = false; break; }
-    if (!ok) {
-      p.alive = false; writeProp(p); dirty[p.kind] = true;
-      const n = p.kind === 'roof' ? 6 : p.kind === 'tank' ? 4 : 1;
-      for (let i = 0; i < n; i++) spawnPiece(p.x + vspread(p.sx / 3), p.y + 0.6, p.z + vspread(p.sz / 3), vspread(6), vrand(4, 10), vspread(6), vrand(0.5, 1.1) * Math.min(1.6, Math.max(0.5, p.sx / 2)), p.tint[0], p.tint[1], p.tint[2], 0);
-      if (p.neon) fxSparks(p.x, p.y + 1, p.z, 8, 10);
-      continue;
-    }
+    if (ok) continue;
+    p.alive = false; writeProp(p); PROPS[p.kind].instanceMatrix.needsUpdate = true;
+    const n = p.kind === 'roof' ? 6 : p.kind === 'tank' ? 4 : 1;
+    for (let i = 0; i < n; i++) spawnPiece(p.x + vspread(p.sx / 3), p.y + 0.6, p.z + vspread(p.sz / 3), vspread(6), vrand(4, 10), vspread(6), vrand(0.5, 1.1) * Math.min(1.6, Math.max(0.5, p.sx / 2)), p.tint[0], p.tint[1], p.tint[2], 0);
+    if (p.neon) fxSparks(p.x, p.y + 1, p.z, 8, 10);
+  }
+}
+// once per drawing: masts blink, neon signs glow at night
+function syncProps() {
+  if (!PROPS.ready) return;
+  if (!(typeof NET !== 'undefined' && NET.lock)) breakProps();
+  const dirty = { box: false, roof: false, tank: false, spire: false };
+  const night = SHARED.uNight.value, blinkOn = Math.floor(uiT * 1.6) % 2 === 0;
+  for (const p of PROPS.list) {
+    if (!p.alive) continue;
     if (p.blink && blinkOn) fxNow('glow', p.x, p.y + p.sy + 0.1, p.z, 0.55 + 0.5 * night, 1.0, 0.15, 0.1, 1, 0.5 + 0.8 * night);
     if (p.neon && p.sup[0].b.power === 2) { // the sign lights up as night falls, and goes out with the building's power
       const k = 0.35 + 0.65 * night, f = 0.9 + 0.1 * Math.sin(uiT * 23 + p.x);

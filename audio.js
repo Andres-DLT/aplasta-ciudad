@@ -313,8 +313,10 @@ const GLOBAL = new Set(['siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok',
 function placeOf(name) { // { gain, pan, lp } for the sound being built
   const out = { gain: 1, pan: 0, lp: 0 };
   if (GLOBAL.has(name) || typeof M === 'undefined' || !M) return out;
-  const two = typeof PL !== 'undefined' && PL.n > 1;
-  const pos = SND.pos;
+  const online = typeof NET !== 'undefined' && NET.on && NET.L && PL.n > 1 && PL.list.length > 1;   // online: heard from this phone's own monster
+  const two = !online && typeof PL !== 'undefined' && PL.n > 1;
+  let pos = SND.pos;
+  if (online && !pos && M !== ownP().M) pos = { x: M.x, z: M.z };   // the other monster's roar and steps come from where it is
   if (!pos) { // the monster's own sounds: centred, or on its half of the screen
     if (two) { const i = PL.list.findIndex(p => p.M === M); if (i >= 0) out.pan = i === 0 ? -0.45 : 0.45; }
     return out;
@@ -324,9 +326,10 @@ function placeOf(name) { // { gain, pan, lp } for the sound being built
     const d0 = Math.hypot(PL.list[0].M.x - pos.x, PL.list[0].M.z - pos.z), d1 = Math.hypot(PL.list[1].M.x - pos.x, PL.list[1].M.z - pos.z);
     d = Math.min(d0, d1); pan = 0.6 * (d0 - d1) / (d0 + d1 + 1);
   } else {
-    const lx = M.x, lz = M.z;                      // listen at the monster, look along the camera
+    const me = online ? ownP() : null, LM = me ? me.M : M, C = me && M !== me.M && me.cam.look ? me.cam : cam;
+    const lx = LM.x, lz = LM.z;                    // listen at the monster, look along the camera
     d = Math.hypot(pos.x - lx, pos.z - lz);
-    let fx = cam.look[0] - cam.pos[0], fz = cam.look[2] - cam.pos[2]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    let fx = C.look[0] - C.pos[0], fz = C.look[2] - C.pos[2]; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
     const rx = -fz, rz = fx, sx = (pos.x - lx) / (d || 1), sz = (pos.z - lz) / (d || 1);
     pan = (sx * rx + sz * rz) * Math.min(1, d / 14) * 0.85;
   }
@@ -540,7 +543,7 @@ function ambience(playing, breathing) {
     A.bog.gain.setTargetAtTime(B.tone ? 0.05 * on : 0, t, tc);
     if (A.bp) {
       let pan = 0;
-      if (typeof PL !== 'undefined' && PL.n > 1) { const a = PL.list[0].M.breathing, b = PL.list[1].M.breathing; pan = a && !b ? -0.45 : b && !a ? 0.45 : 0; }
+      if (typeof PL !== 'undefined' && PL.n > 1 && !(typeof NET !== 'undefined' && NET.on)) { const a = PL.list[0].M.breathing, b = PL.list[1].M.breathing; pan = a && !b ? -0.45 : b && !a ? 0.45 : 0; }
       A.bp.pan.setTargetAtTime(pan, t, 0.05);
     }
   } catch (e) { SND.errors = (SND.errors || 0) + 1; SND.lastError = 'ambience: ' + e; }

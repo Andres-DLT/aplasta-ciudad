@@ -82,6 +82,7 @@
 <body>
 <div id="stage"><canvas id="game"></canvas><canvas id="hud"></canvas></div>
 <script src="vendor/three.js"></script>
+<script src="detmath.js"></script>
 <script src="config.js"></script>
 <script src="style.js"></script>
 <script src="ps1.js"></script>
@@ -102,6 +103,7 @@
 <script src="audio.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
+<script src="net.js"></script>
 <script>
 'use strict';
 // Test hooks: the fixed step, the clock, window.game, the play and figures
@@ -175,10 +177,10 @@ addEventListener('pointerdown', () => startAudio());
 addEventListener('blur', () => { down.clear(); kbDown.clear(); virtDown.clear(); autoPause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 function autoPause() { // another tab or window: the round waits in the pause menu instead of going on without the player
-  if (typeof scene !== 'undefined' && scene === 'play' && state && !state.ending && !MANUAL) scene = 'pause';
+  if (typeof scene !== 'undefined' && scene === 'play' && state && !state.ending && !MANUAL) { scene = 'pause'; if (NET.lock) netSend({ t: 'pause', on: true }, 'ctl'); }
 }
 addEventListener('mousemove', e => { // the mouse turns the camera while a button is held
-  if (e.buttons & 1) { cam.yaw -= (e.movementX || 0) * 0.006; cam.pitch = Math.max(0.12, Math.min(1.25, cam.pitch + (e.movementY || 0) * 0.005)); }
+  if (e.buttons & 1) camNudge((e.movementX || 0) * 0.006, (e.movementY || 0) * 0.005);
 });
 
 // ---- Audio: audio.js (started on the first key or touch; M turns it all off)
@@ -267,14 +269,14 @@ const scenes = {
   },
   play: {
     update(dt) { updatePlay(dt); },
-    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } if (PL.n > 1) { renderSplit(); drawHud2(); } else { renderWorld(true); drawPlayHud(); } },
+    draw() { hudClear(); if (!renderer) { drawNoGL(); return; } if (PL.n > 1 && NET.on && NET.L) { renderNet(); drawHudNet(); } else if (PL.n > 1) { renderSplit(); drawHud2(); } else { renderWorld(true); drawPlayHud(); } },
   },
   pause: {
     update() {
       ambience(false, false);
-      if (pressed('KeyP')) { scene = 'play'; return; }
+      if (pressed('KeyP')) { if (NET.lock) netResume(); else scene = 'play'; return; }
       if (pressed('KeyV')) toggleCalm();
-      if (pressed('KeyR')) { reset(); scene = 'play'; return; }
+      if (pressed('KeyR') && !NET.lock) { reset(); scene = 'play'; return; }
       menuStep();   // menu.js: SEGUIR, REINICIAR, SONIDO, CÁMARA, MENÚ PRINCIPAL; Escape goes back to play
     },
     draw() { scenes.play.draw(); if (renderer) drawPauseHud(); },
@@ -282,7 +284,7 @@ const scenes = {
   over: {
     update(dt) {
       ambience(false, false); endScreenTick(dt);
-      if (uiT >= UI.lockT && UI.scene === scene) {
+      if (uiT >= UI.lockT && UI.scene === scene && !NET.on) {
         if (pressed('KeyR')) { reset(); scene = 'play'; return; }
         if (pressed('KeyN') && !inCamp() && mode !== 'daily') { reset(true); scene = 'play'; return; }
       }
@@ -293,7 +295,7 @@ const scenes = {
   results: {
     update(dt) {
       ambience(false, false); endScreenTick(dt);
-      if (uiT >= UI.lockT && UI.scene === scene && !inCamp()) {
+      if (uiT >= UI.lockT && UI.scene === scene && !inCamp() && !NET.on) {
         if (pressed('KeyR')) { reset(); scene = 'play'; return; }
         if (pressed('KeyN') && mode !== 'daily') { reset(true); scene = 'play'; return; }
       }
@@ -308,22 +310,36 @@ const scenes = {
 };
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------
-function step() {
+function step() { // false: online, the other phone's keys for this step are not in yet (net.js)
   pollPads();                    // pads.js: a game controller and the touch controls feed the same keys
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  const net = NET.lock && scene === 'play';
+  if (net) {
+    if (netLocal()) { hit.clear(); return true; }   // pause or the calm camera: this phone only
+    if (!netBeforeStep()) return false;              // wait, keeping what was pressed
+  }
   uiT += STEP;
-  scenes[scene].update(STEP); hit.clear();
+  if (net) { detOn(); seed = NET.rs[0]; vseed = NET.rs[1]; if (NET.trace) { NET.tr = []; NET.trace.set(NET.L.f, { s: vseed, c: NET.tr }); NET.trace.delete(NET.L.f - 400); } }   // the random numbers as the last step left them, whatever ran in between
+  try { scenes[scene].update(STEP); } finally { if (net) { detOff(); NET.rs[0] = seed; NET.rs[1] = vseed; } }
+  if (net) netAfterStep();
+  hit.clear();
+  return true;
 }
 let last, acc = 0, ALPHA = 1; // ALPHA: how far the frame is between the last two steps
 function tick() {
   const now = clock.now();
   acc += Math.min(now - last, 0.25); last = now; // a stall never fast-forwards the game
-  while (acc >= STEP) { step(); acc -= STEP; }
-  ALPHA = acc / STEP; // draw between steps, so the view never judders
+  if (NET.lock && netBehind() > 2) acc += STEP;   // online and behind the other phone: one step more to catch up
+  while (acc >= STEP) { if (!step()) { acc = Math.min(acc, STEP * 1.5); break; } acc -= STEP; }
+  ALPHA = Math.min(1, acc / STEP); // draw between steps, so the view never judders
   musicTick();   // music.js: schedules the next notes ahead of time
   drawFrame();
 }
-function drawFrame() { scenes[scene].draw(); }
+function drawFrame() { // online the drawing must not touch the game's random numbers: both phones' copies stay the same
+  if (!NET.lock) { scenes[scene].draw(); return; }
+  const s0 = seed, v0 = vseed;
+  try { scenes[scene].draw(); } finally { seed = s0; vseed = v0; }
+}
 function frame() { tick(); requestAnimationFrame(frame); }
 // A headless browser on a time budget runs timers but almost no animation frames: a timer
 // ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
@@ -350,6 +366,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 reset();
 makeFavicon();
 scene = params.get('scene') || 'title';
+netBoot();   // net.js: the game opened from a room's link joins that room
 if (params.get('touch') === '1') enableTouch(); // to see the touch controls without a touch screen
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();

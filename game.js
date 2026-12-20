@@ -538,9 +538,11 @@ function endScreenTick(dt) {
 }
 function splashes(x, z, n) { fxSplash(x, z, n); }
 function updatePlay(dt) {
-  if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
-  if (pressed('KeyR')) { reset(); scene = 'play'; return; }
-  if (pressed('KeyV')) toggleCalm();
+  if (!NET.lock) {   // online these are this phone's own (net.js netLocal), outside the step both phones run
+    if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+    if (pressed('KeyR')) { reset(); scene = 'play'; return; }
+    if (pressed('KeyV')) toggleCalm();
+  }
   if (PL.n > 1) { updatePlay2(dt); return; }   // two players: players.js runs each one, then the world once
   playerPre();
   if (G.freeze > 0) { G.freeze--; playerFrozen(dt); updateParticles(dt * 0.25); return; }   // a heavy hit holds the whole world still
@@ -1065,7 +1067,7 @@ function drawResultsHud() {
   const st = state;
   if (PL.n > 1) { dimAll(0.5);
     const vs = PL.mode === 'vs', w = vs ? PL.round.winner : 0;
-    textFx(hud, vs ? '¡GANA EL JUGADOR ' + (w + 1) + '!' : '¡CIUDAD ARRASADA!', RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });
+    textFx(hud, vs ? (NET.on ? (w === NET.me ? '¡GANASTE!' : '¡GANA TU AMIGO!') : '¡GANA EL JUGADOR ' + (w + 1) + '!') : '¡CIUDAD ARRASADA!', RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });
     statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
       () => vs ? textFx(hud, MON[PL.kinds[0]].tag + ' ' + PL.round.wins[0] + ' - ' + PL.round.wins[1] + ' ' + MON[PL.kinds[1]].tag, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }) : textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' })]);
     endButtons(); return; }

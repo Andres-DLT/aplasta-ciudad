@@ -212,6 +212,9 @@ function fx(name, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, br) {
   const K = FXK[name];
   if (!K || !FXP.ready) return -1;
   const P = FXP.pools[K.pool];
+  // the random looks are drawn first, used or not: a full pool must not change how many numbers a step takes
+  // (online, both phones' steps take the same numbers, whatever each one has on screen)
+  const cell = K.cell + (K.vars > 1 ? Math.floor(vrng() * K.vars) : 0), rot = (K.mode > 2.5 || K.spin) ? vrng() * 6.283 : 0, vr = K.spin * vspread(1), sd = vrng();
   let i = -1;
   for (let k = 0; k < FXN; k++) { const j = (P.next + k) % FXN; if (!P.alive[j]) { i = j; break; } }
   if (i < 0) return -1;
@@ -220,10 +223,10 @@ function fx(name, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, br) {
   P.life[i] = life; P.max[i] = life; P.s0[i] = s0; P.s1[i] = s1;
   if (r === undefined || r < 0) { P.r[i] = K.rgb[0]; P.g[i] = K.rgb[1]; P.b[i] = K.rgb[2]; } else { P.r[i] = r; P.g[i] = g; P.b[i] = b; }
   P.a[i] = K.a; P.br[i] = br === undefined ? K.br : br;
-  P.cell[i] = K.cell + (K.vars > 1 ? Math.floor(vrng() * K.vars) : 0);
-  P.rot[i] = (K.mode > 2.5 || K.spin) ? vrng() * 6.283 : 0; P.vr[i] = K.spin * vspread(1); P.seed[i] = vrng();
+  P.cell[i] = cell; P.rot[i] = rot; P.vr[i] = vr; P.seed[i] = sd;
   return i;
 }
+function fxSkip(name) { const K = FXK[name]; if (!K) return; if (K.vars > 1) vrng(); if (K.mode > 2.5 || K.spin) vrng(); vrng(); vrng(); }   // what fx() takes, without the sprite
 // a sprite for this drawing only (a shot in flight, a glow on the monster): r < 0 keeps the kind's colour
 function fxNow(name, x, y, z, size, r, g, b, a, br, rot) {
   const K = FXK[name];
@@ -240,9 +243,10 @@ function puff(ty, x, y, z, vx, vy, vz, life, s0, s1, r, g, b) {
 }
 let _dustBudget = 0;
 function puffDust(x, y, z, k) {
-  if (_dustBudget <= 0) return;
+  const a = vspread(0.5), b = vspread(0.5), c = vspread(1.5), d = 1 + vrng() * 3, e = vspread(1.5), f = 0.9 + vrng() * 1.0;
+  if (_dustBudget <= 0) { fxSkip('dust'); return; }   // the same numbers taken either way
   _dustBudget--;
-  fx('dust', x + vspread(0.5), y, z + vspread(0.5), vspread(1.5), 1 + vrng() * 3, vspread(1.5), 0.9 + vrng() * 1.0, 1.2 * k, 3.4 * k);
+  fx('dust', x + a, y, z + b, c, d, e, f, 1.2 * k, 3.4 * k);
 }
 function updateParticles(dt) {
   _dustBudget = 70;

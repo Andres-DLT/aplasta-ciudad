@@ -35,6 +35,7 @@ function setMonster(kind) { if (kind !== monKind) cycleMonster(MON_ORDER.indexOf
 function campProgress() { return camp.lvl > 0 || camp.perks.length > 0; }
 function openScr(scr, pick) { UI.from.push([UI.scr, UI.pick, cur() && cur().id]); UI.scr = scr; UI.pick = pick || null; UI.key = ''; sfx('ui_open'); }
 function goBack() {
+  if (UI.scr === 'lobby' && NET.on) netLeave();   // out of the lobby is out of the room (net.js)
   const f = UI.from.pop();
   if (!f) return false;
   UI.scr = f[0]; UI.pick = f[1]; UI.key = ''; UI.want = f[2]; sfx('ui_back');
@@ -91,6 +92,8 @@ function titleItems() {
     row(L, y + 4, 'back', 'VOLVER', '', goBack);
     return L;
   }
+  if (UI.scr === 'net') return netIntroItems(L, row, PY + 4);     // online (net.js): before a room, and the room itself
+  if (UI.scr === 'lobby') return netItems(L, row, PY + 4);
   if (UI.scr === 'controls' || UI.scr === 'records') {
     L.push({ id: 'back', t: 'btn', label: 'VOLVER', x: (RW - 80) / 2, y: 190, w: 80, h: 20, act: goBack });
     return L;
@@ -103,12 +106,14 @@ function titleItems() {
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => openScr('pick', { what: 'mon' }), d => cycleMonster(d));
   if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
   if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', String(cityNum), () => otherCity(1), otherCity);
+  y = row(L, y, 'net', 'JUGAR EN LÍNEA', '', () => openScr('net'), null, { more: true });
   y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
   row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });
   return L;
 }
 function pauseItems() {
   const L = [];
+  if (NET.lock) return netPauseItems(L, row, PY + 33);
   L.push({ id: 'go', t: 'big', label: 'SEGUIR', x: LX, y: PY + 2, w: LW, h: 26, act: () => { scene = 'play'; } });
   let y = PY + 33;
   y = row(L, y, 'again', inCamp() ? 'REINTENTAR NIVEL' : 'REINICIAR CIUDAD', '', () => { reset(); scene = 'play'; });
@@ -123,6 +128,7 @@ function btnRow(labels, y) { // buttons side by side, centred
   return labels.map((b, i) => { const it = { id: b[0], t: 'btn', label: b[1], x, y, w: ws[i], h: 20, act: b[2] }; x += ws[i] + gap; return it; });
 }
 function endItems() {
+  if (NET.on && PL.n > 1) return netEndItems();
   const again = () => { reset(); scene = 'play'; }, fresh = () => { reset(true); scene = 'play'; };
   if (inCamp()) {
     if (scene === 'over') return btnRow([['again', 'REINTENTAR NIVEL ' + (camp.lvl + 1), again], ['menu', 'MENÚ PRINCIPAL', toTitle]], 176);
@@ -222,7 +228,7 @@ function menuStep() {
     return;
   }
   if (ok && it && it.act) { sfx('ui_ok'); it.act(); return; }
-  if (back) { if (scene === 'title') goBack(); else if (scene === 'pause') scene = 'play'; }
+  if (back) { if (scene === 'title') goBack(); else if (scene === 'pause') { if (NET.lock) netResume(); else scene = 'play'; } }
 }
 
 // ---- drawing ---------------------------------------------------------------------------------------------------
@@ -328,6 +334,7 @@ function drawTitleRight(g) {
   panel5(g, x, y, w, h);
   const it = cur(), pk = UI.scr === 'pick' && it && it.opt ? it.opt : null;
   if (UI.scr === 'set') { drawSettingsInfo(g, it ? it.id : '', x, y, w, h); return; }
+  if (UI.scr === 'net' || UI.scr === 'lobby') { drawNetRight(g, x, y, w, h); return; }
   const m = UI.pick && UI.pick.what === 'mode' && pk ? pk : mode;
   drawModeInfo(g, m, x, y, w);
   g.fillStyle = 'rgba(255,170,90,0.25)'; g.fillRect(x + 6, y + 63, w - 12, 1);

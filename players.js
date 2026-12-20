@@ -21,6 +21,7 @@ function savePKinds() { try { localStorage.setItem(P2_KEY, JSON.stringify(PL.kin
 // each player gets the keys of one-player play (KeyW.., KeyJ punch, Space stomp, KeyK special, KeyL beam, arrows camera)
 function playerPads() { const n = PADS.length; return n >= 2 ? [PADS[0], PADS[1]] : n === 1 ? [null, PADS[0]] : [null, null]; }
 function buildInputs() {
+  if (NET.lock) { PL.inp = [netKeys(0), netKeys(1)]; return; }   // online: each player's keys from its own phone (net.js)
   const pads = playerPads();
   PL.inp = [0, 1].map(i => {
     const d = new Set(), h = new Set(), map = PKEYS[i];
@@ -94,7 +95,7 @@ function setupPlayers() {
 function updatePlay2(dt) {
   buildInputs();
   const L = PL.list;
-  for (const p of L) { swapIn(p, true); playerPre(); swapOut(p); }
+  for (const p of L) { swapIn(p, true); if (NET.lock) netCam(p.idx); playerPre(); swapOut(p); }
   if (G.freeze > 0) { G.freeze--; for (const p of L) { swapIn(p, true); playerFrozen(dt); swapOut(p); } updateParticles(dt * 0.25); return; }
   state.t += dt;
   for (const p of L) {
@@ -108,6 +109,7 @@ function updatePlay2(dt) {
   worldStep2(dt);
   swapOut(L[0]);
   aimAt(L[1]); streetTrample(); aimAt(L[0]);
+  if (NET.lock) breakProps();   // online the roofs' pieces fall in the step, the same on both phones
 }
 // the world once for both: like worldStep, with the end of a round for two
 function worldStep2(dt) {
