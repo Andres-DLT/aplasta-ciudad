@@ -97,7 +97,7 @@ const STYLES = {
     post: { outline: 0, bloom: 0.15, bloomThr: 0.9, sat: 0.95, contrast: 0.95, vignette: 0.08, grain: 0, rain: 0, lift: [0.04, 0.03, 0.05], gain: [1.0, 1.0, 1.0] },
   },
 };
-const STYLE = STYLES[new URLSearchParams(location.search).get('style')] || STYLES.ps1;
+const STYLE = STYLES[window.FORCE_STYLE] || STYLES[new URLSearchParams(location.search).get('style')] || STYLES.ps1;   // FORCE_STYLE: a page that sets its own
 const HIRES = !!STYLE.hiRes;
 
 // ---- shadows: the scene's depth seen from the sun, read back by the world shader -------------------------
@@ -343,7 +343,8 @@ function postSetup(w, h) {
 let VW = 384, VH = 216, VK = 1;   // the size of the 3D picture, and how many of its pixels make one HUD pixel
 function styleResize(cssW, cssH) {
   if (!renderer || !HIRES) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const coarse = matchMedia('(pointer: coarse)').matches;   // a phone or tablet: fewer pixels, so it stays fast
+  const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
   let w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
   const cap = Math.min(1, 1920 / w, 1080 / h);
   w = Math.max(RW, Math.round(w * cap)); h = Math.max(RH, Math.round(w * RH / RW));
