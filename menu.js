@@ -39,7 +39,10 @@ function campProgress() { return camp.lvl > 0 || camp.perks.length > 0; }
 function openScr(scr, pick) { UI.from.push([UI.scr, UI.pick, cur() && cur().id]); UI.scr = scr; UI.pick = pick || null; UI.key = ''; sfx('ui_open'); }
 function goBack() {
   if (UI.scr === 'lobby' && NET.on) netLeave();   // out of the lobby is out of the room (net.js)
-  if (UI.scr === 'tele' && TV.on) teleClose();    // out of the TV's lobby is the end of the TV mode (tele.js)
+  if (UI.scr === 'tele' && TV.on) {   // out of the TV's lobby is the end of the TV mode (tele.js); a phone's back button can't do it
+    if (inputMode === 'tele') return false;
+    teleClose();
+  }
   const f = UI.from.pop();
   if (!f) return false;
   UI.scr = f[0]; UI.pick = f[1]; UI.key = ''; UI.want = f[2]; sfx('ui_back');
@@ -128,9 +131,9 @@ const FRIENDS = {
 function friendsItems(L, y) {
   L.push({ t: 'text', label: 'JUEGA CON ALGUIEN MÁS', x: LX, y, w: LW, h: 10 }); y += 12;
   y = row(L, y, 'tele', 'TELE + CELULARES', '', () => { teleOpen(); openScr('tele'); }, null, { more: true });
+  if (document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'SOY EL CONTROL', '', () => { location.href = 'c/'; }, null, { more: true });   // a phone: the TV already shows a code
   y = row(L, y, 'net', 'EN LÍNEA', '', () => openScr('net'), null, { more: true });
   y = row(L, y, 'same', 'EN ESTA PANTALLA', '', () => { if (!twoP()) setMode('coop'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
-  if (document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'SOY EL CONTROL', '', () => { location.href = 'c/'; }, null, { more: true });
   row(L, y + 2, 'back', 'VOLVER', '', goBack);
   return L;
 }
@@ -149,7 +152,9 @@ function pauseItems() {
   y = soundRows(L, y);
   y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
   if (inputMode === 'touch') y = fullRow(L, y, row, true);   // pads.js
-  row(L, y, 'menu', 'MENÚ PRINCIPAL', '', toTitle);
+  y = row(L, y, 'menu', 'MENÚ PRINCIPAL', '', toTitle);
+  const gone = TV.on ? teleGone() : '';   // tele.js: a phone that dropped, and how to come back
+  if (gone) L.push({ t: 'text', label: gone, x: LX, y: y + 4, w: LW, h: 10 });
   return L;
 }
 function btnRow(labels, y) { // buttons side by side, centred

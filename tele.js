@@ -6,7 +6,7 @@
 // OK, back) and a stick with four buttons in play; the TV tells it which, and buzzes it on the heavy hits.
 // The connection is sala.js: public MQTT brokers to meet, then a direct WebRTC channel to each phone.
 
-const TV = { on: false, S: null, code: '', phones: new Map(), prev: null, mode1: '', stT: 0, qr: null, qrUrl: '', seenT: 0, lastN: 0 };
+const TV = { on: false, S: null, code: '', phones: new Map(), prev: null, mode1: '', stT: 0, askT: -9, qr: null, qrUrl: '', seenT: 0, lastN: 0 };
 const TV_HOLD = 15;   // seconds a phone that dropped keeps its place, to come back to it
 
 function teleUrl() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'c/'; }
@@ -14,7 +14,7 @@ function teleLink() { return teleUrl() + '?s=' + TV.code + (NET_Q.get('broker') 
 function teleOpen() {
   if (TV.on) return;
   if (NET.on) netLeave(true);
-  TV.on = true; TV.code = netRand(5, CODE_ABC); TV.phones.clear(); TV.qr = null; TV.lastN = 0;
+  TV.on = true; TV.code = codeFrom('SALA=' + (NET_Q.get('code') || '')) || netRand(5, CODE_ABC);   // ?code= only for tests TV.phones.clear(); TV.qr = null; TV.lastN = 0;
   TV.prev = { mode, monKind, kinds: PL.kinds.slice() };
   TV.mode1 = twoP() ? 'campaign' : mode;
   TV.S = salaOpen({ role: 'tv', code: TV.code, onMsg: teleMsg, onPeer: telePeer });
@@ -40,6 +40,7 @@ function teleMsg(id, o) {
       TV.phones.set(id, p);
       teleSeat(p);
       if (p.slot >= 0) { showBanner('J' + (p.slot + 1) + ' SE UNIÓ CON SU CELULAR', 2, PCOL[p.slot]); sfx('ready'); }
+      if (p.slot >= 0 && scene === 'title' && UI.scr === 'tele') { UI.key = ''; UI.want = 'play'; }   // the focus on JUGAR: OK starts
     } else if (p.gone) { p.gone = false; if (p.slot >= 0) showBanner('J' + (p.slot + 1) + ' VOLVIÓ', 1.6, PCOL[p.slot]); }
     p.heard = salaNow(); p.sent = '';
     return;
@@ -69,6 +70,7 @@ function telePeer(id, st) {
   showBanner('J' + (p.slot + 1) + ' SE DESCONECTÓ', 2.4, '#ff8a1e');
   if (scene === 'play' && (p.slot === 0 || PL.n > 1)) scene = 'pause';   // the round waits for them
 }
+function teleGone() { const p = [...TV.phones.values()].find(q => q.gone && q.slot >= 0); return p ? 'J' + (p.slot + 1) + ': VUELVE A ABRIR EL CONTROL' : ''; }
 function teleInRound() { return ['play', 'pause', 'over', 'results', 'perk'].includes(scene); }
 
 // ---- every step (pads.js pollPads): each playing phone is one more pad -------------------------------------------------
@@ -138,7 +140,12 @@ function teleItems(L, row, y) {
   y = row(L, y, 'mode', 'MODO', MODE_NAME[mode], () => teleModeStep(1), teleModeStep);
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'J' + (i + 1), MON[PL.kinds[i]].tag, () => cyclePlayer(i, 1), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => cycleMonster(1), d => cycleMonster(d));
-  row(L, y + 4, 'leave', 'SALIR DE MODO TELE', '', () => { teleClose(); goBack(); });
+  const asking = uiT - TV.askT < 3;   // two presses: a phone's OK by mistake doesn't close the room on everyone
+  y = row(L, y + 4, 'leave', asking ? '¿SEGURO? OTRA VEZ' : 'SALIR DE MODO TELE', '', () => {
+    if (uiT - TV.askT < 3) { TV.askT = -9; teleClose(); goBack(); } else { TV.askT = uiT; sfx('ui_ok'); }
+  }, null, { warn: asking });
+  const wait = [...TV.phones.values()].filter(p => p.slot < 0 && !p.gone).length;
+  if (wait) L.push({ t: 'text', label: wait + (wait > 1 ? ' CELULARES ESPERAN' : ' CELULAR ESPERA') + ' TURNO', x: LX, y: y + 4, w: LW, h: 10 });
   return L;
 }
 function teleQr() {
@@ -150,25 +157,23 @@ function teleQr() {
 }
 function drawTeleRight(g, x, y, w, h) {
   textFx(g, 'TELE + CELULARES', x + 6, y + 4, FX.gold, { scale: 2 });
-  // the QR code, black on white with its quiet margin
-  const q = teleQr(), qy = y + 22;
-  let qs = 0;
+  // the QR code, black on white with its quiet margin, always the same size whatever the link's length
+  const q = teleQr(), qy = y + 22, qs = 66;
   if (q) {
-    const n = q.getModuleCount(), u = n <= 33 ? 2 : 1.5; qs = Math.ceil(n * u + 8);
+    const n = q.getModuleCount(), u = (qs - 8) / n;
     g.fillStyle = '#ffffff'; g.fillRect(x + 6, qy, qs, qs);
     g.fillStyle = '#111111';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + 10 + c * u, qy + 4 + r * u, u, u);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + 10 + c * u, qy + 4 + r * u, u + 0.05, u + 0.05);
   }
-  const tx = x + 12 + qs, tw = w - qs - 16;
+  const tx = x + 14 + qs, tw = w - qs - 18;
   let yy = qy + 2;
-  for (const s of wrap5('1. ESCANEA ESTE CÓDIGO CON LA CÁMARA DE TU CELULAR', tw)) { text5(g, s, tx, yy, COL.white); yy += 9; }
-  yy += 3;
-  text5(g, '2. ENTRA CON', tx, yy, COL.white); yy += 10;
-  textFx(g, TV.code, tx, yy, FX.gold, { scale: 2 }); yy += 18;
-  const u = teleUrl().replace(/^https?:\/\//, '').toUpperCase(), cut = u.indexOf('/');
-  text5(g, 'O ABRE:', x + 6, qy + qs + 4, COL.gray);
-  text5(g, cut > 0 && u.length > 28 ? u.slice(0, cut) : u, x + 46, qy + qs + 4, COL.gray);
-  if (cut > 0 && u.length > 28) text5(g, u.slice(cut), x + 46, qy + qs + 13, COL.gray);
+  for (const s of wrap5('1. ESCANEA EL CÓDIGO CON TU CELULAR', tw)) { text5(g, s, tx, yy, COL.white); yy += 9; }
+  text5(g, '2. O ENTRA CON', tx, qy + 34, COL.white);
+  textFx(g, TV.code, tx, qy + 45, FX.gold, { scale: 2 });
+  const u = teleUrl().replace(/^https?:\/\//, '').toUpperCase(), cut = u.indexOf('/'), two = cut > 0 && u.length > 24;
+  text5(g, 'EN:', x + 6, qy + qs + 4, COL.gray);
+  text5(g, two ? u.slice(0, cut) : u, x + 26, qy + qs + 4, COL.gray);
+  if (two) text5(g, u.slice(cut), x + 26, qy + qs + 13, COL.gray);
   // who is in: J1 and J2, with their monster
   const cy = y + h - 52, cw = Math.floor((w - 12) / 2), ph = 32;
   g.fillStyle = 'rgba(255,170,90,0.25)'; g.fillRect(x + 6, cy - 4, w - 12, 1);
@@ -181,8 +186,6 @@ function drawTeleRight(g, x, y, w, h) {
     if (p && !p.gone && k) text5(g, MON[k].tag, cx + 2, cy + ph + 13, COL.white);
     else if (i === 1 && !p) text5(g, 'PARA JUGAR DE 2', cx + 2, cy + ph + 13, COL.gray);
   }
-  const wait = [...TV.phones.values()].filter(p => p.slot < 0 && !p.gone).length;
-  if (wait) text5(g, wait + ' MÁS ESPERANDO TURNO', x + w - 6, y + 6, COL.gray, { align: 'right' });
 }
 // the hints in play (game.js) for a phone in hand
 function teleHints() { return ['MUEVE LA PALANCA DE TU CELULAR PARA CAMINAR', 'GOLPE, PISOTÓN Y ' + MK().spName + ' EN LOS BOTONES · RAYO CUANDO BRILLE']; }

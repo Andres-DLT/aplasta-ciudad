@@ -10,7 +10,7 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: al terminar eliges repetir la misma, pasar a otra o volver al menú.
 
-**El menú** se usa igual con el mouse, el teclado, un control o el dedo. JUGAR está siempre arriba y empieza con lo que ves a la derecha: el modo, su meta y tu monstruo. Debajo cambias el modo, el monstruo, el cielo (atardecer o noche) y la ciudad, con las flechas `<` `>` de cada fila (clic, o ← → en el teclado) o abriendo la lista completa (clic en la fila, o Enter). CONTROLES muestra todas las teclas y AJUSTES tiene el sonido (todo, la música y los efectos, cada uno con su volumen; la música se puede apagar para jugar solo con los efectos), la cámara tranquila, tus récords, instalar el juego y empezar la campaña de cero. En el teclado: ↑ ↓ para elegir, ← → para cambiar, Enter para aceptar y Esc para volver. En la pausa (P o Esc) puedes seguir, reiniciar, cambiar el sonido, la música, los efectos y la cámara o salir al menú principal. Lo que elijas del sonido se guarda en el navegador. Si cambias de pestaña o de ventana a media partida, el juego se pone en pausa solo. En un teléfono en vertical, el menú aparece también como botones grandes bajo la imagen.
+**El menú** se usa igual con el mouse, el teclado, un control o el dedo. JUGAR está siempre arriba y empieza con lo que ves a la derecha: el modo, su meta y tu monstruo. Debajo cambias el modo, el monstruo, el cielo (atardecer o noche) y la ciudad, con las flechas `<` `>` de cada fila (clic, o ← → en el teclado) o abriendo la lista completa (clic en la fila, o Enter). Abajo, CON AMIGOS reúne las formas de jugar con alguien más (tele con celulares, en línea o en la misma pantalla) y AJUSTES tiene los controles, el sonido (todo, la música y los efectos, cada uno con su volumen; la música se puede apagar para jugar solo con los efectos), la cámara tranquila, tus récords, instalar el juego y empezar la campaña de cero. En el teclado: ↑ ↓ para elegir, ← → para cambiar, Enter para aceptar y Esc para volver. En la pausa (P o Esc) puedes seguir, reiniciar, cambiar el sonido, la música, los efectos y la cámara o salir al menú principal. Lo que elijas del sonido se guarda en el navegador. Si cambias de pestaña o de ventana a media partida, el juego se pone en pausa solo. En un teléfono en vertical, el menú aparece también como botones grandes bajo la imagen.
 
 Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega distinto:
 
@@ -31,6 +31,7 @@ Los modos:
 - **2 Jugadores:** pantalla dividida para jugar en la tele: los dos monstruos juntos contra el reloj y el ejército. Si uno cae, vuelve del mar a los pocos segundos; pierden si caen los dos a la vez.
 - **VS:** monstruo contra monstruo en pantalla dividida, al mejor de tres rondas de dos minutos. Cada especial hace algo distinto al rival: el hielo lo frena, la lava lo sigue quemando, el vapor le roba furia, los tentáculos lo jalan, el rayo en cadena lo interrumpe y la embestida lo avienta. Derribar edificios sigue curando y cargando el rayo.
 
+- **Tele + celulares:** la tele es la pantalla y cada celular es un control, sin comprar controles. En la tele (o en la computadora conectada a ella) abre el juego, entra a CON AMIGOS y TELE + CELULARES: aparece un código QR y un código de 5 letras. Cada quien escanea el QR con la cámara de su celular, o abre `andres-dlt.github.io/aplasta-ciudad/c` y escribe el código. El primero es J1 y el segundo J2; con uno se juegan los modos de un jugador y con dos, 2 Jugadores o VS. Un tercero espera turno y entra solo cuando hay lugar. En los menús el celular es un control remoto (flechas, OK y Atrás) y en la partida tiene una palanca, GOLPE, PISOTÓN, el especial de tu monstruo, RAYO (brilla cuando está listo) y PAUSA; deslizar el dedo en el espacio libre gira la cámara, y el celular vibra con los golpes (en Android). Si un celular se desconecta, la partida se pausa y su lugar lo espera. Para abrir la tele directo en este modo: `?tele=1`.
 - **En línea:** dos jugadores, cada uno en su teléfono (o computadora). Uno elige JUGAR EN LÍNEA y CREAR SALA, y comparte el link (o el código de 5 letras); el otro abre el link, o entra con UNIRME CON CÓDIGO. Juegan juntos contra la ciudad o en VS, cada quien con su monstruo y su cámara.
 
 Cómo funciona el modo en línea, sin servidor propio: los dos navegadores se encuentran a través de dos brokers MQTT públicos y gratuitos (HiveMQ y EMQX, por WebSocket seguro; se usan los dos a la vez por si uno falla) y desde ahí abren una conexión directa WebRTC entre ellos. Si la red no deja abrir la conexión directa, el juego sigue pasando por los brokers, un poco más lento. Cada teléfono corre el juego completo con las teclas de los dos jugadores, paso a paso: un paso solo avanza cuando llegaron las teclas de ambos, y las matemáticas que el navegador puede redondear distinto (seno, coseno, exponencial) se cambian durante el paso por unas exactas (`detmath.js`), para que el iPhone y el Android calculen lo mismo bit por bit. Cada dos segundos los dos comparan una huella del juego. Lo que se manda por los brokers (las teclas y el código de la sala) es visible para quien escuche ese tema; no se manda nada personal.
@@ -85,7 +86,9 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **Efectos:** fuego, explosiones, humo, polvo, chispas y agua son sprites de un atlas que se dibuja en código al arrancar. Hasta ocho luces (incendios, el aliento, explosiones) iluminan la ciudad.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?broker=` cambia los brokers (para probar con uno local), `?p2p=0` juega solo por los brokers, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión.
+- **Para jugar por primera vez:** al empezar una partida sale un consejo a la vez (caminar y golpe; pisotón y especial; el rayo y la pausa), no todas las teclas juntas. Después de tres partidas solo queda el primero unos segundos.
+- **Tele + celulares** (`tele.js`, `sala.js`, `c/`): la tele y los celulares se encuentran por los mismos brokers públicos del modo en línea y abren una conexión WebRTC directa con cada celular (si no se puede, siguen por los brokers). La tele corre el juego como siempre y cada celular es un control más: manda qué botones tiene apretados y los toques rápidos, y la tele le dice qué pantalla mostrar (remoto o control), con qué monstruo juega y cuándo vibrar. El código QR lo dibuja `vendor/qrcode.js` (qrcode-generator de Kazuhiko Arase, MIT).
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?broker=` cambia los brokers (para probar con uno local), `?p2p=0` juega solo por los brokers, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión. Tele: `?tele=1` abre la tele, `?code=` fija su código (pruebas) y `c/?s=` entra con un código.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -99,6 +102,9 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |
 | `net.js` | el modo en línea: salas, conexión entre los dos navegadores y el juego paso a paso |
+| `tele.js` | tele + celulares: la sala de la tele, su código QR y cada celular como un control |
+| `sala.js` | la conexión de una tele con varios celulares (brokers públicos y WebRTC) |
+| `c/index.html` | el control en el celular: remoto en los menús, palanca y botones en la partida |
 | `detmath.js` | seno, coseno, exponencial y demás, exactos en cualquier navegador, para el modo en línea |
 | `menu.js` | los menús: título, listas de modos y monstruos, ajustes, pausa y fin de ronda, con teclado, control, mouse y tacto |
 | `ps1.js` | shaders y materiales de todos los estilos, luces y cielo |
@@ -113,6 +119,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `config.js` | valores de ajuste |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalación y juego sin internet |
 | `vendor/three.js` | three.js 0.186.1, empaquetado en un solo script |
+| `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT), para el código QR de la tele |
 
 ## Ejecutarlo en local
 
@@ -120,4 +127,4 @@ No necesita instalación ni servidor: abre `index.html` en un navegador con WebG
 
 ## Licencia
 
-MIT, ver [LICENSE](LICENSE). Incluye [three.js](https://threejs.org) (MIT, © three.js authors) en `vendor/`; su licencia está en [`vendor/LICENSE-three.txt`](vendor/LICENSE-three.txt).
+MIT, ver [LICENSE](LICENSE). Incluye [three.js](https://threejs.org) (MIT, © three.js authors) en `vendor/`; su licencia está en [`vendor/LICENSE-three.txt`](vendor/LICENSE-three.txt). El generador de código QR [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, © 2009 Kazuhiko Arase) está en `vendor/qrcode.js` con su aviso de licencia al inicio.

@@ -20,7 +20,7 @@
     -webkit-tap-highlight-color: transparent; touch-action: none; }
   body.p1 { --p: #a8640f; } body.p2 { --p: #2a6f8c; }
   .scr { position: fixed; inset: 0; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
-  .scr[hidden] { display: none; }
+  .scr[hidden] { display: none !important; }
   h1 { font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--sienna); margin: 0 0 6px; letter-spacing: 0.02em; }
   p { margin: 6px 0; }
   .soft { color: #6f604f; }
@@ -67,7 +67,7 @@
   #acts [data-k=KeyL].ready { opacity: 1; background: #cfe6ee; box-shadow: 0 0 0 3px #2a6f8c, 0 0 22px rgba(42,111,140,0.6); animation: glow 0.8s ease-in-out infinite alternate; }
   @keyframes glow { to { box-shadow: 0 0 0 3px #2a6f8c, 0 0 34px rgba(42,111,140,0.9); } }
   @media (prefers-reduced-motion: reduce) { #acts [data-k=KeyL].ready { animation: none; } button:active, button.on { transform: none; } }
-  @media (orientation: portrait) { #stickzone { top: 45%; width: 55%; } #stick { top: 55%; left: 45%; } #acts { width: min(56vw, 270px); height: min(56vw, 270px); } }
+  @media (orientation: portrait) { #stickzone { top: 40%; width: 46%; } #stick { width: 130px; height: 130px; margin: -65px 0 0 -65px; top: 72%; left: 50%; } #acts { width: min(52vw, 270px); height: min(52vw, 270px); } }
 </style>
 </head>
 <body class="p1">
@@ -91,7 +91,7 @@
 </div>
 <div class="scr" id="s-play" hidden>
   <div class="bar"><span class="who" data-who>J1</span><span class="mon" data-mon></span><span class="dot" data-dot></span><button data-k="KeyP">Pausa</button></div>
-  <div class="tip" id="ptip">Izquierda: camina · Desliza arriba para girar la cámara</div>
+  <div class="tip" id="ptip">Izquierda: camina · Desliza en el espacio libre para girar la cámara</div>
   <div id="stickzone"><div id="stick"><div id="knob"></div></div></div>
   <div id="acts"><button data-k="KeyK" id="spb">Fuego</button><button data-k="KeyL" id="rayb">Rayo</button><button data-k="Space">Pisotón</button><button data-k="KeyJ">Golpe</button></div>
 </div>
@@ -171,7 +171,7 @@ setInterval(() => {
 // the buttons: a finger on one holds its key; sliding off lets go
 for (const b of document.querySelectorAll('button[data-k]')) {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId); b.classList.add('on'); press(k); if (navigator.vibrate) navigator.vibrate(8); awake(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } b.classList.add('on'); press(k); if (navigator.vibrate) navigator.vibrate(8); awake(); });
   const up = () => { b.classList.remove('on'); lift(k); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
   b.addEventListener('contextmenu', e => e.preventDefault());
@@ -186,7 +186,7 @@ function setDir(dx, dy) {
 }
 zone.addEventListener('pointerdown', e => {
   if (C.stick) return;
-  C.stick = e.pointerId; zone.setPointerCapture && zone.setPointerCapture(e.pointerId);
+  C.stick = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
   const r = zone.getBoundingClientRect();
   stick.style.left = (e.clientX - r.left) + 'px'; stick.style.top = (e.clientY - r.top) + 'px';
   C.sx = e.clientX; C.sy = e.clientY; awake();

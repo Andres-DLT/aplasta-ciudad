@@ -927,6 +927,8 @@ function guideRows() { // the controls for what the player is using, in two colu
   const sp = MK();
   if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', sp.spName], ['LB / LT', 'RAYO']],
     [['START', 'JUGAR / PAUSA'], ['SELECT', 'REINICIAR'], ['CRUCETA', 'MOVERTE EN MENÚS'], ['A / B', 'ACEPTAR / ATRÁS']]];
+  if (inputMode === 'tele') return [[['PALANCA', 'CAMINAR'], ['DESLIZA', 'GIRAR CÁMARA'], ['GOLPE', 'PUÑETAZO']],
+    [['PISOTÓN', 'ONDA DE CHOQUE'], [sp.spName, 'MANTÉN PULSADO'], ['RAYO', 'CUANDO BRILLE'], ['PAUSA', 'ARRIBA EN TU CELULAR']]];
   if (inputMode === 'touch') return [[['PALANCA', 'CAMINAR'], ['ARRASTRA', 'GIRAR CÁMARA'], ['GOLPE', 'PUÑETAZO']],
     [['PISOTÓN', 'ONDA DE CHOQUE'], [sp.spName, 'MANTÉN PULSADO'], ['RAYO', 'CUANDO ESTÉ CARGADO']]];
   return [[['WASD', 'CAMINAR'], ['FLECHAS', 'CÁMARA'], ['RATÓN', 'ARRASTRA: CÁMARA'], ['J', 'GOLPE'], ['ESPACIO', 'PISOTÓN'], ['K (MANTÉN)', sp.spName], ['L', 'RAYO']],
