@@ -4,7 +4,7 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 **Jugar:** https://andres-dlt.github.io/aplasta-ciudad/
 
-![Aplasta Ciudad: el monstruo escupe un chorro de fuego sobre la ciudad al atardecer; las casas de madera arden y el fuego ilumina la calle](docs/screenshot.png)
+![Aplasta Ciudad en acuarela: el reptil de fuego, junto al mar, escupe un chorro de fuego sobre las casas de la ciudad, que empiezan a arder](docs/screenshot.png)
 
 ## Cómo se juega
 
