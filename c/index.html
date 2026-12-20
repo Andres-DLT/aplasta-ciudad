@@ -100,6 +100,19 @@
 <script src="../sala.js"></script>
 <script>
 'use strict';
+// the language the game uses on this phone (i18n.js keeps it), or the phone's own the first time
+let EN = false;
+try { const l = localStorage.getItem('aplasta-ciudad-idioma'); EN = l ? l === 'en' : !((navigator.languages && navigator.languages[0]) || navigator.language || 'es').toLowerCase().startsWith('es'); } catch (e) { /* no storage */ }
+const T = (es, en) => EN ? en : es;
+if (EN) {
+  document.documentElement.lang = 'en';
+  const set = (sel, html) => { const n = document.querySelector(sel); if (n) n.innerHTML = html; };
+  set('#s-code p', 'Your phone will be the controller.<br><span class="soft">Type the code shown on the TV.</span>');
+  set('#codeform button', 'Join'); set('#s-code p.soft', 'On the TV: open the game, tap <b>With friends</b>, then <b>TV + phones</b>.');
+  set('#msg-b', 'Change code'); set('#s-menu .tip', 'Move around the TV with the arrows and <b>OK</b>.'); set('#okb [data-k=Escape]', 'Back');
+  set('#s-play [data-k=KeyP]', 'Pause'); set('#ptip', 'Left: walk · Swipe on the free space to turn the camera');
+  set('#rayb', 'Beam'); set('#acts [data-k=Space]', 'Stomp'); set('#acts [data-k=KeyJ]', 'Punch');
+}
 // A phone as the controller for the game on the TV (tele.js): it holds and presses the game's own keys and sends them.
 // In the TV's menus it is a remote (arrows, OK, back); in play a stick and four buttons. The TV says which.
 const Q = new URLSearchParams(location.search);
@@ -119,31 +132,31 @@ function join(code) {
   if (C.S) C.S.close();
   C.code = code; C.closed = false; C.ui = ''; C.lookT = salaNow();
   try { history.replaceState(null, '', location.pathname + '?s=' + code + (Q.get('broker') ? '&broker=' + encodeURIComponent(Q.get('broker')) : '')); } catch (e) { /* keep it */ }
-  msg('Buscando la tele…', 'Código ' + code, 'La tele tiene que estar en «Tele + celulares».', false);
+  msg(T('Buscando la tele…', 'Looking for the TV…'), T('Código ', 'Code ') + code, T('La tele tiene que estar en «Tele + celulares».', 'The TV has to be on «TV + phones».'), false);
   C.S = salaOpen({ role: 'phone', code, id: myId, onMsg, onPeer });
 }
 function onPeer(id, st) {
-  if (st === 'found') { if (C.ui === 'msg') msg('¡Tele encontrada!', 'Conectando…', '', false); }
-  if (st === 'lost' && !C.closed) { C.lookT = salaNow(); msg('Se perdió la tele', 'Buscándola otra vez…', 'Revisa que la tele siga con el juego abierto.', true); }
+  if (st === 'found') { if (C.ui === 'msg') msg(T('¡Tele encontrada!', 'TV found!'), T('Conectando…', 'Connecting…'), '', false); }
+  if (st === 'lost' && !C.closed) { C.lookT = salaNow(); msg(T('Se perdió la tele', 'Lost the TV'), T('Buscándola otra vez…', 'Looking for it again…'), T('Revisa que la tele siga con el juego abierto.', 'Check that the TV still has the game open.'), true); }
 }
 function onMsg(f, o) {
   if (o.t === 'st') { state(o); return; }
   if (o.t === 'buzz') { if (navigator.vibrate) navigator.vibrate(Math.min(600, o.ms | 0)); return; }
-  if (o.t === 'cerrada') { C.closed = true; msg('La tele cerró la sala', '', 'Si vuelven a abrirla, escribe el código nuevo.', true); if (C.S) C.S.close(); C.S = null; }
+  if (o.t === 'cerrada') { C.closed = true; msg(T('La tele cerró la sala', 'The TV closed the room'), '', T('Si vuelven a abrirla, escribe el código nuevo.', 'If it opens again, type the new code.'), true); if (C.S) C.S.close(); C.S = null; }
 }
 function state(o) {
   C.slot = o.slot;
   document.body.className = o.slot === 1 ? 'p2' : 'p1';
-  for (const e of document.querySelectorAll('[data-who]')) e.textContent = o.slot >= 0 ? 'J' + (o.slot + 1) : '';
+  for (const e of document.querySelectorAll('[data-who]')) e.textContent = o.slot >= 0 ? T('J', 'P') + (o.slot + 1) : '';
   for (const e of document.querySelectorAll('[data-mon]')) e.textContent = o.mon ? cap(o.mon) : '';
-  $('#spb').textContent = cap(o.sp || 'Especial');
+  $('#spb').textContent = cap(o.sp || T('Especial', 'Special'));
   $('#rayb').classList.toggle('ready', !!o.ray);
   const ui = o.ui;
   if (ui === C.ui) return;
   release();
   C.ui = ui;
-  if (ui === 'full') msg('La tele ya tiene 2 jugadores', 'Entras en cuanto haya lugar.', 'Déjalo abierto: te avisa solo.', false);
-  else if (ui === 'watch') msg('Juega J1', 'Mira la tele.', 'Este modo es de un jugador. Para jugar de 2, en la tele elige modo 2 jugadores o VS.', false);
+  if (ui === 'full') msg(T('La tele ya tiene 2 jugadores', 'The TV already has 2 players'), T('Entras en cuanto haya lugar.', 'You join as soon as there is room.'), T('Déjalo abierto: te avisa solo.', 'Leave it open: it tells you by itself.'), false);
+  else if (ui === 'watch') msg(T('Juega J1', 'P1 is playing'), T('Mira la tele.', 'Watch the TV.'), T('Este modo es de un jugador. Para jugar de 2, en la tele elige modo 2 jugadores o VS.', 'This mode is for one player. To play as 2, pick 2 players or VS on the TV.'), false);
   else if (ui === 'play') { show('s-play'); setTimeout(() => { $('#ptip').hidden = true; }, 6000); $('#ptip').hidden = false; }
   else { show('s-menu'); }
   if (navigator.vibrate) navigator.vibrate(15);
@@ -166,7 +179,7 @@ setInterval(() => {
   if (C.S && C.S.tv && salaNow() - C.sentT > 0.25) send();
   const d = document.querySelectorAll('[data-dot]'), l = C.S ? C.S.link() : '';
   for (const e of d) e.className = 'dot' + (!C.S || !C.S.tv ? ' off' : l === 'p2p' ? '' : ' slow');
-  if (C.S && !C.S.tv && !C.closed && C.ui === 'msg' && salaNow() - C.lookT > 12) msg('No encuentro la tele', 'Código ' + C.code, 'Revisa el código, o que la tele siga en «Tele + celulares». Sigo buscando.', true);
+  if (C.S && !C.S.tv && !C.closed && C.ui === 'msg' && salaNow() - C.lookT > 12) msg(T('No encuentro la tele', "I can't find the TV"), T('Código ', 'Code ') + C.code, T('Revisa el código, o que la tele siga en «Tele + celulares». Sigo buscando.', 'Check the code, or that the TV is still on «TV + phones». Still looking.'), true);
 }, 250);
 
 // the buttons: a finger on one holds its key; sliding off lets go

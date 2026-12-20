@@ -201,6 +201,7 @@ function zoneOf(it, x) { // a row with a value: its < and > arrows change it; th
   return 0;
 }
 function onMenuPtr(type, e) {
+  if (typeof duiActive === 'function' && duiActive()) return;   // ui.js answers its own buttons
   if (!MENU_SCENES.includes(scene)) { if (UI.mouse) { UI.mouse = false; stage.style.cursor = ''; } return; }
   if (e.target && e.target.closest && e.target.closest('#touch button, #stick, #tlist')) return;
   const [x, y] = ptrAt(e), i = itemAt(x, y);
@@ -248,6 +249,7 @@ function menuStep() {
   if (!selectable(UI.sel)) moveSel(1, true);
   const it = cur();
   if (scene === 'perk' && it && it.t === 'card') HX.psel = UI.sel;
+  if (typeof duiActive === 'function' && duiActive()) { duiKeys(); return; }   // ui.js: this screen is drawn in HTML
   if (uiT < UI.lockT) return;
   const pad = inputMode === 'pad';
   const up = pressed('ArrowUp') || pressed('KeyW'), dn = pressed('ArrowDown') || pressed('KeyS');
@@ -438,7 +440,7 @@ const TLIST_CSS = `
 let tlist = null, tlistSig = '';
 function tallTouch() { return document.body.classList.contains('touch') && innerHeight > innerWidth * 1.15; }
 function syncTouchList() {
-  const show = tallTouch() && MENU_SCENES.includes(scene);
+  const show = tallTouch() && MENU_SCENES.includes(scene) && !(typeof duiActive === 'function' && duiActive());
   if (!show) { if (tlist && !tlist.hidden) { tlist.hidden = true; tlistSig = ''; } return; }
   if (!tlist) {
     const st = document.createElement('style'); st.textContent = TLIST_CSS; document.head.appendChild(st);
@@ -457,16 +459,16 @@ function syncTouchList() {
   const top = stage.getBoundingClientRect().bottom + 10;
   tlist.style.top = Math.round(top) + 'px';
   const offer = HX.offer || [];
-  const label = it => it.t === 'card' ? (offer[Number(it.id.slice(1))] || {}).name || '' : it.label;
-  const sig = scene + '|' + UI.items.map(it => it.t + label(it) + (it.val || '')).join('|') + '|' + UI.sel;
+  const label = it => tr(it.t === 'card' ? (offer[Number(it.id.slice(1))] || {}).name || '' : it.label);
+  const sig = LANG + scene + '|' + UI.items.map(it => it.t + label(it) + (it.val || '')).join('|') + '|' + UI.sel;
   if (sig === tlistSig && !tlist.hidden) return;
   tlistSig = sig; tlist.hidden = false;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   tlist.innerHTML = UI.items.map((it, i) => {
-    if (it.t === 'text') return '<div class="h">' + esc(it.label) + '</div>';
+    if (it.t === 'text') return '<div class="h">' + esc(tr(it.label)) + '</div>';
     const on = i === UI.sel ? ' on' : '', main = it.t === 'big' || it.id === 'take' ? ' big' : it.t === 'card' ? ' card' : '';
-    if (it.t === 'card') { const p = offer[Number(it.id.slice(1))] || {}; return '<button class="' + main + on + '" data-i="' + i + '">' + esc(p.name || '') + '<small>' + esc(p.desc || '') + '</small></button>'; }
-    const val = it.val ? ' <b>' + esc(it.val) + '</b>' : it.more ? ' <b>&gt;</b>' : '';
+    if (it.t === 'card') { const p = offer[Number(it.id.slice(1))] || {}; return '<button class="' + main + on + '" data-i="' + i + '">' + esc(tr(p.name || '')) + '<small>' + esc(tr(p.desc || '')) + '</small></button>'; }
+    const val = it.val ? ' <b>' + esc(tr(it.val)) + '</b>' : it.more ? ' <b>&gt;</b>' : '';
     const btn = '<button class="' + main + on + '" data-i="' + i + '">' + esc(label(it)) + val + '</button>';
     return it.chg ? '<div class="r"><button class="ar" data-i="' + i + '" data-z="-1" aria-label="Anterior">&lsaquo;</button>' + btn + '<button class="ar" data-i="' + i + '" data-z="1" aria-label="Siguiente">&rsaquo;</button></div>' : btn;
   }).join('');

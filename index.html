@@ -66,19 +66,29 @@
   #stage.hires::after { background: none; }
   /* a phone held sideways: the picture from edge to edge, behind the notch too; the HUD keeps clear of it */
   body #stage.wide { box-shadow: none; }
-  /* the watercolour style: a sheet of paper on a painter's table, and paper buttons with ink */
-  body.paint { background: radial-gradient(ellipse 80% 70% at 50% 45%, #efe4cf 0%, #e2d2b6 60%, #cdb894 100%); }
+  /* the watercolour style: a sheet of paper on a painter's table, and paper buttons with ink, in the colours of AJUSTES (theme.js) */
+  body.paint { background: radial-gradient(ellipse 80% 70% at 50% 45%, var(--page1) 0%, var(--page2) 60%, var(--page3) 100%); }
   body.paint::before { display: none; }
-  body.paint #stage { background: #f2e9d6; box-shadow: 0 0 0 6px #f6efe0, 0 0 0 7px rgba(80,55,35,0.35), 0 14px 40px rgba(70,45,25,0.35); }
-  body.paint #tlist button, body.paint #touch button { color: #33261c; background: rgba(246,239,224,0.94); border: 1.5px solid rgba(51,38,28,0.75); box-shadow: 0 2px 0 rgba(51,38,28,0.35); font-family: "Patrick Hand", "Comic Sans MS", cursive; }
-  body.paint #tlist button.big, body.paint #touch button.on, body.paint #touch button:active { background: rgba(236,206,160,0.96); color: #6e3a08; box-shadow: inset 0 0 0 1.5px #8a4e0c, 0 1px 0 rgba(51,38,28,0.35); }
+  body.paint #stage { background: var(--pap); box-shadow: 0 0 0 6px var(--pap), 0 0 0 7px rgba(var(--inkr),0.3), 0 14px 40px rgba(0,0,0,0.3); }
+  body.paint #tlist button, body.paint #touch button { color: var(--ink); background: rgba(var(--papr),0.94); border: 1.5px solid rgba(var(--inkr),0.75); box-shadow: 0 2px 0 rgba(var(--inkr),0.35); font-family: "Patrick Hand", "Comic Sans MS", cursive; }
+  body.paint #tlist button.big, body.paint #touch button.on, body.paint #touch button:active { background: var(--sel); color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold), 0 1px 0 rgba(var(--inkr),0.35); }
   body.paint #tlist { font: 19px/1 "Patrick Hand", "Comic Sans MS", cursive; letter-spacing: 0.02em; }
-  body.paint #tlist button b, body.paint #tlist button.ar { color: #8a4e0c; }
-  body.paint #tlist .h { color: #b84a1a; font-size: 15px; }
-  body.paint #tlist small { color: #6f604f; font-size: 15px; }
-  body.paint #tlist button.on { border-color: #8a4e0c; border-width: 2px; }
-  body.paint #stick { background: radial-gradient(circle, rgba(246,239,224,0.55) 0 55%, rgba(246,239,224,0.8) 56% 100%); border: 1.5px solid rgba(51,38,28,0.7); box-shadow: none; }
-  body.paint #knob { background: #e9d9bb; border: 1.5px solid rgba(51,38,28,0.8); box-shadow: inset 0 -3px 0 rgba(120,90,60,0.35); }
+  body.paint #tlist button b, body.paint #tlist button.ar { color: var(--gold); }
+  body.paint #tlist .h { color: var(--acc); font-size: 15px; }
+  body.paint #tlist small { color: var(--ink2); font-size: 15px; }
+  body.paint #tlist button.on { border-color: var(--gold); border-width: 2px; }
+  body.paint #stick { background: radial-gradient(circle, rgba(var(--papr),0.55) 0 55%, rgba(var(--papr),0.8) 56% 100%); border: 1.5px solid rgba(var(--inkr),0.7); box-shadow: none; }
+  body.paint #knob { background: var(--sel); border: 1.5px solid rgba(var(--inkr),0.8); box-shadow: inset 0 -3px 0 rgba(var(--inkr),0.25); }
+  /* the fury and the beam fill around their own buttons; pause is one round button and the sound lives in the pause */
+  body.paint #spbtn, body.paint #raybtn { position: relative; }
+  body.paint #spbtn::before, body.paint #raybtn::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(var(--acc) calc(var(--p, 0) * 360deg), rgba(var(--inkr),0.14) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+  body.paint #raybtn::before { background: conic-gradient(var(--sun) calc(var(--p, 0) * 360deg), rgba(var(--inkr),0.14) 0); }
+  body.paint #raybtn.ready { background: var(--sel); border-color: var(--gold); box-shadow: 0 0 0 4px rgba(var(--inkr),0.12), 0 2px 0 rgba(var(--inkr),0.35); }
+  body.paint #tbar #soundbtn { display: none; }
+  body.paint #tbar #pausebtn { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 50%; font-weight: 700; letter-spacing: 1px; }
+  body.dui #touch [data-scenes] { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -87,6 +97,7 @@
 <script src="detmath.js"></script>
 <script src="config.js"></script>
 <script src="style.js"></script>
+<script src="theme.js"></script>
 <script src="ps1.js"></script>
 <script src="font.js"></script>
 <script src="models.js"></script>
@@ -102,6 +113,8 @@
 <script src="menu.js"></script>
 <script src="game.js"></script>
 <script src="paint-ui.js"></script>
+<script src="i18n.js"></script>
+<script>i18nHook();</script>
 <script src="audio.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
@@ -110,6 +123,7 @@
 <script src="vendor/qrcode.js"></script>
 <script src="sala.js"></script>
 <script src="tele.js"></script>
+<script src="ui.js"></script>
 <script>
 'use strict';
 // Test hooks: the fixed step, the clock, window.game, the play and figures

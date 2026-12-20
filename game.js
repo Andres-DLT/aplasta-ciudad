@@ -823,13 +823,15 @@ function drawTitleWord(g, y) { // each letter drops in, then the title bobs as i
 function drawPlayHud() {
   const g = hud, st = state, m = M;
   if (posterMode()) { drawTitleWord(g, 10); return; }
-  // health and fury
-  panel5(g, 2, 2, 120, 35);
+  // health and fury (on a touch screen in the watercolour style, the fury and the beam fill around their own buttons: pads.js)
+  const rings = typeof touchOn !== 'undefined' && touchOn && STYLE.ui === 'paint';
+  panel5(g, 2, 2, 120, rings ? 15 : 35);
   text5(g, 'VIDA', 5, 6, COL.white);
   const hf = m.hp / maxHp();
   bar5(g, 38, 5, 80, 7, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : (Math.floor(uiT * 6) % 2 ? COL.red : '#ffffff'));
   const hx0 = 39 + Math.round(78 * clamp(hf, 0, 1)), hx1 = 39 + Math.round(78 * clamp(HX.hpShow / maxHp(), 0, 1));
   if (hx1 > hx0) { g.fillStyle = '#ffffff'; g.fillRect(hx0, 6, hx1 - hx0, 5); } // the health just lost, draining away
+  if (!rings) {
   text5(g, 'FURIA', 5, 16, COL.orange);
   const full = m.rage >= 99;
   bar5(g, 38, 15, 80, 7, m.rage / 100, m.rage < 20 ? '#c0541a' : full && Math.floor(uiT * 5) % 2 ? COL.yellow : COL.orange);
@@ -838,8 +840,10 @@ function drawPlayHud() {
   text5(g, 'RAYO', 5, 26, bc);
   const rr = m.ray >= 100;
   bar5(g, 38, 25, 80, 7, m.ray / 100, rr ? (Math.floor(uiT * 5) % 2 ? '#ffffff' : bc) : '#3a8cc0');
-  if (muted) text5(g, 'SIN SONIDO', 5, 40, COL.gray);
-  if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? 49 : 40, COL.gray);
+  }
+  const ly = rings ? 20 : 40;
+  if (muted) text5(g, 'SIN SONIDO', 5, ly, COL.gray);
+  if (calm) text5(g, 'CÁMARA TRANQUILA', 5, muted ? ly + 9 : ly, COL.gray);
   // the clock and the city bar, in the middle of the HUD's box (wider than 384 on a sideways phone)
   const mid = (RW - RW0) / 2;
   g.save(); g.translate(mid, 0);
@@ -851,7 +855,7 @@ function drawPlayHud() {
   if (inCamp() && !duel) text5(g, 'N' + (camp.lvl + 1), 149, 6, COL.yellow);
   bar5(g, 152, 22, 80, 7, st.city / 100, HX.cityFlash > 0 && Math.floor(uiT * 20) % 2 ? COL.yellow : '#e0e0ff', '#222');
   g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * goalPct() / 100), 20, 1, 11);
-  text5(g, 'CIUDAD ' + Math.floor(st.city) + '%', 192, 31, COL.white, { align: 'center' });
+  text5(g, 'CIUDAD ' + Math.floor(st.city) + '% DE ' + goalPct() + '%', 192, 31, COL.white, { align: 'center' });
   drawAlert(g, 192, 40);
   g.restore();
   // points and combo, at the right edge
@@ -995,7 +999,7 @@ function drawMonsterPreview(x, y, w, h) {
   PREV.cam.aspect = w / h; PREV.cam.updateProjectionMatrix();
   PREV.cam.position.set(0, it.cy + it.h * 0.55, d); PREV.cam.lookAt(0, it.cy * 0.9, 0); PREV.cam.updateMatrixWorld(true);
   styleViewport(x + SAFE_L, RH - y - h, w, h);
-  renderer.setClearColor(STYLE.ui === 'paint' ? (nightStart ? 0x9a92a8 : 0xe8dcc4) : nightStart ? 0x0a0818 : 0x2a1030, 1);
+  renderer.setClearColor(STYLE.ui === 'paint' ? (PAINT.preview || 0xe8dcc4) : nightStart ? 0x0a0818 : 0x2a1030, 1);
   const sh = SHARED.uShadowOn.value; SHARED.uShadowOn.value = 0;   // the world's shadows don't reach this little stage
   renderer.render(PREV.scene, PREV.cam);
   SHARED.uShadowOn.value = sh;
@@ -1020,6 +1024,7 @@ function drawMonsterCard(g, y) {
 }
 function drawTitleHud() { // the title: the name on top, the menu on the left, what the round will be on the right (menu.js)
   const g = hud;
+  if (typeof duiActive === 'function' && duiActive()) { duiDrawTitle(g); return; }   // ui.js draws the menu in HTML; here only the monster in its window
   g.fillStyle = veil(0.16); g.fillRect(-SAFE_L, 0, VIEWW, RH);
   topShade(80, 0.8);
   if (posterMode()) { drawTitleWord(g, 9); return; }
@@ -1047,6 +1052,7 @@ function drawTitleHud() { // the title: the name on top, the menu on the left, w
   drawTitleRight(g);
 }
 function drawPauseHud() {
+  if (typeof duiActive === 'function' && duiActive()) { dimAll(0.45); return; }
   dimAll(0.7);
   hud.fillStyle = veil(0.8); hud.fillRect(-SAFE_L, 0, VIEWW, PY);
   textFx(hud, 'PAUSA', RW / 2, 8, FX.white, { scale: 4, align: 'center' });
@@ -1070,6 +1076,7 @@ function bestLine(st) {
 function endButtons() { menuDraw(hud); } // what to do next (menu.js): a new city, this one again, or the menu
 function drawOverHud() {
   const st = state;
+  if (typeof duiActive === 'function' && duiActive()) { dimAll(0.5); return; }
   if (PL.n > 1) { dimAll(0.55); textFx(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡LOS DERRIBARON!', RW / 2, 30, FX.red, { scale: 3, align: 'center' });
     statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }), () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }), bestLine(st)]);
     endButtons(); return; }
@@ -1087,6 +1094,7 @@ function drawOverHud() {
 }
 function drawResultsHud() {
   const st = state;
+  if (typeof duiActive === 'function' && duiActive()) { dimAll(0.45); return; }
   if (PL.n > 1) { dimAll(0.5);
     const vs = PL.mode === 'vs', w = vs ? PL.round.winner : 0;
     textFx(hud, vs ? (NET.on ? (w === NET.me ? '¡GANASTE!' : '¡GANA TU AMIGO!') : '¡GANA EL JUGADOR ' + (w + 1) + '!') : '¡CIUDAD ARRASADA!', RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });

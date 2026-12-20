@@ -124,7 +124,7 @@ function teleState() {
     if (p.gone) continue;
     const pl = PL.n > 1 && PL.list[p.slot] ? PL.list[p.slot] : null, kind = pl ? pl.kind : p.slot === 0 ? monKind : PL.kinds[1];
     const m = pl ? pl.M : p.slot === 0 ? M : null;
-    const o = { t: 'st', slot: p.slot, ui: teleUi(p), mon: MON[kind] ? MON[kind].tag : '', sp: MON[kind] ? MON[kind].spName : '', ray: !!(m && m.ray >= 100), n: teleN(), code: TV.code };
+    const o = { t: 'st', slot: p.slot, ui: teleUi(p), mon: MON[kind] ? tr(MON[kind].tag) : '', sp: MON[kind] ? tr(MON[kind].spName) : '', ray: !!(m && m.ray >= 100), n: teleN(), code: TV.code };
     const s = JSON.stringify(o);
     if (s !== p.sent || force) { p.sent = s; TV.S.send(p.id, o); }
   }

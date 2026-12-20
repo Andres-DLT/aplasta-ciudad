@@ -38,9 +38,11 @@ function pollPads() {
   }
   if (touchOn) {
     const own = NET.on && PL.n > 1 && PL.list.length ? ownP() : null, om = own ? own.M : M;
-    const r = document.getElementById('raybtn'); if (r) r.classList.toggle('ready', !!(om && om.ray >= 100));
-    const k = document.getElementById('spbtn'), nm = own ? MON[own.kind].spName : MK().spName; if (k && k.textContent !== nm) { k.textContent = nm; k.setAttribute('aria-label', nm); }
+    const r = document.getElementById('raybtn'); if (r) { r.classList.toggle('ready', !!(om && om.ray >= 100)); if (om) r.style.setProperty('--p', Math.min(1, om.ray / 100).toFixed(3)); }
+    const k = document.getElementById('spbtn'), nm = tr(own ? MON[own.kind].spName : MK().spName);
+    if (k && om) k.style.setProperty('--p', Math.min(1, om.rage / 100).toFixed(3)); if (k && k.textContent !== nm) { k.textContent = nm; k.setAttribute('aria-label', nm); }
   }
+  if (typeof duiSync === 'function') duiSync();   // ui.js: the menus drawn in HTML
   if (typeof syncTouchList === 'function') syncTouchList();   // menu.js: big buttons under the picture on an upright phone
   padWant.clear();
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -196,11 +198,17 @@ const TOUCH_HTML = `
   <button data-k="KeyL" id="raybtn" aria-label="Rayo">RAYO</button>
 </div>
 <div id="tbar" data-scenes="play">
-  <button data-k="KeyP">PAUSA</button><button data-k="KeyM">SONIDO</button>
+  <button data-k="KeyP" id="pausebtn" aria-label="Pausa">PAUSA</button><button data-k="KeyM" id="soundbtn">SONIDO</button>
 </div>
 <div id="rot" data-scenes="play" role="note"><i aria-hidden="true"></i><span>GIRA EL TELÉFONO PARA JUGAR EN GRANDE</span><button type="button" id="rotx" aria-label="Cerrar aviso">OK</button></div>`;
 
 let touchOn = false;
+function langTouch() { // the touch buttons' words, in the language of AJUSTES (i18n.js)
+  const set = (sel, w) => { const b = document.querySelector(sel); if (b) { b.textContent = tr(w); b.setAttribute('aria-label', tr(w)); } };
+  set('#acts [data-k="KeyJ"]', 'GOLPE'); set('#acts [data-k="Space"]', 'PISOTÓN'); set('#raybtn', 'RAYO'); set('#soundbtn', 'SONIDO');
+  const p = document.getElementById('pausebtn'); if (p) { p.textContent = STYLE.ui === 'paint' ? 'II' : tr('PAUSA'); p.setAttribute('aria-label', tr('PAUSA')); }
+  const s = document.querySelector('#rot span'); if (s) s.textContent = tr('GIRA EL TELÉFONO PARA JUGAR EN GRANDE');
+}
 function showForScene() { // each touch control shows only in the scenes it lists
   if (!touchOn) return;
   for (const el of document.querySelectorAll('#touch [data-scenes]')) {
@@ -219,7 +227,7 @@ function enableTouch() {
   const st = document.createElement('style'); st.textContent = TOUCH_CSS; document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'touch'; root.innerHTML = TOUCH_HTML; document.body.appendChild(root);
   document.body.classList.add('touch');
-  document.body.dataset.scene = scene; showForScene();
+  document.body.dataset.scene = scene; showForScene(); langTouch();
   // the buttons: held while the finger is down, pressed once when it lands
   for (const b of root.querySelectorAll('button[data-k]')) {
     const code = b.dataset.k;

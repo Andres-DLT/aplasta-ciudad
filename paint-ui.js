@@ -17,16 +17,18 @@ if (STYLE.ui === 'paint') {
       f.load().then(ff => { document.fonts.add(ff); }).catch(() => { /* the fallback hand is fine */ });
     });
   }
-  // the palette: ink, ochre, sienna, madder red, sap green, sepia grey
-  Object.assign(COL, { white: '#33261c', yellow: '#a8640f', orange: '#b84a1a', red: '#a82a22', green: '#3d7330', gray: '#6f604f', dim: veil(0.55), night: veil(0.62) });
-  Object.assign(FX, {
-    fire: ['#d9792c', '#b4441a'], gold: ['#b87418', '#8a4e0c'], white: ['#3a2c20', '#2a1e15'], red: ['#c4402e', '#86201a'],
-  });
-  // colours still written as PS1 hex in the screens, turned into paint
-  const MAP = {
-    '#ffffff': P.ink, '#fff': P.ink, '#ffd34a': '#a8640f', '#ff8a1e': '#b84a1a', '#ff4a3a': '#a82a22', '#58e05a': '#3d7330',
-    '#a8aec0': '#6f604f', '#8ae8ff': '#2a6f8c', '#c8f4ff': '#2a6f8c', '#5ab0ff': '#2f5f9a', '#000': P.ink, '#000000': P.ink,
+  // the palette: the inks of the colours chosen in AJUSTES (theme.js), by day or at night
+  applyTheme();
+  // colours still written as PS1 hex in the screens, turned into this palette's inks
+  const MAP = {};
+  const mapNow = () => {
+    const T = PAINT;
+    MAP['#ffffff'] = MAP['#fff'] = MAP['#000'] = MAP['#000000'] = T.ink; MAP['#ffd34a'] = T.gold; MAP['#ff8a1e'] = T.acc; MAP['#ff4a3a'] = T.red;
+    MAP['#58e05a'] = T.green; MAP['#a8aec0'] = T.ink2; MAP['#8ae8ff'] = MAP['#c8f4ff'] = T.night ? '#8cd0e8' : '#2a6f8c'; MAP['#5ab0ff'] = T.night ? '#8cb8f0' : '#2f5f9a';
   };
+  mapNow();
+  const applyTheme0 = applyTheme;
+  applyTheme = function () { applyTheme0(); mapNow(); };
   const rgbOf = c => {
     if (typeof c !== 'string') return null;
     let m = c.match(/^#([0-9a-f]{6})$/i);
@@ -44,11 +46,11 @@ if (STYLE.ui === 'paint') {
     const v = rgbOf(c);
     if (!v) return c;
     const a = Math.min(1, (a0 === undefined ? v[3] : a0));
-    if (v[0] > 110 && v[1] < 80 && v[2] < 60) return 'rgba(' + P.wash.join(',') + ',' + Math.max(0.9, a) + ')';
-    if (lum(v) < 0.25) return 'rgba(' + P.paper.join(',') + ',' + Math.min(0.95, a + 0.1) + ')';
+    if (v[0] > 110 && v[1] < 80 && v[2] < 60) return 'rgba(' + PAINT.wash.join(',') + ',' + Math.max(0.9, a) + ')';
+    if (lum(v) < 0.25) return 'rgba(' + PAINT.paper.join(',') + ',' + Math.min(0.95, a + 0.1) + ')';
     return c;
   };
-  const halo = c => { const v = rgbOf(c); return v && lum(v) > 0.6 ? 'rgba(40,28,20,0.75)' : 'rgba(250,245,232,0.92)'; };
+  const halo = c => { const v = rgbOf(c); return v && lum(v) > 0.6 ? 'rgba(20,14,10,0.75)' : PAINT.halo; };
   const fontOf = (sc, title) => ((title ? 8.6 : 10.2) * sc).toFixed(2) + 'px ' + (title ? P.title : P.body);
   const mc = document.createElement('canvas').getContext('2d');
 
@@ -91,47 +93,47 @@ if (STYLE.ui === 'paint') {
     const gr = g.createLinearGradient(0, y - sc, 0, by + sc);
     gr.addColorStop(0, b[0]); gr.addColorStop(1, b[b.length - 1]);
     g.lineJoin = 'round';
-    g.lineWidth = 3.2 * Math.sqrt(sc); g.strokeStyle = 'rgba(250,245,232,0.95)'; g.strokeText(s, x, by);
+    g.lineWidth = 3.2 * Math.sqrt(sc); g.strokeStyle = PAINT.halo; g.strokeText(s, x, by);
     g.fillStyle = gr; g.fillText(s, x, by);
-    g.globalAlpha = 0.35; g.lineWidth = 0.6; g.strokeStyle = P.ink; g.strokeText(s, x, by);
+    g.globalAlpha = 0.35; g.lineWidth = 0.6; g.strokeStyle = PAINT.night ? 'rgba(0,0,0,0.6)' : PAINT.ink; g.strokeText(s, x, by);
     g.restore();
   };
   box5 = function (g, x, y, w, h, fill, border) {
     g.save();
     wob(g, x, y, w, h, Math.min(0.8, h * 0.08));
     g.fillStyle = paperize(fill); g.fill();
-    if (border) { g.lineWidth = 0.7; g.strokeStyle = 'rgba(51,38,28,0.8)'; g.stroke(); }
+    if (border) { g.lineWidth = 0.7; g.strokeStyle = PAINT.line(0.8); g.stroke(); }
     g.restore();
   };
   bar5 = function (g, x, y, w, h, frac, fill, back, border) {
     frac = Math.max(0, Math.min(1, frac));
     g.save();
     wob(g, x, y, w, h, 0.4);
-    g.fillStyle = 'rgba(232,220,196,0.92)'; g.fill();
+    g.fillStyle = PAINT.barBack; g.fill();
     const iw = (w - 2) * frac;
     if (iw > 0.5) {
       const c = ink(fill);
       wob(g, x + 1, y + 1, iw, h - 2, 0.35);
       g.fillStyle = c; g.globalAlpha = 0.85; g.fill();
-      g.globalAlpha = 0.25; g.fillStyle = '#fff8e8'; g.fillRect(x + 1, y + 1, iw, Math.max(1, (h - 2) * 0.35));
+      g.globalAlpha = 0.25; g.fillStyle = PAINT.halo; g.fillRect(x + 1, y + 1, iw, Math.max(1, (h - 2) * 0.35));
       g.globalAlpha = 1;
     }
     wob(g, x, y, w, h, 0.4);
-    g.lineWidth = 0.7; g.strokeStyle = 'rgba(51,38,28,0.85)'; g.stroke();
+    g.lineWidth = 0.7; g.strokeStyle = PAINT.line(0.85); g.stroke();
     g.restore();
   };
   panel5 = function (g, x, y, w, h, o) {
     o = o || {};
     g.save();
     wob(g, x + 1.5, y + 2, w, h, 0.9);
-    g.fillStyle = 'rgba(70,48,30,0.18)'; g.fill();                   // a soft shadow under the paper
+    g.fillStyle = PAINT.shadow; g.fill();                   // a soft shadow under the paper
     wob(g, x, y, w, h, 0.9);
-    const f = o.fill ? paperize(o.fill) : 'rgba(' + P.paper.join(',') + ',0.94)';
+    const f = o.fill ? paperize(o.fill) : 'rgba(' + PAINT.paper.join(',') + ',0.94)';
     g.fillStyle = f; g.fill();
     const gr = g.createLinearGradient(x, y, x + w * 0.3, y + h);   // a darker wash pooled along one side
-    gr.addColorStop(0, 'rgba(190,150,100,0.10)'); gr.addColorStop(1, 'rgba(190,150,100,0)');
+    gr.addColorStop(0, PAINT.pool); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fill();
-    g.lineWidth = o.edge === '#ffd34a' ? 1.3 : 0.75; g.strokeStyle = o.edge === '#ffd34a' ? '#8a4e0c' : 'rgba(51,38,28,0.75)'; g.stroke();
+    g.lineWidth = o.edge === '#ffd34a' ? 1.3 : 0.75; g.strokeStyle = o.edge === '#ffd34a' ? PAINT.gold : PAINT.line(0.75); g.stroke();
     g.restore();
   };
   key5 = function (g, label, xr, y, color) {
@@ -139,10 +141,10 @@ if (STYLE.ui === 'paint') {
     const w = textW(label) + 6, x = xr - w;
     g.save();
     wob(g, x, y - 3, w, 12, 0.4);
-    g.fillStyle = 'rgba(250,245,232,0.95)'; g.fill();
-    g.lineWidth = 0.7; g.strokeStyle = 'rgba(51,38,28,0.85)'; g.stroke();
+    g.fillStyle = 'rgba(' + PAINT.paper.join(',') + ',0.95)'; g.fill();
+    g.lineWidth = 0.7; g.strokeStyle = PAINT.line(0.85); g.stroke();
     g.restore();
-    text5(g, label, x + 3, y - 1, color ? ink(color) : '#8a4e0c', { shadow: false });
+    text5(g, label, x + 3, y - 1, color ? ink(color) : PAINT.gold, { shadow: false });
     return x;
   };
 }

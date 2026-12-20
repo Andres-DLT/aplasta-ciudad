@@ -1,0 +1,421 @@
+'use strict';
+// The menus in HTML, for the watercolour style ("Directo"): the title is your monster and one big JUGAR; the mode
+// is a line you tap to change; friends, records and settings are three icons. The monster list, the settings,
+// the pause and the end of a round follow the same paper and ink, in the colours of AJUSTES (theme.js) and in
+// Spanish or English (i18n.js). The rarer screens (friends, online, the TV, the controls, the records, the powers)
+// still draw on the picture (menu.js). Every way of playing works here: a finger or the mouse on the buttons, and
+// the arrows, Enter and Escape or a controller's d-pad, A and B (the same keys the old menus read).
+
+const DUI = { el: null, scr: null, html: '', acts: [], focus: null, monI: -1, det: false, hintOff: false, blob: null, lastScene: '' };
+try { DUI.hintOff = localStorage.getItem('aplasta-ciudad-pista-jugar') === '1'; } catch (e) { /* no storage */ }
+const DUI_CSS = `
+#dui { position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--ink); font: 18px/1.25 "Patrick Hand", "Comic Sans MS", cursive; -webkit-user-select: none; user-select: none; }
+#dui[hidden] { display: none; }
+#dui * { box-sizing: border-box; }
+#dui button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#dui .box { position: absolute; pointer-events: none; }
+#dui .box > * { pointer-events: auto; }
+#dui .mk { font-family: "Permanent Marker", "Patrick Hand", cursive; line-height: 1.05; font-weight: 400; }
+#dui .logo { position: absolute; font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--acc); white-space: nowrap; text-shadow: 2px 2px 0 rgba(var(--papr),0.9), 3px 3px 0 rgba(var(--inkr),0.2); pointer-events: none; }
+#dui .logo span { color: var(--gold); }
+#dui .pb { border: 2px solid var(--ink); background: var(--pap); border-radius: 18px 14px 20px 13px; box-shadow: 0 3px 0 rgba(var(--inkr),0.4); padding: 8px 14px; min-height: 46px; }
+#dui .pb:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(var(--inkr),0.4); }
+#dui .pb.main { background: linear-gradient(var(--b1), var(--b2)); border-color: var(--bl); color: var(--bi); font-family: "Permanent Marker", "Patrick Hand", cursive; }
+#dui .f { outline: 3px solid var(--acc); outline-offset: 3px; }
+#dui .ico { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; flex: none; }
+#dui .dim { color: var(--ink2); }
+#dui .card { background: var(--card); border: 2px solid var(--ink); border-radius: 26px 20px 28px 18px; box-shadow: 0 12px 30px rgba(var(--inkr),0.3); }
+/* home */
+#dui .blob { position: absolute; border: 3px solid var(--ink); border-radius: 24% 27% 25% 23% / 21% 23% 24% 21%; box-shadow: 0 0 0 30px rgb(var(--papr)), 0 0 0 33px rgba(var(--inkr),0.22); pointer-events: auto; cursor: pointer; }
+#dui .arw { position: absolute; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(var(--inkr),0.6); background: rgba(var(--papr),0.92); font-size: 28px; line-height: 1; padding: 0; }
+#dui .side { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+#dui .mname b { display: block; font: 25px/1.05 "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); }
+#dui .mname small { color: var(--ink2); font-size: 16px; }
+#dui .play { width: 100%; max-width: 330px; font-size: 36px; padding: 10px 0; border-radius: 26px 20px 28px 18px; animation: duipulse 1.6s ease-in-out infinite; }
+@keyframes duipulse { 50% { transform: scale(1.035); } }
+#dui .chip { border: 1.5px dashed rgba(var(--inkr),0.6); background: rgba(var(--papr),0.85); border-radius: 14px; padding: 5px 14px; font-size: 18px; max-width: 100%; }
+#dui .chip u { color: var(--acc); }
+#dui .goal { font-size: 15px; color: var(--ink2); margin-top: -4px; max-width: 320px; }
+#dui .icons { display: flex; gap: 22px; }
+#dui .icons button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 15px; color: var(--ink2); min-width: 60px; padding: 2px; }
+#dui .icons span { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(var(--inkr),0.55); display: grid; place-items: center; background: rgba(var(--papr),0.92); color: var(--ink); }
+#dui .p2 { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#dui .hint { position: relative; margin-top: -2px; background: var(--card); border: 2px solid var(--ink); border-radius: 14px 10px 14px 12px; padding: 6px 10px; font-size: 16px; box-shadow: 0 3px 0 rgba(var(--inkr),0.3); max-width: 240px; pointer-events: auto; }
+#dui .hint::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -6px; width: 12px; height: 12px; background: var(--card); border: 2px solid var(--ink); border-width: 2px 0 0 2px; transform: rotate(45deg); }
+#dui .hint b { color: var(--acc); }
+#dui .hint button { border: 0; background: none; color: var(--ink2); text-decoration: underline; font-size: 15px; padding: 0 0 0 6px; }
+#dui .paper { position: absolute; background: rgba(var(--papr),0.94); border-left: 2px solid rgba(var(--inkr),0.5); pointer-events: none; }
+/* sheets and lists */
+#dui .shade { position: absolute; inset: 0; background: rgba(var(--inkr),0.28); pointer-events: auto; }
+#dui .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pap); border-top: 2px solid var(--ink); border-radius: 26px 22px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(var(--inkr),0.25); max-height: 86%; overflow: auto; pointer-events: auto; touch-action: pan-y; }
+#dui .sheet.right { left: auto; top: 0; width: min(440px, 62%); border-top: 0; border-left: 2px solid var(--ink); border-radius: 26px 0 0 26px; max-height: none; padding-right: max(16px, env(safe-area-inset-right)); }
+#dui .grab { width: 52px; height: 5px; border-radius: 3px; background: rgba(var(--inkr),0.35); margin: 0 auto 8px; }
+#dui h3 { font: 25px/1.1 "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); margin: 2px 4px 8px; font-weight: 400; }
+#dui .row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1.5px solid rgba(var(--inkr),0.4); background: rgba(var(--papr),0.6); border-radius: 16px 12px 16px 11px; padding: 8px 12px; margin: 0 0 8px; min-height: 54px; }
+#dui .row .ico { width: 32px; height: 32px; color: var(--acc); }
+#dui .row b { display: block; font-size: 20px; line-height: 1.05; font-weight: 400; }
+#dui .row small { display: block; color: var(--ink2); font-size: 15px; line-height: 1.15; }
+#dui .row.on { border-color: var(--gold); border-width: 2.5px; background: var(--sel); }
+#dui .row .end { margin-left: auto; color: var(--gold); font-size: 20px; white-space: nowrap; }
+#dui .sub { font-size: 15px; color: var(--ink2); margin: 10px 4px 6px; }
+#dui .twin { display: flex; gap: 8px; }
+#dui .twin > * { flex: 1; }
+#dui .opt { border: 1.5px solid rgba(var(--inkr),0.45); background: rgba(var(--papr),0.85); border-radius: 14px 10px 14px 11px; padding: 6px 8px; min-height: 46px; font-size: 17px; }
+#dui .opt.on { border: 2.5px solid var(--gold); background: var(--sel); }
+#dui .sw { display: inline-flex; margin-right: 6px; vertical-align: -3px; border: 1.5px solid rgba(var(--inkr),0.5); border-radius: 6px; overflow: hidden; }
+#dui .sw i { width: 11px; height: 16px; display: block; }
+#dui .tog { display: inline-block; width: 46px; height: 26px; border-radius: 14px; border: 2px solid var(--ink); background: rgba(var(--inkr),0.12); position: relative; flex: none; }
+#dui .tog i { position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--pap); border: 1.5px solid var(--ink); }
+#dui .tog.on { background: var(--acc); }
+#dui .tog.on i { left: 22px; }
+#dui .lvl { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+#dui .lvl button { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid rgba(var(--inkr),0.5); background: rgba(var(--papr),0.85); font-size: 22px; line-height: 1; padding: 0; }
+#dui .lvl span { min-width: 74px; text-align: center; color: var(--gold); }
+#dui .page { position: absolute; display: flex; flex-direction: column; background: var(--pap); pointer-events: auto; }
+#dui .page header { display: flex; align-items: center; gap: 6px; padding: max(12px, env(safe-area-inset-top)) 14px 0 max(10px, env(safe-area-inset-left)); }
+#dui .page header b { font: 25px "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); font-weight: 400; }
+#dui .page .body { flex: 1; overflow: auto; padding: 4px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-y; width: 100%; max-width: 760px; margin: 0 auto; }
+#dui .page.mon { background: none; pointer-events: none; }
+#dui .page.mon header { pointer-events: auto; }
+#dui .lvl .opt { width: auto; min-width: 84px; height: 40px; border-radius: 12px; font-size: 17px; color: var(--gold); }
+#dui .short .goal { display: none; }
+#dui .short .play { font-size: 28px; padding: 4px 0; min-height: 0; }
+#dui .short .hint { font-size: 14px; padding: 3px 8px; }
+#dui .short .icons span { width: 44px; height: 44px; }
+#dui .short .mname b { font-size: 21px; }
+#dui .back { border: 0; background: none; font-size: 32px; line-height: 1; width: 46px; height: 46px; border-radius: 50%; padding: 0; }
+#dui .stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; width: 100%; max-width: 280px; font-size: 16px; text-align: left; }
+#dui .bar { display: block; height: 10px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--pap); overflow: hidden; }
+#dui .bar i { display: block; height: 100%; border-radius: 4px; }
+#dui .dots { display: flex; gap: 7px; justify-content: center; }
+#dui .dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(var(--inkr),0.25); }
+#dui .dots i.on { background: var(--acc); }
+/* the card over the round: pause and the end */
+#dui .over { position: absolute; display: grid; place-items: center; pointer-events: none; }
+#dui .over .card { pointer-events: auto; width: min(360px, 92%); padding: 16px 18px; text-align: center; max-height: 96%; overflow: auto; }
+#dui .col { display: flex; flex-direction: column; gap: 9px; }
+#dui .col .pb { font-size: 21px; }
+#dui .col .pb.main { font-size: 25px; }
+#dui .tgs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+#dui .tg { border: 1.5px solid rgba(var(--inkr),0.5); background: rgba(var(--papr),0.9); border-radius: 12px; padding: 5px 9px; font-size: 15px; display: flex; align-items: center; gap: 5px; min-height: 42px; }
+#dui .tg .ico { width: 20px; height: 20px; }
+#dui .tg.off { opacity: 0.55; text-decoration: line-through; }
+#dui .stamp { font: 38px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--red); transform: rotate(-5deg); margin: 4px 0 8px; }
+#dui .stamp.win { color: var(--green); }
+#dui .score { font: 44px/1 "Permanent Marker", "Patrick Hand", cursive; }
+#dui .newrec { display: inline-block; background: var(--acc); color: #fff; border-radius: 10px; padding: 1px 10px; font-size: 15px; transform: rotate(3deg); margin-top: 4px; }
+#dui .line { margin: 8px 0 12px; color: var(--ink2); }
+#dui .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#dui .btns .pb { font-size: 20px; flex: 1 1 40%; }
+#dui .btns .pb.main { flex-basis: 100%; font-size: 24px; }
+#dui .btns .pb[disabled] { opacity: 0.5; }
+#dui .more { font-size: 15px; color: var(--ink2); margin-top: 10px; text-decoration: underline; border: 0; background: none; padding: 6px; }
+#dui .det { font-size: 15px; color: var(--ink2); margin-top: 6px; border-top: 1.5px dashed rgba(var(--inkr),0.35); padding-top: 6px; }
+@media (prefers-reduced-motion: reduce) { #dui .play { animation: none; } }
+html.night #dui .newrec { color: #1a1210; }
+`;
+const DICO = {
+  friends: '<circle cx="8" cy="9" r="3.2"/><circle cx="16.5" cy="9.5" r="2.7"/><path d="M2.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5M13.5 15c.8-.7 1.8-1 3-1 2.2 0 3.9 1.4 4.6 4.5"/>',
+  trophy: '<path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1.5 4.5 3.5 4.8M17 6h3c0 3-1.5 4.5-3.5 4.8M12 13v4M8 20h8M9.5 17h5"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M21.2 12h-3M5.8 12h-3M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1M18.5 18.5l-2.1-2.1M7.6 7.6 5.5 5.5"/>',
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l3 2M9.5 2.5h5"/>',
+  flag: '<path d="M5 21V3.5M5 4c4-2 7 2 13 0v9c-6 2-9-2-13 0"/>',
+  free: '<path d="M3 17c3-4 5-4 7 0s4 4 7 0 4-3 4-3"/><circle cx="17" cy="6.5" r="2.6"/>',
+  map: '<path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/>',
+  two: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c.5-3.5 2.5-5.5 5-5.5s4.5 2 5 5.5M11 20c.5-3.5 2.5-5.5 5-5.5s4.5 2 5 5.5"/>',
+  vs: '<path d="M4 5l4 10 4-10M20 6.5c-1-1.3-2.4-1.8-3.8-1.4-2.5.7-2.3 3.6.3 4.3 2.7.7 3 3.7.3 4.4-1.5.4-3-.1-4-1.4"/><path d="M4 19h16"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  fx: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  cam: '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8.5 7l1.5-3h4l1.5 3"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  ctl: '<rect x="2.5" y="8" width="19" height="10" rx="5"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1"/><circle cx="18" cy="14.5" r="1"/>',
+  book: '<path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  city: '<path d="M3 21V10h5V4h7v7h6v10z"/><path d="M11 8h1M11 12h1M11 16h1M17 15h1"/>',
+  lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+};
+const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
+const desc = s => { s = String(tr(s)).toLowerCase(); return s.replace(/(^|[.:!?¡¿]\s+|^[¡¿])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); };   // the game's capitals, in sentence case
+const descName = s => desc(s).replace(/\bmk-ii\b/i, 'MK-II');
+const dEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const MODE_ICO = { campaign: 'map', time: 'clock', free: 'free', daily: 'flag', coop: 'two', vs: 'vs' };
+
+function duiScreen() {
+  if (STYLE.ui !== 'paint' || (typeof posterMode === 'function' && posterMode()) || !renderer) return null;
+  if (typeof wrBusy === 'function' && wrBusy()) return null;
+  if (scene === 'title') {
+    if (UI.scr === 'main') return 'home';
+    if (UI.scr === 'pick') return UI.pick && UI.pick.what === 'mode' ? 'mode' : 'mon';
+    if (UI.scr === 'set') return 'set';
+    return null;
+  }
+  if (scene === 'pause' && !NET.lock) return 'pause';
+  if ((scene === 'over' || scene === 'results') && PL.n <= 1 && !NET.on) return 'end';
+  return null;
+}
+function duiActive() { return !!DUI.scr; }
+
+// ---- what each screen holds ----------------------------------------------------------------------------------
+function act(f) { DUI.acts.push(f); return DUI.acts.length - 1; }
+function btn(cls, inner, f, more) { return '<button class="' + cls + '" data-a="' + act(f) + '"' + (more || '') + '>' + inner + '</button>'; }
+function bars(K) { return '<div class="stats">' + [[t('Vida', 'Health'), 'var(--green)'], [t('Fuerza', 'Strength'), 'var(--acc)'], [t('Velocidad', 'Speed'), 'var(--gold)']].map((r, i) => '<span>' + r[0] + '</span><span class="bar"><i style="width:' + K.stats[i] * 20 + '%;background:' + r[1] + '"></i></span>').join('') + '</div>'; }
+function tog(on) { return '<span class="tog' + (on ? ' on' : '') + '"><i></i></span>'; }
+function modeLine(m) { const ls = modeLines(m); return (m === 'campaign' ? desc(ls[0].s) + '. ' : '') + desc(ls[1].s); }
+function monSwap(d) { cycleMonster(d); }
+
+function homeHtml(sheet) {
+  const K = MK(), md = mode;
+  let h = '<div class="logo t">Aplasta <span>Ciudad</span></div>';
+  h += '<div class="blob" data-blob="1" data-a="' + act(() => openScr('pick', { what: twoP() ? 'p0' : 'mon' })) + '" data-lr="mon" aria-label="' + t('Cambiar monstruo', 'Change monster') + '"></div>';
+  h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
+  h += '<div class="side">';
+  h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small></div>';
+  h += btn('pb main play', t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
+  if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b>. Lo demás puede esperar.', 'Tap <b>PLAY</b>. The rest can wait.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
+  h += btn('chip', dEsc(desc(MODE_NAME[md])) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
+  if (twoP()) h += '<div class="p2">' + [0, 1].map(i => btn('chip', t('J', 'P') + (i + 1) + ': ' + dEsc(desc(MON[PL.kinds[i]].tag)), () => openScr('pick', { what: 'p' + i }))).join('') + '</div>';
+  else h += '<div class="goal">' + dEsc(modeLine(md)) + '</div>';
+  h += '<div class="icons">' + btn('', '<span>' + dico('friends') + '</span>' + t('Amigos', 'Friends'), () => openScr('friends')) +
+    btn('', '<span>' + dico('trophy') + '</span>' + t('Récords', 'Records'), () => { if (typeof wrOn === 'function' && wrOn()) wrOpen('list'); else openScr('records'); }) +
+    btn('', '<span>' + dico('gear') + '</span>' + t('Ajustes', 'Settings'), () => openScr('set')) + '</div>';
+  h += '</div>';
+  if (sheet) {
+    const row = (m, name, line) => btn('row' + (m === mode ? ' on' : ''), dico(MODE_ICO[m]) + '<div><b>' + dEsc(name) + '</b><small>' + dEsc(line) + '</small></div>' + (m === mode ? '<span class="end">✓</span>' : ''), () => { setMode(m); goBack(); UI.want = 'play'; }, m === mode ? ' data-first="1"' : '');
+    h += '<div class="shade" data-a="' + act(goBack) + '"></div><div class="sheet' + (duiTall() ? '' : ' right') + '"><div class="grab"></div><h3>' + t('¿Cómo quieres jugar?', 'How do you want to play?') + '</h3>';
+    for (const m of ['campaign', 'time', 'free', 'daily']) h += row(m, desc(MODE_NAME[m]), modeLine(m));
+    h += '<div class="sub">' + t('Con alguien más', 'With someone else') + '</div>';
+    h += row('coop', t('2 jugadores juntos', '2 players together'), t('Pantalla partida, contra la ciudad', 'Split screen, against the city'));
+    h += row('vs', 'VS', t('Monstruo contra monstruo, a 2 rondas', 'Monster against monster, best of 3'));
+    h += btn('row', dico('friends') + '<div><b>' + t('En línea o en la tele', 'Online or on the TV') + '</b><small>' + t('Cada quien en su celular', 'Each on their own phone') + '</small></div><span class="end">›</span>', () => { UI.from.pop(); openScr('friends'); });
+    if (!inCamp()) {
+      h += '<div class="sub">' + t('La ciudad', 'The city') + '</div><div class="twin">' +
+        btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('Atardecer', 'Sunset'), () => { if (nightStart) toggleNight(); }) +
+        btn('opt' + (nightStart ? ' on' : ''), dico('moon') + ' ' + t('Noche', 'Night'), () => { if (!nightStart) toggleNight(); }) + '</div>';
+      if (mode !== 'daily') h += btn('row', dico('city') + '<div><b>' + t('Otra ciudad', 'Another city') + '</b><small>' + t('Ciudad ', 'City ') + cityNum + '</small></div><span class="end">↻</span>', () => otherCity(1));
+    }
+    h += '</div>';
+  }
+  return h;
+}
+function monHtml() {
+  const what = UI.pick ? UI.pick.what : 'mon', i = what[0] === 'p' ? Number(what[1]) : -1, now = i < 0 ? monKind : PL.kinds[i];
+  if (DUI.monI < 0 || DUI.monFor !== what) { DUI.monI = MON_ORDER.indexOf(now); DUI.monFor = what; }
+  const k = MON_ORDER[DUI.monI], K = MON[k];
+  let h = '<div class="page full mon"><header>' + btn('back', '‹', goBack, ' aria-label="' + t('Volver', 'Back') + '"') + '<b>' + (i < 0 ? t('Tu monstruo', 'Your monster') : t('Monstruo del jugador ', 'Monster of player ') + (i + 1)) + '</b></header></div>';
+  h += '<div class="blob" data-blob="1" data-lr="pick"></div>';
+  h += btn('arw al', '‹', () => { DUI.monI = (DUI.monI + MON_ORDER.length - 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"') + btn('arw ar', '›', () => { DUI.monI = (DUI.monI + 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"');
+  h += '<div class="side mon"><div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + dEsc(desc(K.line.split(' · ')[0])) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small></div>';
+  h += '<div class="dim" style="font-size:16px;max-width:320px">' + dEsc(desc(K.line.split(' · ')[1] || '')) + '</div>' + bars(K);
+  h += '<div class="dots">' + MON_ORDER.map((x, j) => '<i class="' + (j === DUI.monI ? 'on' : '') + '"></i>').join('') + '</div>';
+  h += btn('pb main', k === now ? t('Elegido', 'Picked') : t('Elegir este', 'Pick this one'), () => { if (i < 0) setMonster(k); else setPlayerKind(i, k); DUI.monI = -1; goBack(); }, ' data-first="1" data-lr="pick" style="font-size:24px;padding:6px 34px"') + '</div>';
+  return h;
+}
+function setHtml() {
+  const lvl = (label, icon, val, on, flip, step) => '<div class="row">' + dico(icon) + '<div><b>' + label + '</b></div><div class="lvl">' + btn('', '−', () => step(-1), ' aria-label="' + t('Bajar', 'Down') + '"') + btn('opt' + (on ? '' : ''), dEsc(val), flip) + btn('', '+', () => step(1), ' aria-label="' + t('Subir', 'Up') + '"') + '</div></div>';
+  const pct = v => v <= 0 ? t('Apagada', 'Off') : Math.round(v * 100) + '%';
+  let h = '<div class="page full"><header>' + btn('back', '‹', goBack, ' aria-label="' + t('Volver', 'Back') + '"') + '<b>' + t('Ajustes', 'Settings') + '</b></header><div class="body">';
+  h += '<div class="sub">' + t('Idioma', 'Language') + '</div><div class="twin">' + btn('opt' + (LANG === 'es' ? ' on' : ''), 'Español', () => setLang('es'), LANG === 'es' ? ' data-first="1"' : '') + btn('opt' + (LANG === 'en' ? ' on' : ''), 'English', () => setLang('en'), LANG === 'en' ? ' data-first="1"' : '') + '</div>';
+  h += '<div class="sub">' + t('Colores', 'Colors') + '</div><div class="twin" style="flex-wrap:wrap">' + PAL_ORDER.map(p => {
+    const c = PALETTES[p].day;
+    return btn('opt' + (THEME.pal === p ? ' on' : ''), '<span class="sw"><i style="background:rgb(' + c.paper.join(',') + ')"></i><i style="background:' + c.acc + '"></i><i style="background:' + c.sun + '"></i></span>' + PALETTES[p].name[LANG === 'en' ? 1 : 0].charAt(0) + PALETTES[p].name[LANG === 'en' ? 1 : 0].slice(1).toLowerCase(), () => setTheme(p), ' style="flex:1 1 40%"');
+  }).join('') + '</div>';
+  h += btn('row', dico('moon') + '<div><b>' + t('Modo noche', 'Night mode') + '</b><small>' + t('Menús y marcador oscuros', 'Dark menus and scoreboard') + '</small></div><span class="end">' + tog(THEME.night) + '</span>', () => setTheme(null, !THEME.night));
+  h += '<div class="sub">' + t('Sonido', 'Sound') + '</div>';
+  h += btn('row', dico('fx') + '<div><b>' + t('Todo el sonido', 'All sound') + '</b><small>' + t('Tecla M', 'M key') + '</small></div><span class="end">' + tog(!muted) + '</span>', () => setMuted(!muted));
+  h += lvl(t('Música', 'Music'), 'music', pct(SND.music), SND.music > 0, toggleMusic, stepMusic);
+  h += lvl(t('Efectos', 'Effects'), 'fx', pct(SND.sfx), SND.sfx > 0, toggleSfx, stepSfx);
+  h += '<div class="sub">' + t('Juego', 'Game') + '</div>';
+  h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Tiembla menos y no vibra', 'Shakes less, no vibration') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
+  h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
+  if (typeof isStandalone === 'function' && !isStandalone()) {
+    if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
+    else if (isIOS()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b><small>' + t('Cómo hacerlo en iPhone', 'How to on iPhone') + '</small></div><span class="end">›</span>', () => openScr('home'));
+  }
+  if (canInstall()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Abre como app y juega sin internet', 'Opens like an app, plays offline') + '</small></div>', installGame);
+  if (campProgress()) {
+    const asking = uiT - UI.askT < 3;
+    h += btn('row', dico('book') + '<div><b>' + (asking ? t('¿Seguro? Toca otra vez', 'Sure? Tap again') : t('Campaña de cero', 'Restart campaign')) + '</b><small>' + t('Borra el avance: nivel ', 'Erases progress: level ') + (camp.lvl + 1) + '</small></div>', () => {
+      if (uiT - UI.askT < 3) { restartCampaign(); UI.askT = -9; if (mode === 'campaign') reset(); showBanner('CAMPAÑA DESDE EL NIVEL 1', 1.6, '#ffd34a'); }
+      else { UI.askT = uiT; }
+    });
+  }
+  return h + '</div></div>';
+}
+function pauseHtml() {
+  let h = '<div class="over"><div class="card"><h3 style="text-align:center">' + t('Pausa', 'Paused') + '</h3><div class="col">';
+  h += btn('pb main', t('Seguir', 'Resume'), () => { scene = 'play'; }, ' data-first="1"');
+  h += btn('pb', inCamp() ? t('Reintentar nivel', 'Retry level') : t('Reiniciar ciudad', 'Restart city'), () => { reset(); scene = 'play'; });
+  h += btn('pb', t('Menú principal', 'Main menu'), toTitle) + '</div><div class="tgs">';
+  h += btn('tg' + (SND.music > 0 && !muted ? '' : ' off'), dico('music') + t('Música', 'Music'), () => { if (muted) setMuted(false); toggleMusic(); });
+  h += btn('tg' + (SND.sfx > 0 && !muted ? '' : ' off'), dico('fx') + t('Efectos', 'Effects'), () => { if (muted) setMuted(false); toggleSfx(); });
+  h += btn('tg' + (calm ? '' : ' off'), dico('cam') + t('Cámara tranquila', 'Calm camera'), () => { calm = !calm; });
+  if (inputMode === 'touch' && typeof canFullscreen === 'function' && canFullscreen() && !isStandalone()) h += btn('tg' + (isFull() ? '' : ' off'), dico('full') + t('Pantalla completa', 'Full screen'), toggleFullscreen);
+  h += '</div>';
+  const gone = TV.on ? teleGone() : '';
+  if (gone) h += '<div class="line">' + dEsc(desc(gone)) + '</div>';
+  return h + '</div></div>';
+}
+function endHtml() {
+  const st = state, win = scene === 'results';
+  const head = win ? (inCamp() ? (HX.campDone ? '¡CAMPAÑA COMPLETA!' : '¡NIVEL ' + (camp.lvl + 1) + ' SUPERADO!') : '¡CIUDAD ARRASADA!') : HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!';
+  let h = '<div class="over"><div class="card"><div class="stamp' + (win ? ' win' : '') + '">' + dEsc(desc(head)) + '</div>';
+  h += '<div class="score">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
+  if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
+  h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div><div class="btns">';
+  const locked = uiT < UI.lockT;
+  UI.items.filter(it => it.t === 'btn').forEach((it, j) => { h += btn('pb' + (j === 0 ? ' main' : ''), dEsc(desc(it.label)), () => { if (uiT >= UI.lockT && it.act) it.act(); }, (j === 0 ? ' data-first="1"' : '') + (locked ? ' disabled' : '')); });
+  h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });
+  if (DUI.det) {
+    const top = readTop(), best = Math.max(top[0] ? top[0].s : 0, st.score);
+    h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ': ' + LV().name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + t('Ciudad ', 'City ') + cityNum + '</div>';
+  }
+  return h + '</div></div>';
+}
+
+// ---- layout: over the picture, or the whole screen on an upright phone ------------------------------------------
+function duiTall() { return typeof tallTouch === 'function' && tallTouch(); }
+function duiLayout() {
+  const el = DUI.el, r = stage.getBoundingClientRect(), tall = duiTall(), W = innerWidth, H = innerHeight;
+  const box = el.querySelector('.box'); if (!box) return;
+  const scr = DUI.scr;
+  // the box: the picture's own rectangle, or the whole screen on an upright phone
+  const bx = tall ? { l: 0, t: 0, w: W, h: H } : { l: r.left, t: r.top, w: r.width, h: r.height };
+  Object.assign(box.style, { left: bx.l + 'px', top: bx.t + 'px', width: bx.w + 'px', height: bx.h + 'px' });
+  const q = s => box.querySelector(s), put = (n, o) => { if (n) Object.assign(n.style, o); };
+  const pg = q('.page.full'); if (pg) put(pg, { left: '0', top: '0', width: '100%', height: '100%' });
+  const ov = q('.over'); if (ov) put(ov, { left: '0', top: '0', width: '100%', height: '100%' });
+  const blob = q('[data-blob]'), side = q('.side'), logo = q('.logo'), al = q('.arw.al'), ar = q('.arw.ar'), hint = q('.hint');
+  if (!blob) { DUI.blob = null; return; }
+  let b;   // the window of the monster, in the box's pixels
+  const k = Math.min(r.width / 384, r.height / 216);
+  if (tall) {
+    const sh = r.height, top = r.top - bx.t;
+    const bh = Math.min(sh * 0.86, 230), bw = bh * 0.82;
+    b = { x: r.left + r.width / 2 - bw / 2, y: top + (sh - bh) / 2 + (scr === 'mon' ? 6 : 10), w: bw, h: bh };
+    if (logo) put(logo, { left: '0', right: '0', textAlign: 'center', top: Math.max(8, top - 50) + 'px', fontSize: top > 56 ? '34px' : '28px' });
+    if (side) put(side, { left: '16px', right: '16px', top: (r.bottom - bx.t + (scr === 'mon' ? 14 : 18)) + 'px', bottom: 'max(14px, env(safe-area-inset-bottom))', justifyContent: scr === 'mon' ? 'flex-start' : 'space-evenly' });
+    if (pg && scr === 'mon') { const hd = pg.querySelector('header'); if (hd) put(hd, { position: 'relative', zIndex: 1 }); }
+  } else {
+    const half = bx.w * 0.46, bh = Math.min(bx.h * 0.62, half * 1.05), bw = bh * 0.82;
+    b = { x: bx.l + half / 2 - bw / 2 + 10, y: bx.t + (bx.h - bh) / 2 + 8, w: bw, h: bh };
+    const paper = q('.paper');
+    if (paper) put(paper, { left: half + 'px', right: '0', top: '0', bottom: '0' });
+    if (logo) put(logo, { left: half + 'px', right: '0', textAlign: 'center', top: Math.max(10, bx.h * 0.05) + 'px', fontSize: Math.min(36, Math.max(24, bx.w * 0.035)) + 'px' });
+    if (side) put(side, { left: (half + 16) + 'px', right: '16px', top: (scr === 'mon' ? Math.max(58, bx.h * 0.16) : Math.max(54, bx.h * 0.17)) + 'px', bottom: '10px', justifyContent: 'center', gap: Math.max(6, Math.min(12, bx.h * 0.025)) + 'px' });
+    const big = bx.h > 600; box.style.fontSize = big ? '20px' : '';
+    box.classList.toggle('big', big); box.classList.toggle('short', bx.h < 470);
+  }
+  put(blob, { left: (b.x - bx.l) + 'px', top: (b.y - bx.t) + 'px', width: b.w + 'px', height: b.h + 'px' });
+  if (al) put(al, { left: (b.x - bx.l - 58) + 'px', top: (b.y - bx.t + b.h / 2 - 23) + 'px' });
+  if (ar) put(ar, { left: (b.x - bx.l + b.w + 12) + 'px', top: (b.y - bx.t + b.h / 2 - 23) + 'px' });
+  // the window in the HUD's units, where the game draws the turning monster (drawTitleHud)
+  const u = x => (x - r.left) / r.width * VIEWW - SAFE_L, v = y => (y - r.top) / r.height * RH;
+  DUI.blob = { x: u(b.x), y: v(b.y), w: b.w / r.width * VIEWW, h: b.h / r.height * RH };
+  void k;
+}
+
+// ---- each step: show the right screen, and read the keys ---------------------------------------------------------
+function duiSync() {
+  const scr = duiScreen();
+  if (!DUI.el) {
+    const st = document.createElement('style'); st.textContent = DUI_CSS; document.head.appendChild(st);
+    DUI.el = document.createElement('div'); DUI.el.id = 'dui'; DUI.el.hidden = true; document.body.appendChild(DUI.el);
+    DUI.el.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+      if (typeof startAudio === 'function') startAudio();
+      const f = DUI.acts[Number(b.dataset.a)]; if (!f) return;
+      sfx('ui_ok'); DUI.focus = b.dataset.key || null; f(); duiRender(true);
+    });
+    DUI.el.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      for (const x of DUI.el.querySelectorAll('.f')) x.classList.remove('f');
+      DUI.kb = false;
+    });
+    addEventListener('resize', () => { if (DUI.scr) setTimeout(duiLayout, 60); });
+  }
+  if (scr !== DUI.scr) { DUI.scr = scr; DUI.det = false; DUI.fi = null; if (scr !== 'mon') DUI.monI = -1; }
+  DUI.el.hidden = !scr;
+  document.body.classList.toggle('dui', !!scr);
+  if (scr) duiRender(false);
+}
+function duiRender(force) {
+  DUI.acts = [];
+  const s = DUI.scr;
+  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'pause' ? pauseHtml() : endHtml();
+  const html = '<div class="box ' + s + (duiTall() ? ' tall' : ' wide') + '">' + (s === 'home' || s === 'mode' || s === 'mon' ? (duiTall() ? '' : '<div class="paper"></div>') : '') + inner + '</div>';
+  // the same screen keeps its elements (and the focus): only redraw when what it says has changed
+  const key = html.replace(/data-a="\d+"/g, '');
+  if (!force && key === DUI.html && DUI.el.firstChild) { relink(html); return; }
+  DUI.html = key;
+  DUI.el.innerHTML = html;
+  duiLayout();
+  duiFocusPaint();
+}
+function relink(html) { // the handlers changed but not the words: keep the elements, refresh their numbers
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const a = [...tmp.querySelectorAll('[data-a]')], b = [...DUI.el.querySelectorAll('[data-a]')];
+  if (a.length !== b.length) { DUI.el.innerHTML = html; duiLayout(); duiFocusPaint(); return; }
+  a.forEach((n, i) => { b[i].dataset.a = n.dataset.a; });
+}
+function duiFocusables() { return [...DUI.el.querySelectorAll('button[data-a], [data-blob][data-a]')].filter(n => !n.disabled && n.offsetParent !== null && !n.closest('.shade')); }
+function duiFocusPaint() {
+  for (const x of DUI.el.querySelectorAll('.f')) x.classList.remove('f');
+  if (!DUI.kb) return;
+  const all = duiFocusables();
+  let i = DUI.fi === null || DUI.fi === undefined ? all.findIndex(n => n.dataset.first) : DUI.fi;
+  if (i < 0 || i >= all.length) i = 0;
+  DUI.fi = i;
+  if (all[i]) { all[i].classList.add('f'); all[i].scrollIntoView({ block: 'nearest' }); }
+}
+function duiMove(dx, dy) { // the nearest button that way
+  const all = duiFocusables(); if (!all.length) return;
+  const cur = all[DUI.fi] || all[0], c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  let best = -1, bd = 1e9;
+  all.forEach((n, i) => {
+    if (n === cur) return;
+    const r = n.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+    const along = dx ? x * dx : y * dy, across = dx ? Math.abs(y) : Math.abs(x);
+    if (along <= 4) return;
+    const d = along + across * 2.2;
+    if (d < bd) { bd = d; best = i; }
+  });
+  if (best >= 0) { DUI.fi = best; sfx('ui_move'); }
+}
+// menu.js calls this in place of its own keys while an HTML screen shows
+function duiKeys() {
+  if (uiT < UI.lockT) return;
+  const pad = inputMode === 'pad';
+  const up = pressed('ArrowUp') || pressed('KeyW'), dn = pressed('ArrowDown') || pressed('KeyS');
+  const lt = pressed('ArrowLeft') || pressed('KeyA'), rt = pressed('ArrowRight') || pressed('KeyD');
+  const ok = pressed('Enter') || pressed('KeyJ') || pressed('NumpadEnter') || (!pad && pressed('Space'));
+  const back = pressed('Escape') || pressed('Backspace') || (pad && pressed('Space'));
+  if (!(up || dn || lt || rt || ok || back)) return;
+  if (!DUI.kb) { DUI.kb = true; duiFocusPaint(); if (!ok && !back) return; }
+  const all = duiFocusables(), cur = all[DUI.fi];
+  if ((lt || rt) && cur && cur.dataset.lr === 'mon') { monSwap(rt ? 1 : -1); sfx('ui_change'); duiRender(true); return; }
+  if ((lt || rt) && cur && cur.dataset.lr === 'pick') { DUI.monI = (DUI.monI + (rt ? 1 : MON_ORDER.length - 1)) % MON_ORDER.length; sfx('ui_change'); duiRender(true); return; }
+  if (up) duiMove(0, -1); else if (dn) duiMove(0, 1); else if (lt) duiMove(-1, 0); else if (rt) duiMove(1, 0);
+  else if (ok && cur) { cur.click(); return; }
+  else if (back) {
+    if (scene === 'pause') { scene = 'play'; sfx('ui_back'); }
+    else if (scene === 'title' && DUI.scr !== 'home') goBack();
+    duiRender(true); return;
+  }
+  duiFocusPaint();
+}
+// the title's picture under the HTML: the city, and the monster turning in the window the menu left for it
+function duiDrawTitle(g) {
+  const s = DUI.scr;
+  if (s === 'set') { dimAll(0.9); return; }
+  g.fillStyle = veil(duiTall() ? 0.08 : 0.12); g.fillRect(-SAFE_L, 0, VIEWW, RH);
+  const b = DUI.blob; if (!b) return;
+  let kind = monKind;
+  if (s === 'mon' && DUI.monI >= 0) kind = MON_ORDER[DUI.monI];
+  else if (twoP()) kind = PL.kinds[0];
+  g.clearRect(b.x, b.y, b.w, b.h);
+  withMon(kind, () => drawMonsterPreview(b.x, b.y, b.w, b.h));
+}
