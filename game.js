@@ -870,7 +870,10 @@ function renderWorld(showMonster) {
   syncParticles();
   SHARED.uTime.value = uiT;
   placeCamera();
+  renderShadows(worldScene, cam.look);
+  styleBegin();
   renderer.render(worldScene, camera);
+  styleEnd(camera);
 }
 function project(x, y, z) {
   _pv.set(x, y, z).project(camera);

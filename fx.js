@@ -141,7 +141,7 @@ function makeAtlas() {
   cell(45, (u, v) => { const dens = 0.7 - hyp(u, v) * 0.85 + (_fbm(u * 2 + 51, v * 2 + 51, 111) - 0.5) * 1.1; return dens > 0.05 ? [0.85 + 0.15 * v, dens < 0.15 ? 0.5 : 1] : null; });
   g.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  tex.magFilter = HIRES ? THREE.LinearFilter : THREE.NearestFilter; tex.minFilter = HIRES ? THREE.LinearFilter : THREE.NearestFilter; tex.generateMipmaps = false;
   tex.needsUpdate = true;
   ATLAS.tex = tex; ATLAS.canvas = cv;
   return tex;

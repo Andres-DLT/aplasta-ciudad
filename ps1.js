@@ -19,10 +19,19 @@ const SHARED = {
   uFogFar: { value: 260 },
   uNight: { value: 0 },
   uTime: { value: 0 },
-  uSnap: { value: 1 },
+  uSnap: { value: HIRES ? 0 : 1 },
   uLevels: { value: 24 },
   uBlack: { value: new THREE.Vector3(0, 0, 40) },   // x, z, radius of the zone whose windows go dark
   uBlackAmt: { value: 0 },                          // 0 none .. 1 all dark
+  // the style (style.js): how much texture noise, how much of a glow survives real light, the sun's shadow
+  uDetail: { value: STYLE.detail === undefined ? 1 : STYLE.detail },
+  uPattern: { value: STYLE.pattern === undefined ? 1 : STYLE.pattern },
+  uGlowK: { value: STYLE.glowK === undefined ? 1 : STYLE.glowK },
+  uShadowMap: { value: null },
+  uShadowMat: { value: new THREE.Matrix4() },
+  uShadowOn: { value: 0 },
+  uShadowTexel: { value: 1 / 2048 },
+  uSoft: { value: STYLE.shadowSoft || 0 },
   // up to eight point lights (fires, the breath, explosions), lighting each vertex: x, y, z, radius
   uPL: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 1)) },
   uPC: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, 0, 0)) },        // colour times strength
@@ -75,6 +84,8 @@ varying vec4 vTint;
 varying float vBurn;
 varying vec3 vWorld;
 varying float vUp;
+varying vec3 vN;
+varying vec3 vPt;
 ${GLSL_LIGHTS}
 void main() {
   mat4 m = modelMatrix;
@@ -93,7 +104,14 @@ void main() {
   float nl = max(dot(n, uLightDir), 0.0);
   vLight = min(uAmbient + uSun * nl + pointLights(wp.xyz, n, 0.3), vec3(1.7));
   vUp = n.y;
-  vUvW = vec3(uv * clip.w, clip.w);
+  vN = n;
+#if STYLE == 0
+  vPt = vec3(0.0);
+  vUvW = vec3(uv * clip.w, clip.w);   // affine: the texture warps across a face, as on the PS1
+#else
+  vPt = pointLights(wp.xyz, n, 0.3);
+  vUvW = vec3(uv, 1.0);
+#endif
   vDepth = -mv.z;
   vWorld = wp.xyz;
 #ifdef USE_TINT_ATTR
@@ -134,7 +152,33 @@ varying vec4 vTint;
 varying float vBurn;
 varying vec3 vWorld;
 varying float vUp;
+varying vec3 vN;
+varying vec3 vPt;
+uniform float uDetail;
+uniform float uPattern;
+uniform float uGlowK;
+uniform vec3 uAmbient;
 ${GLSL_COMMON}
+float nh(vec2 p) { return mix(0.5, hash21(p), uDetail); }   // texture noise, softened by the style
+#if STYLE != 0
+uniform sampler2D uShadowMap;
+uniform mat4 uShadowMat;
+uniform float uShadowOn;
+uniform float uShadowTexel;
+uniform float uSoft;
+float shadowAt(vec3 wp, vec3 n) {
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 sp = uShadowMat * vec4(wp + n * 0.12, 1.0);
+  vec3 s = sp.xyz / sp.w * 0.5 + 0.5;
+  if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
+  float b = 0.0009;
+  if (uSoft < 0.5) return step(s.z - b, texture2D(uShadowMap, s.xy).r);
+  float r = uSoft * uShadowTexel;
+  float a = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a += step(s.z - b, texture2D(uShadowMap, s.xy + vec2(float(i), float(j)) * r).r);
+  return a / 9.0;
+}
+#endif
 void main() {
   vec2 uv = vUvW.xy / vUvW.z;
   vec2 tx = uv * uTexel;
@@ -147,13 +191,13 @@ void main() {
   vec3 winC = vec3(1.0, 0.82, 0.42);
   float m = uMat;
   if (m < 0.5) {
-    col *= 0.92 + 0.16 * hash21(q + seed * 17.0);
+    col *= 0.92 + 0.16 * nh(q + seed * 17.0);
   } else if (m < 1.5) {
     // wooden planks, small windows
     if (side > 0.5) {
       float plank = floor(q.y * 0.5);
-      col *= 0.84 + 0.26 * hash21(vec2(plank, seed * 41.0));
-      if (mod(q.y, 2.0) < 1.0) col *= 0.82;
+      col *= 0.84 + 0.26 * nh(vec2(plank, seed * 41.0));
+      if (mod(q.y, 2.0) < 1.0) col *= mix(1.0, 0.82, uPattern);
       float hasWin = step(0.3, hash21(vec2(seed * 7.0, 1.7)));
       if (hasWin > 0.5 && q.x >= 2.0 && q.x <= 5.0 && q.y >= 2.0 && q.y <= 5.0) {
         if (q.x < 2.5 || q.x > 4.5 || q.y < 2.5 || q.y > 4.5) {
@@ -164,7 +208,7 @@ void main() {
         }
       }
     } else {
-      col = vec3(0.34, 0.27, 0.25) * (0.9 + 0.2 * hash21(q + seed * 3.0)) * (0.8 + 0.4 * vTint.r);
+      col = vec3(0.34, 0.27, 0.25) * (0.9 + 0.2 * nh(q + seed * 3.0)) * (0.8 + 0.4 * vTint.r);
     }
   } else if (m < 2.5) {
     // brick, with windows
@@ -172,8 +216,8 @@ void main() {
       float row = floor(q.y * 0.5);
       float off = mod(row, 2.0) * 2.0;
       float bx = floor((q.x + off) * 0.25);
-      col *= 0.80 + 0.32 * hash21(vec2(row + bx * 7.0, seed * 53.0));
-      if (mod(q.y, 2.0) < 1.0 || mod(q.x + off, 4.0) < 1.0) col = mix(col, vec3(0.62, 0.58, 0.55), 0.5);
+      col *= 0.80 + 0.32 * nh(vec2(row + bx * 7.0, seed * 53.0));
+      if (mod(q.y, 2.0) < 1.0 || mod(q.x + off, 4.0) < 1.0) col = mix(col, vec3(0.62, 0.58, 0.55), 0.5 * uPattern);
       float hasWin = step(0.25, hash21(vec2(seed * 7.0, 2.7)));
       if (hasWin > 0.5 && q.x >= 2.0 && q.x <= 5.0 && q.y >= 3.0 && q.y <= 5.0) {
         if (q.x < 2.5 || q.x > 4.5 || q.y < 3.5) {
@@ -184,7 +228,7 @@ void main() {
         }
       }
     } else {
-      col = vec3(0.30, 0.28, 0.30) * (0.9 + 0.2 * hash21(q + seed * 3.0)) * (0.8 + 0.4 * vTint.r);
+      col = vec3(0.30, 0.28, 0.30) * (0.9 + 0.2 * nh(q + seed * 3.0)) * (0.8 + 0.4 * vTint.r);
     }
   } else if (m < 3.5) {
     // glass curtain wall: four panes a face, lit ones at night
@@ -201,14 +245,14 @@ void main() {
         winC = vec3(1.0, 0.88, 0.55);
       }
     } else {
-      col = vec3(0.26, 0.28, 0.32) * (0.9 + 0.2 * hash21(q + seed * 3.0));
+      col = vec3(0.26, 0.28, 0.32) * (0.9 + 0.2 * nh(q + seed * 3.0));
     }
   } else if (m < 5.5) {
     // the ground: roads, kerbs, plots, the quay
     vec2 w = vWorld.xz;
     vec2 l = mod(w + 12.0, 24.0) - 12.0;
     vec2 tw = floor(w);
-    float n = hash21(tw);
+    float n = mix(0.5, hash21(tw), uDetail);
     float ax = abs(l.x);
     float az = abs(l.y);
     bool inCity = w.y < 78.0;                       // the grid of streets runs on past the city, to the skyline
@@ -248,26 +292,42 @@ void main() {
     // grass of the plaza, with a cross of paths
     vec2 w = vWorld.xz;
     vec2 l = mod(w + 12.0, 24.0) - 12.0;
-    float n = hash21(floor(w));
+    float n = mix(0.5, hash21(floor(w)), uDetail);
     col = mix(vec3(0.18, 0.40, 0.20), vec3(0.28, 0.52, 0.24), n);
     if (abs(l.x) < 1.6 || abs(l.y) < 1.6) col = vec3(0.58, 0.50, 0.38) * (0.92 + 0.14 * n);
   } else if (m < 7.5) {
     // the sea: a swell, the sun's (or the moon's) glitter, foam along the quay, the fires mirrored
+#if STYLE == 0
     vec2 w = floor(vWorld.xz * 0.5);
+#else
+    vec2 w = vWorld.xz * 0.5;
+#endif
     float wv = sin(w.x * 0.7 + uTime * 0.9) + sin(w.y * 0.6 - uTime * 0.7) + sin((w.x + w.y) * 0.4 + uTime * 0.5);
     col = mix(vec3(0.06, 0.12, 0.26), vec3(0.22, 0.34, 0.52), smoothstep(-1.5, 2.2, wv));
+#if STYLE == 0
     if (hash21(w + floor(uTime * 2.0)) > 0.985) col = mix(vec3(0.62, 0.66, 0.80), uFogColor, 0.3);
+#else
+    col = mix(col, mix(vec3(0.62, 0.70, 0.86), uFogColor, 0.3), smoothstep(2.1, 2.6, wv) * 0.6);
+#endif
     vec3 vv = normalize(vWorld - cameraPosition);
     vec3 nw = normalize(vec3(0.17 * sin(w.x * 1.3 + uTime * 1.7), 1.0, 0.17 * sin(w.y * 1.1 - uTime * 1.3)));
     float glit = pow(max(dot(reflect(vv, nw), uLightDir), 0.0), 40.0);
     addC += uSun * glit * (1.5 - uNight * 0.9);
     float fz = vWorld.z - 78.0;
     if (fz > 0.0 && fz < 3.2) {
+#if STYLE == 0
       float fn = hash21(floor(vWorld.xz * 1.5) + vec2(floor(uTime * 4.0), 3.0));
+#else
+      float fn = vnoise(vWorld.xz * 1.3 + vec2(uTime * 0.8, 0.0));
+#endif
       if (fn > 0.28 + fz * 0.22) col = mix(col, vec3(0.86, 0.90, 0.96), 0.7);
     }
     vec2 w2 = floor(vWorld.xz * 1.5);
+#if STYLE == 0
     float shim = step(0.45, hash21(w2 + vec2(floor(uTime * 6.0), 1.0)));
+#else
+    float shim = 0.55 + 0.45 * sin(vWorld.x * 2.1 + vWorld.z * 0.7 + uTime * 5.0);
+#endif
     for (int i = 0; i < 8; i++) {
       float dd = distance(vWorld.xz, uPL[i].xz);
       addC += uPC[i] * (0.20 * clamp(1.0 - dd / (uPL[i].w * 1.5), 0.0, 1.0) * shim);
@@ -276,13 +336,13 @@ void main() {
     // monster skin: rows of scales
     float row = floor(q.y * 0.5);
     float sc = mod(q.x + mod(row, 2.0), 2.0);
-    if (sc < 1.0) col *= 0.80;
-    col *= 0.92 + 0.16 * hash21(vec2(floor(q.x * 0.5), row) + seed * 5.0);
-    if (mod(q.y, 2.0) < 1.0) col *= 0.9;
+    if (sc < 1.0) col *= mix(1.0, 0.80, uPattern);
+    col *= 0.92 + 0.16 * nh(vec2(floor(q.x * 0.5), row) + seed * 5.0);
+    if (mod(q.y, 2.0) < 1.0) col *= mix(1.0, 0.9, uPattern);
   } else if (m < 9.5) {
     // army olive, patchy
     float b = hash21(floor(tx * 0.5) + 3.0);
-    col *= 0.82 + 0.3 * step(0.55, b);
+    col *= mix(1.0, 0.82 + 0.3 * step(0.55, b), uPattern);
   } else if (m < 10.5) {
     // tank tread links
     if (mod(q.x, 2.0) < 1.0) col *= 0.55; else col *= 0.85;
@@ -291,21 +351,84 @@ void main() {
     float v = uv.y;
     if ((v > 0.12 && v < 0.30) || (v > 0.62 && v < 0.80)) col = vec3(0.78, 0.15, 0.12);
     else col = vec3(0.88, 0.88, 0.90);
-    col *= 0.9 + 0.2 * hash21(q + 3.0);
+    col *= 0.9 + 0.2 * nh(q + 3.0);
   } else if (m < 13.5) {
     // a chunk of rubble
-    col *= 0.78 + 0.4 * hash21(q + seed * 11.0);
+    col *= 0.78 + 0.4 * nh(q + seed * 11.0);
   } else {
     // a warning mark on the ground: pulses
     col = uBase * (0.8 + 0.2 * sin(uTime * 14.0));
   }
+#if STYLE == 2
+  // blocks: every face is a grid of small cubes, each its own shade, with a dark seam and a lit top edge
+  if (m < 4.5 || (m > 7.5 && m < 13.5)) {
+    vec2 vc = tx * 0.5;
+    vec2 fc = fract(vc);
+    float e = min(min(fc.x, 1.0 - fc.x), min(fc.y, 1.0 - fc.y));
+    col *= 0.90 + 0.20 * hash21(floor(vc) + seed * 7.0 + 3.1);
+    col *= mix(0.70, 1.0, smoothstep(0.03, 0.13, e));
+    col *= 1.0 + 0.12 * step(0.86, fc.y);
+  } else if (m > 4.5 && m < 6.5) {
+    vec2 fc = fract(vWorld.xz);
+    float e = min(min(fc.x, 1.0 - fc.x), min(fc.y, 1.0 - fc.y));
+    col *= 0.93 + 0.12 * hash21(floor(vWorld.xz) + 5.7);
+    col *= mix(0.78, 1.0, smoothstep(0.02, 0.10, e));
+  }
+#endif
+#if STYLE == 4
+  // night and rain: windows in neon colours, the street dark and wet
+  if (winE > 0.0) {
+    float hw = hash21(vec2(floor(seed * 9.0), 4.7));
+    winC = hw < 0.62 ? vec3(1.0, 0.80, 0.50) : hw < 0.80 ? vec3(0.40, 0.92, 1.0) : hw < 0.93 ? vec3(1.0, 0.35, 0.72) : vec3(0.70, 0.50, 1.0);
+    winE *= step(0.35, hash21(q + seed * 3.3));
+  }
+  if (m > 4.5 && m < 5.5) col *= 0.55;
+#endif
   float bo = 1.0 - uBlackAmt * (1.0 - smoothstep(uBlack.z * 0.55, uBlack.z, distance(vWorld.xz, uBlack.xy)));
   winE *= bo;
   // a building losing its power: the windows flicker (-0.5), then stay dark (-1)
   if (vBurn < -0.25) winE *= vBurn < -0.75 ? 0.0 : step(0.45, hash21(vec2(floor(uTime * 16.0), seed * 13.0 + q.x)));
+#if STYLE == 0
   vec3 lit = col * vLight;
   lit = mix(lit, col, uGlow);
+#else
+  // real light per pixel: a sky and a ground half to the ambient, the sun with its shadow, and the fires
+  vec3 nn = normalize(vN);
+  float ndl = max(dot(nn, uLightDir), 0.0);
+  float sh = shadowAt(vWorld, nn);
+  float hemi = 0.5 + 0.5 * nn.y;
+  float ao = abs(nn.y) < 0.6 ? mix(0.58, 1.0, smoothstep(0.0, 4.5, vWorld.y)) : 1.0;   // darker where a wall meets the street
+  vec3 L;
+#if STYLE == 1
+  float band = smoothstep(0.08, 0.14, ndl * sh);      // cartoon: lit or in shade, nothing between
+  L = uAmbient * (0.85 + 0.3 * hemi) + uSun * band * 0.8;
+  ao = mix(1.0, ao, 0.45);
+  L = L * ao + vPt;
+#elif STYLE == 4
+  L = uAmbient * (0.7 + 0.5 * hemi) + uSun * ndl * 0.55;
+  L = L * ao + vPt * 1.7;
+#else
+  L = uAmbient * (0.62 + 0.5 * hemi) + uSun * ndl * sh;
+  L = L * ao + vPt;
+#endif
+  vec3 lit = col * min(L, vec3(2.0));
+  lit = mix(lit, col, uGlow >= 0.9 ? uGlow : uGlow * uGlowK);
+#endif
   lit = mix(lit, winC, winE);
+#if STYLE == 4
+  if (m > 4.5 && m < 5.5) {   // the wet street mirrors the fires and lights, stretched towards the camera
+    vec3 vv = normalize(vWorld - cameraPosition);
+    vec3 rv = reflect(vv, vec3(0.0, 1.0, 0.0));
+    float wet = 0.45 + 0.55 * vnoise(vWorld.xz * 0.3);
+    for (int i = 0; i < 8; i++) {
+      vec3 Lp = uPL[i].xyz - vWorld;
+      float dl = length(Lp);
+      float att = clamp(1.0 - dl / (uPL[i].w * 3.0), 0.0, 1.0);
+      lit += uPC[i] * pow(max(dot(rv, Lp / max(dl, 0.001)), 0.0), 12.0) * att * wet * 1.2;
+    }
+    lit += uFogColor * 0.6 * pow(1.0 - max(-vv.y, 0.0), 6.0) * wet;
+  }
+#endif
   lit += addC;
   if (vBurn > 0.01) {
     // burning wood: charred, with texels that glow and flicker like embers
@@ -318,8 +441,10 @@ void main() {
   lit = mix(lit, uFogColor, f);
   float d = bayer4(gl_FragCoord.xy);
   if (uAlpha < 0.999 && d >= uAlpha * 0.94) discard;
+#if STYLE == 0
   lit = floor(clamp(lit, 0.0, 1.0) * uLevels + d) / uLevels;
-  gl_FragColor = vec4(lit, 1.0);
+#endif
+  gl_FragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -346,14 +471,23 @@ ${GLSL_COMMON}
 void main() {
   vec3 d = normalize(vDir);
   float h = clamp(d.y, 0.0, 1.0);
+#if STYLE == 0
   float hb = floor(h * 10.0 + 0.5) / 10.0;
+#else
+  float hb = h;
+#endif
   vec3 c = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.25, hb));
   c = mix(c, uSkyTop, smoothstep(0.2, 0.9, hb));
   // the sun: a halo in steps and a big flat disc, sinking with the light
   vec3 ld = normalize(uLightDir);
   float sd = max(dot(d, ld), 0.0);
+#if STYLE == 0
   float halo = floor((pow(sd, 7.0) * 0.32 + pow(sd, 60.0) * 0.35) * 8.0) / 8.0;
   c += uSun * (halo + step(0.9972, sd) * 1.1) * (1.0 - uNight);
+#elif STYLE != 4
+  float halo = pow(sd, 6.0) * 0.30 + pow(sd, 50.0) * 0.35;
+  c += uSun * (halo + smoothstep(0.9955, 0.9972, sd) * 1.1) * (1.0 - uNight);
+#endif
   // a pale moon at night, across the sky from where the sun went down
   float md = max(dot(d, normalize(vec3(-0.55, 0.42, -0.72))), 0.0);
   c += vec3(0.80, 0.84, 1.0) * (step(0.9988, md) * 0.9 + floor(pow(md, 90.0) * 4.0) / 4.0 * 0.18) * uNight;
@@ -361,21 +495,41 @@ void main() {
   vec2 sp = floor(d.xz / (abs(d.y) + 0.35) * 60.0);
   float sh = hash21(sp);
   float star = step(0.992, sh) * step(0.15, d.y) * uNight * (0.55 + 0.45 * sin(uTime * 3.0 + sh * 90.0));
+#if STYLE != 4
   c += star * 0.9;
+#endif
   // clouds: one drifting layer, lit warm on the sun's side, dark and fire-lit from below at night
   if (d.y > 0.0) {
     vec2 cp = d.xz / (d.y + 0.10) * 1.4 + vec2(uTime * 0.010, uTime * 0.004);
+#if STYLE == 2
+    cp = floor(cp * 7.0) / 7.0;          // blocks: square clouds
+#endif
     float n = vnoise(cp) * 0.55 + vnoise(cp * 2.3 + 7.1) * 0.30 + vnoise(cp * 5.1 + 3.7) * 0.15;
+#if STYLE == 1 || STYLE == 2
+    float cov = step(0.58, n) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.50, 0.85, d.y));   // clean-edged clouds
+#elif STYLE == 4
+    float cov = smoothstep(0.30, 0.62, n) * smoothstep(0.0, 0.06, d.y);    // a low, heavy overcast
+#else
     float cov = smoothstep(0.50, 0.70, n) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.50, 0.85, d.y));
+#endif
     float side = 0.5 + 0.5 * dot(normalize(d.xz + vec2(0.0001)), normalize(ld.xz + vec2(0.0001)));
     float rim = smoothstep(0.50, 0.62, n) - smoothstep(0.62, 0.78, n);
     vec3 cc = mix(uSkyTop * 0.9 + vec3(0.06, 0.02, 0.06), uSun * 0.85 + uHorizon * 0.35, side * (1.0 - uNight));
     cc += uSun * rim * 0.35 * (1.0 - uNight);
     cc = mix(cc, mix(vec3(0.05, 0.04, 0.10), uHorizon * 0.8, 1.0 - smoothstep(0.0, 0.35, d.y)), uNight * 0.85);
+#if STYLE == 1
+    cc = mix(cc, vec3(1.0, 0.98, 0.95), 0.65 * (1.0 - uNight));
+#elif STYLE == 2
+    cc = mix(cc, vec3(0.96, 0.97, 1.0), 0.75 * (1.0 - uNight * 0.8));
+#elif STYLE == 4
+    cc = mix(vec3(0.05, 0.05, 0.08), uHorizon * 1.6, 1.0 - smoothstep(0.0, 0.30, d.y)) * (0.75 + 0.5 * n);
+#endif
     c = mix(c, cc, cov * 0.88);
   }
+#if STYLE == 0
   float dd = bayer4(gl_FragCoord.xy);
   c = floor(clamp(c, 0.0, 1.0) * uLevels + dd) / uLevels;
+#endif
   gl_FragColor = vec4(c, 1.0);
 }
 `;
@@ -453,6 +607,21 @@ void main() {
   float d = bayer4(gl_FragCoord.xy);
   float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   vec3 col;
+#if STYLE != 0
+  if (uAdd > 0.5) {
+    if (a < 0.01) discard;
+    if (vInfo.y < 1.5) col = fireRamp(t.r * vInfo.z);
+    else col = vCol.rgb * t.r * vInfo.z;
+    col *= a * (1.0 - 0.55 * f) * 0.75;
+    gl_FragColor = vec4(col, 1.0);
+  } else {
+    if (a < 0.02) discard;
+    col = vCol.rgb * t.r * vLit;
+    col = mix(col, uFogColor, f * 0.85);
+    gl_FragColor = vec4(col, clamp(a * 1.3, 0.0, 1.0));
+  }
+  return;
+#endif
   if (uAdd > 0.5) {
     if (a < 0.03 + d * 0.30) discard;
     if (vInfo.y < 1.5) col = fireRamp(t.r * vInfo.z);
@@ -491,6 +660,10 @@ ${GLSL_COMMON}
 void main() {
   float d = bayer4(gl_FragCoord.xy);
   float a = uBeam * (1.0 - vH * 0.75);
+#if STYLE != 0
+  gl_FragColor = vec4(vec3(0.95, 0.92, 0.78) * a * 0.30, 1.0);
+  return;
+#endif
   if (a < d * 0.7 + 0.03) discard;
   vec3 col = floor(vec3(0.95, 0.92, 0.78) * a * 0.30 * uLevels + d) / uLevels;
   gl_FragColor = vec4(col, 1.0);
@@ -509,7 +682,7 @@ function ps1Mat(o) {
     uTexel: { value: o.texel },
     uAlpha: { value: o.alpha },
   }, SHARED);
-  const defines = {};
+  const defines = { STYLE: STYLE.id };
   if (o.tintAttr) defines.USE_TINT_ATTR = '';
   if (o.burnAttr) defines.USE_BURN_ATTR = '';
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT_STD, fragmentShader: FRAG_STD, defines, side: o.side });
@@ -517,19 +690,19 @@ function ps1Mat(o) {
   return m;
 }
 function beamMat() {
-  const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ uBeam: { value: 0 } }, SHARED), vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG,
+  const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ uBeam: { value: 0 } }, SHARED), vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, defines: { STYLE: STYLE.id },
     side: THREE.DoubleSide, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending });
   return m;
 }
 // add: the additive pool (fire, sparks, glows), drawn after the rest and never writing depth
 function spriteMat(atlas, add) {
   const u = Object.assign({ uAtlas: { value: atlas }, uAdd: { value: add ? 1 : 0 } }, SHARED);
-  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SPR_VERT, fragmentShader: SPR_FRAG, side: THREE.DoubleSide, depthWrite: !add, transparent: !!add });
+  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SPR_VERT, fragmentShader: SPR_FRAG, defines: { STYLE: STYLE.id }, side: THREE.DoubleSide, depthWrite: !add && !HIRES, transparent: !!add || HIRES });
   if (add) m.blending = THREE.AdditiveBlending;
   return m;
 }
 function makeSky() {
-  const mat = new THREE.ShaderMaterial({ uniforms: SKY_U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false });
+  const mat = new THREE.ShaderMaterial({ uniforms: SKY_U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, defines: { STYLE: STYLE.id }, side: THREE.BackSide, depthWrite: false });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mat);
   mesh.scale.setScalar(420);
   mesh.renderOrder = -100;
@@ -617,8 +790,8 @@ function makeInstanced(geo, mat, count, opts) {
 }
 
 // ---- time of day: sunset at 0, night lit by fires at 1 ---------------------------------------------------
-const TOD_A = { sun: [1.0, 0.62, 0.36], amb: [0.46, 0.38, 0.52], hor: [0.88, 0.42, 0.26], mid: [0.62, 0.27, 0.40], top: [0.30, 0.17, 0.50], dir: [0.55, 0.38, 0.50], near: 80, far: 260 };
-const TOD_B = { sun: [0.30, 0.37, 0.68], amb: [0.15, 0.17, 0.33], hor: [0.20, 0.09, 0.20], mid: [0.07, 0.07, 0.20], top: [0.02, 0.03, 0.10], dir: [-0.40, 0.62, -0.30], near: 60, far: 220 };
+const TOD_A = (STYLE.tod && STYLE.tod.A) || { sun: [1.0, 0.62, 0.36], amb: [0.46, 0.38, 0.52], hor: [0.88, 0.42, 0.26], mid: [0.62, 0.27, 0.40], top: [0.30, 0.17, 0.50], dir: [0.55, 0.38, 0.50], near: 80, far: 260 };
+const TOD_B = (STYLE.tod && STYLE.tod.B) || { sun: [0.30, 0.37, 0.68], amb: [0.15, 0.17, 0.33], hor: [0.20, 0.09, 0.20], mid: [0.07, 0.07, 0.20], top: [0.02, 0.03, 0.10], dir: [-0.40, 0.62, -0.30], near: 60, far: 220 };
 function applyTimeOfDay(tod, fireGlow) {
   const t = Math.min(1, Math.max(0, tod));
   const s = t * t * (3 - 2 * t);
@@ -636,5 +809,5 @@ function applyTimeOfDay(tod, fireGlow) {
   SHARED.uFogColor.value.copy(SKY_U.uHorizon.value);
   SHARED.uFogNear.value = mx(TOD_A.near, TOD_B.near);
   SHARED.uFogFar.value = mx(TOD_A.far, TOD_B.far);
-  SHARED.uNight.value = s;
+  SHARED.uNight.value = STYLE.night ? Math.max(0.85, s) : s;
 }

@@ -61,12 +61,16 @@
       repeating-linear-gradient(180deg, rgba(0,0,0,0) 0, rgba(0,0,0,0) calc(var(--k, 1px) * 0.55), rgba(0,0,0,0.16) calc(var(--k, 1px) * 0.55), rgba(0,0,0,0.16) var(--k, 1px));
   }
   #stage.k1::after { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(0,0,0,0.32) 100%); }
+  /* the styles that draw at the screen's own size: a smooth picture, no scanlines */
+  #stage.hires #game { image-rendering: auto; }
+  #stage.hires::after { background: none; }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="game"></canvas><canvas id="hud"></canvas></div>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
+<script src="style.js"></script>
 <script src="ps1.js"></script>
 <script src="font.js"></script>
 <script src="models.js"></script>
@@ -129,13 +133,15 @@ function fit() { // whole-number scale when it nearly fills the window (sharp, e
   const f = Math.min((innerWidth - 2 * m) / W, (innerHeight - 2 * m - room) / H);
   let k = Math.floor(f);
   if (f < 1) k = Math.max(0.5, Math.min(1, innerWidth / W, innerHeight / H)); // a small screen: drop the margin first
-  else if (k < f * 0.85) k = f;
+  else if (k < f * 0.85 || HIRES) k = f;   // a smooth style needs no whole-number scale
   const sw = Math.floor(W * k), sh = Math.floor(H * k);
   stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
   stage.style.left = Math.max(0, Math.floor((innerWidth - sw) / 2)) + 'px';
   stage.style.top = Math.max(0, Math.floor((innerHeight - room - sh) / 2)) + 'px';
   stage.style.setProperty('--k', k + 'px');
   stage.classList.toggle('k1', k < 2);
+  stage.classList.toggle('hires', HIRES);
+  styleResize(sw, sh);
 }
 addEventListener('resize', fit); fit();
 function hudClear() { hud.clearRect(0, 0, W, H); }
