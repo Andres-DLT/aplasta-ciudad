@@ -195,8 +195,13 @@ function homeHtml(sheet) {
         btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('Atardecer', 'Sunset'), () => { if (nightStart) toggleNight(); }) +
         btn('opt' + (nightStart ? ' on' : ''), dico('moon') + ' ' + t('Noche', 'Night'), () => { if (!nightStart) toggleNight(); }) + '</div>';
       if (mode !== 'daily') {   // cities.js: every number is a real city; the box takes a number of your own
-        h += btn('row', dico('city') + '<div><b>' + t('Otra ciudad', 'Another city') + '</b><small>' + dEsc(cityLine(cityNum)) + '</small></div><span class="end">↻</span>', () => otherCity(1));
-        h += btn('row', '<span class="end" style="margin:0 6px 0 2px">#</span><div><b>' + t('Escribir un número', 'Type a number') + '</b><small>' + t('Cada número es una ciudad. Algunos esconden una sorpresa.', 'Every number is a city. Some hide a surprise.') + '</small></div>', () => askCityNum());
+        for (const c of REAL_CITIES) {   // the real cities, each where it is
+          const T = THEMES[c.key], on = themeOf(cityNum) === c.key;
+          h += btn('row' + (on ? ' on' : ''), dico('city') + '<div><b>' + dEsc(t(T.label[0], T.label[1])) + '</b><small>' + dEsc(t(T.line[0], T.line[1])) + '</small></div>' + (on ? '<span class="end">✓</span>' : ''), () => pickCity(c.key));
+        }
+        const anyReal = REAL_CITIES.some(c => themeOf(cityNum) === c.key);
+        h += btn('row' + (anyReal ? '' : ' on'), dico('city') + '<div><b>' + t('Ciudad al azar', 'Random city') + '</b><small>' + dEsc(cityLine(cityNum)) + '</small></div><span class="end">↻</span>', () => otherCity(1));
+        h += btn('row', '<span class="end" style="margin:0 6px 0 2px">#</span><div><b>' + t('Escribir un número', 'Type a number') + '</b><small>' + t('Cada número es una ciudad.', 'Every number is a city.') + '</small></div>', () => askCityNum());
       }
     }
     h += '</div>';

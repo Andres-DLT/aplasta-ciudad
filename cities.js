@@ -14,6 +14,13 @@ const SECRET_CITIES = { 1810: 'cdmx' };
 // version, is kept for the automated tests (?manual=1) and for whoever types 1
 const PUBLIC_CITIES = [];   // filled as each city's map is drawn (map-*.js)
 function secretCity(n) { return !!SECRET_CITIES[n]; }
+// the cities of the selector in MODO, in their order: each opens on its own number (the CDMX on 1810)
+const REAL_CITIES = [{ key: 'cdmx', num: 1810 }];
+function pickCity(key) {
+  const c = REAL_CITIES.find(c => c.key === key); if (!c) return;
+  if (c.num !== cityNum) { CITY_BACK.push(cityNum); if (CITY_BACK.length > 20) CITY_BACK.shift(); cityNum = c.num; reset(); }
+  sfx('ui_change');
+}
 function cityTheme(n) {
   if (SECRET_CITIES[n]) return SECRET_CITIES[n];
   if (n === 1 || !PUBLIC_CITIES.length) return null;
