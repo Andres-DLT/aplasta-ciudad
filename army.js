@@ -65,9 +65,10 @@ function moveSlide(e, dx, dz, r) { // walk into a wall and slide along it
 function clampArena(e) { e.x = Math.max(-82, Math.min(82, e.x)); e.z = Math.max(-76, Math.min(76, e.z)); }
 function edgePoint() {
   let best = null, bd = -1;
+  const SP = typeof CITY !== 'undefined' && CITY.T && CITY.T.spawns;   // a real map (cities.js) brings its army in by its streets
   for (let k = 0; k < 6; k++) {
     const side = Math.floor(rng() * 3);
-    const p = side === 0 ? [-60 + rng() * 120, -66] : side === 1 ? [78, -44 + rng() * 100] : [-78, -44 + rng() * 100];
+    const p = SP ? SP[Math.floor(rng() * SP.length)] : side === 0 ? [-60 + rng() * 120, -66] : side === 1 ? [78, -44 + rng() * 100] : [-78, -44 + rng() * 100];
     const d = Math.hypot(p[0] - M.x, p[1] - M.z);
     if (d > bd) { bd = d; best = p; }
     if (d > 70) break;

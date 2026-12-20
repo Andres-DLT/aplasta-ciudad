@@ -24,6 +24,8 @@ const SHARED = {
   uLevels: { value: 24 },
   uBlack: { value: new THREE.Vector3(0, 0, 40) },   // x, z, radius of the zone whose windows go dark
   uBlackAmt: { value: 0 },                          // 0 none .. 1 all dark
+  uMapTex: { value: null },                         // a real city's streets (cities.js), painted on the ground
+  uMapOn: { value: 0 },
   // the style (style.js): how much texture noise, how much of a glow survives real light, the sun's shadow
   uDetail: { value: STYLE.detail === undefined ? 1 : STYLE.detail },
   uPattern: { value: STYLE.pattern === undefined ? 1 : STYLE.pattern },
@@ -161,6 +163,8 @@ uniform float uPxK;
 uniform float uPattern;
 uniform float uGlowK;
 uniform float uFogMax;
+uniform sampler2D uMapTex;
+uniform float uMapOn;
 uniform vec3 uAmbient;
 ${GLSL_COMMON}
 float nh(vec2 p) { return mix(0.5, hash21(p), uDetail); }   // texture noise, softened by the style
@@ -278,7 +282,10 @@ void main() {
     bool inCity = w.y < 78.0;                       // the grid of streets runs on past the city, to the skyline
     vec2 pc = floor((w + 12.0) / 24.0) * 24.0;       // the centre of this plot
     bool park = abs(pc.x) <= 72.0 && pc.y >= -48.0 && (abs(pc.x) == 72.0 || pc.y == -48.0);
-    if (w.y > 64.0 && abs(w.x) < 90.0) {
+    if (uMapOn > 0.5 && w.y <= 64.0) {
+      // a real city: its own streets, painted on a map that covers the whole ground (cities.js)
+      col = texture2D(uMapTex, vec2((w.x + 200.0) / 400.0, 1.0 - (w.y + 202.0) / 280.0)).rgb * (0.95 + 0.1 * n);
+    } else if (w.y > 64.0 && abs(w.x) < 90.0) {
       col = vec3(0.50, 0.50, 0.55) * (0.92 + 0.14 * n);
       if (mod(tw.x, 8.0) < 1.0) col *= 0.88;
       if (w.y > 76.0) {

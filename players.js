@@ -127,7 +127,7 @@ function worldStep2(dt) {
   else if (SHARED.uBlack.value.z > 0 && CITY.tower && CITY.tower.done) SHARED.uBlackAmt.value = 1;
   ambience(true, PL.list.some(p => p.M.breathing));
   if (PL.mode === 'vs') vsRoundTick(dt); else coopEnd(dt);
-  st.city = Math.round(G.destroyed / CITY.total * 1000) / 10;
+  st.city = Math.min(100, Math.round(G.destroyed / goalTotal() * 1000) / 10);
   st.hp = Math.round(PL.list[0].M.hp * 10) / 10; st.hp2 = Math.round(PL.list[1].M.hp * 10) / 10;
   st.combo = HX.combo.n; st.mult = comboMult();
   if (st.city > HX.lastCity + 0.4) HX.cityFlash = 0.35;
@@ -145,7 +145,7 @@ function respawnTick(p, dt) {
 }
 function coopEnd(dt) {
   const st = state;
-  st.city = Math.round(G.destroyed / CITY.total * 1000) / 10;
+  st.city = Math.min(100, Math.round(G.destroyed / goalTotal() * 1000) / 10);
   if (!st.ending) {
     for (const p of PL.list) if (p.M.hp <= 0 && !p.M.dead) { p.M.dead = true; p.M.deadT = 0; sfx('lose'); G.shake = 1; showBanner('¡CAYÓ EL JUGADOR ' + (p.idx + 1) + '! VUELVE EN UN MOMENTO', 2, PCOL[p.idx]); }
     if (st.city >= tune.winPercent) { st.ending = 'win'; HX.endT = 2; sfx('win'); showBanner('¡CIUDAD ARRASADA!', 2, '#ffd34a'); }

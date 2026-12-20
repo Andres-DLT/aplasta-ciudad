@@ -81,7 +81,9 @@ const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1
 const THEMES = { bahia: { key: 'bahia', layout: LAYOUT, fixed: FIXED_PLOTS_BAHIA() } };
 function FIXED_PLOTS_BAHIA() { return ['48,48', '0,0', '48,24', '48,-24']; }
 function themeOf(n) { return (typeof cityTheme === 'function' && cityTheme(n)) || 'bahia'; }
-function layoutItems(layout) {
+function layoutItems(T) {
+  if (T.items) return T.items().map((it, pi) => ({ a: Object.assign({}, it.a, { key: it.a.key }), px: it.x0 + 8, pz: it.z0 + 8, ox: 0, oz: 0, pi }));   // a city drawn from its real map (cities.js)
+  const layout = T.layout;
   let others = 0;
   for (const p of layout) for (const it of p[2]) if (it[0] !== 'TOWER') { const a = ARCH[it[0]]; others += a.nx * a.nz * a.ny; }
   const floors = Math.max(7, Math.min(14, Math.round(0.12 * others / 0.88 / 16))); // the port tower is about 12% of the city, 14 floors at most
@@ -102,7 +104,7 @@ function itemCount(items) {
 
 function buildCityOnce(scene) {
   const cap = [0, 0, 0, 0];
-  for (const k in THEMES) { const n = itemCount(layoutItems(THEMES[k].layout)); for (let m = 1; m <= 3; m++) cap[m] = Math.max(cap[m], n[m]); }
+  for (const k in THEMES) { const n = itemCount(layoutItems(THEMES[k])); for (let m = 1; m <= 3; m++) cap[m] = Math.max(cap[m], n[m]); }
   FUEL_AT.forEach(f => { CITY.fuel.push({ x: f[0], z: f[1], hp: 3, alive: 1, boomT: -1, heat: 0, mesh: null }); });
   // one instanced mesh per material, each with its own tint and burn attributes
   const defs = [null,
@@ -126,7 +128,7 @@ function buildCity(key) {
   CITY.theme = T.key; CITY.T = T; CITY.num = -1;
   CITY.blocks.length = 0; CITY.buildings.length = 0; CITY.count = [0, 0, 0, 0]; CITY.tower = null;
   for (let m = 1; m <= 3; m++) if (CITY.meshes[m]) CITY.meshes[m].instanceMatrix.array.fill(0);
-  layoutItems(T.layout).forEach((it, id) => {
+  layoutItems(T).forEach((it, id) => {
     const a = it.a;
     const b = { id, key: a.key, name: a.name, main: !!a.main, mon: !!a.mon, nx: a.nx, ny: a.ny, nz: a.nz, mat: a.mat, blocks: [], grid: new Array(a.nx * a.ny * a.nz).fill(null),
       alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1], pi: it.pi, ox0: it.ox, oz0: it.oz, hang: [], legs: 0, hangFell: false };
@@ -163,7 +165,7 @@ function buildGround(scene) {
   const grassMat = ps1Mat({ mat: 6, base: [1, 1, 1], texel: 8, offset: true });
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), grassMat);
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.04, 0);
-  scene.add(plaza);
+  scene.add(plaza); CITY.plaza = plaza;
   const seaMat = ps1Mat({ mat: 7, base: [1, 1, 1], texel: 8 });
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), seaMat);
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.0, 200);
@@ -204,6 +206,7 @@ function cityPlan(n) {
 function placeCity(n) {
   if (CITY.num === n) return;
   CITY.num = n;
+  if (CITY.T.items) return;   // a real map: everything stands where it stands
   const plan = cityPlan(n);
   for (const b of CITY.buildings) {
     const P = plan[b.pi];
@@ -218,6 +221,7 @@ function resetCity() {
   const n = typeof cityNum === 'number' ? cityNum : 1;
   if (themeOf(n) !== CITY.theme) buildCity(themeOf(n));
   placeCity(n);
+  if (typeof cityGround === 'function') cityGround();   // cities.js: the real map's streets on the ground
   CITY.colH.fill(0);
   burning.length = 0; settleList.length = 0;
   G.destroyed = 0; G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;
@@ -242,6 +246,8 @@ function resetCity() {
       writeBlock(bl);
     }
   }
+  const FA = CITY.T.fuel || FUEL_AT;   // a real map puts its fuel tanks where it has room for them
+  CITY.fuel.forEach((f, i) => { const p = FA[i] || FUEL_AT[i]; f.x = p[0]; f.z = p[1]; if (f.mesh) { f.mesh.position.x = f.x; f.mesh.position.z = f.z; } });
   for (const f of CITY.fuel) { f.hp = 3; f.alive = 1; f.boomT = -1; f.heat = 0; f.mesh.visible = true; fuelCells(f, 1); }
   for (let m = 1; m <= 3; m++) { CITY.meshes[m].instanceMatrix.needsUpdate = true; CITY.meshes[m].geometry.attributes.aTint.needsUpdate = true; CITY.meshes[m].geometry.attributes.aBurn.needsUpdate = true; }
   clearDebris(); clearParticles();
@@ -558,27 +564,45 @@ function updatePower(dt) {
 
 // ---- street lamps along the roads: lit at night, knocked over by the monster -------------------------------------------
 const LAMPS = { list: [], posts: null, heads: null };
-function initLamps(scene) {
-  const L = LAMPS.list;
+const LAMP_MAX = 240;
+function gridLamps() {
+  const L = [];
   const add = (x, z) => L.push({ x, z, ok: true, i: L.length });
   // along each road running north-south, then each running east-west, midway between crossings, on alternate kerbs
   for (const rx of [-60, -36, -12, 12, 36, 60]) for (const z of [-24, 0, 24, 48, 72]) add(rx + ((z / 24) & 1 ? 3.4 : -3.4), z);
   for (const rz of [-36, -12, 12, 36, 60]) for (const x of [-48, -24, 0, 24, 48]) add(x, rz + ((x / 24) & 1 ? 3.4 : -3.4));
+  return L;
+}
+// a real map (cities.js) puts its street lamps along its own streets
+function layoutLamps() {
+  const pos = CITY.T && CITY.T.lamps ? CITY.T.lamps() : null;
+  const key = CITY.T && CITY.T.lamps ? CITY.theme : 'grid';
+  if (LAMPS.key === key) return;
+  LAMPS.key = key;
+  LAMPS.list = pos ? pos.slice(0, LAMP_MAX).map((p, i) => ({ x: p[0], z: p[1], ok: true, i })) : gridLamps();
+  for (let i = LAMPS.list.length; i < LAMP_MAX; i++) { _lampMatrix(LAMPS.posts, i, 0, 0, 0, false); _lampMatrix(LAMPS.heads, i, 0, 0, 0, false); }
+  LAMPS.posts.count = LAMPS.heads.count = LAMPS.list.length;
+}
+function initLamps(scene) {
+  LAMPS.list = gridLamps(); LAMPS.key = 'grid';
+  const L = LAMPS.list;
   const post = ps1Mat({ mat: 0, base: [0.22, 0.23, 0.27], texel: 8 });
   const head = ps1Mat({ mat: 0, base: [1.0, 0.86, 0.52], glow: 1 });
-  LAMPS.posts = makeInstanced(makeBox(0.36, 5.2, 0.36, 2), post, L.length, {});
-  LAMPS.heads = makeInstanced(makeBox(0.9, 0.4, 0.9, 2), head, L.length, {});
+  LAMPS.posts = makeInstanced(makeBox(0.36, 5.2, 0.36, 2), post, LAMP_MAX, {});
+  LAMPS.heads = makeInstanced(makeBox(0.9, 0.4, 0.9, 2), head, LAMP_MAX, {});
   LAMPS.posts.count = LAMPS.heads.count = L.length;
   scene.add(LAMPS.posts); scene.add(LAMPS.heads);
   LAMPS.headMat = head;
 }
+function lampK() { const K = CITY.T && CITY.T.itemK; return !K ? 1 : typeof K === 'object' ? K.lamp || 1 : K; }   // a real map's street things are to its own scale (cities.js)
 function _lampMatrix(mesh, i, x, y, z, on) {
-  const a = mesh.instanceMatrix.array, o = i * 16;
+  const a = mesh.instanceMatrix.array, o = i * 16, k = lampK();
   a.fill(0, o, o + 16); a[o + 15] = 1;
-  if (on) { a[o] = 1; a[o + 5] = 1; a[o + 10] = 1; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; }
+  if (on) { a[o] = k; a[o + 5] = k; a[o + 10] = k; a[o + 12] = x; a[o + 13] = y * k; a[o + 14] = z; }
   mesh.instanceMatrix.needsUpdate = true;
 }
 function resetLamps() {
+  layoutLamps();
   for (const lp of LAMPS.list) { lp.ok = true; _lampMatrix(LAMPS.posts, lp.i, lp.x, 2.6, lp.z, true); _lampMatrix(LAMPS.heads, lp.i, lp.x, 5.3, lp.z, true); }
 }
 function breakLamp(lp, dx, dz) {
@@ -606,8 +630,8 @@ function drawLamps() {
     if (dx * dx + dz * dz > 150 * 150) continue;
     if (ba > 0.5 && Math.hypot(lp.x - bk.x, lp.z - bk.y) < bk.z * 0.8) continue;   // the port tower's blackout
     const fl = lp.i % 7 === 3 ? (Math.sin(uiT * 23 + lp.i) > 0.6 ? 0.3 : 1) : 1;      // a few old bulbs flicker
-    fxNow('glow', lp.x, 5.3, lp.z, 0.9, 1.0, 0.86, 0.52, 1, 0.9 * lit * fl);
-    fxNow('spot', lp.x, 0.18, lp.z, 4.2, 1.0, 0.82, 0.48, 1, 0.42 * lit * fl, 0);
+    fxNow('glow', lp.x, 5.3 * lampK(), lp.z, 0.9 * lampK(), 1.0, 0.86, 0.52, 1, 0.9 * lit * fl);
+    fxNow('spot', lp.x, 0.18, lp.z, 4.2 * lampK(), 1.0, 0.82, 0.48, 1, 0.42 * lit * fl, 0);
     n++;
   }
 }
@@ -649,3 +673,5 @@ function puddleLights(out) {
   let n = 0;
   for (let i = PUD.length - 1; i >= 0 && n < 2; i--, n++) { const p = PUD[i], k = Math.min(1, p.life / 1.5); out.push([p.x, 1.5, p.z, 9 + p.r * 2, 1.0 * k, 0.35 * k, 0.06 * k]); }
 }
+// what "the city" counts for the goal: all of it, or for a big real map (cities.js) about the old city's size
+function goalTotal() { return Math.min(CITY.total, (CITY.T && CITY.T.goalBlocks) || CITY.total); }

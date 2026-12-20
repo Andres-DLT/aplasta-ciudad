@@ -38,6 +38,7 @@ function addProp(kind, supports, x, y, z, sx, sy, sz, tint, o) {
 const AWNING = [[0.95, 0.25, 0.22], [0.25, 0.70, 0.35], [0.25, 0.45, 0.95], [1.0, 0.78, 0.2], [0.9, 0.9, 0.92]];
 // the side of a building that faces the nearest street: plots are centred on multiples of 24
 function frontOf(b) {
+  if (ARCH[b.key] && ARCH[b.key].front) return ARCH[b.key].front;   // a real map's building knows its street (cities.js)
   const dx = b.cx - Math.round(b.cx / 24) * 24, dz = b.cz - Math.round(b.cz / 24) * 24;
   return Math.abs(dx) > Math.abs(dz) ? { ax: 'x', s: dx >= 0 ? 1 : -1 } : { ax: 'z', s: dz >= 0 ? 1 : -1 };
 }

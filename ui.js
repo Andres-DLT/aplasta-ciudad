@@ -139,7 +139,7 @@ const DICO = {
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
 };
 const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
-const desc = s => { s = String(tr(s)).toLowerCase(); return s.replace(/(^|[.:!?¡¿]\s+|^[¡¿])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); };   // the game's capitals, in sentence case
+const desc = s => { s = String(tr(s)).toLowerCase(); s = s.replace(/(^|[.:!?¡¿]\s+|^[¡¿])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); return typeof properNames === 'function' ? properNames(s) : s; };   // cities.js: city and monument names keep their capitals   // the game's capitals, in sentence case
 const descName = s => desc(s).replace(/\bmk-ii\b/i, 'MK-II');
 const dEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MODE_ICO = { campaign: 'map', time: 'clock', free: 'free', daily: 'flag', coop: 'two', vs: 'vs' };

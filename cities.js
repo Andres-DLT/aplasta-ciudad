@@ -10,8 +10,21 @@
 // statues, domes, masts, as props that fall with the block they stand on). mon: true gives it its banner when it falls.
 
 const SECRET_CITIES = { 1810: 'cdmx' };
+// every other number is one of these, picked by a hash of the number; city 1, the made-up bay of the first
+// version, is kept for the automated tests (?manual=1) and for whoever types 1
+const PUBLIC_CITIES = [];   // filled as each city's map is drawn (map-*.js)
 function secretCity(n) { return !!SECRET_CITIES[n]; }
-function cityTheme(n) { return SECRET_CITIES[n] || null; }
+function cityTheme(n) {
+  if (SECRET_CITIES[n]) return SECRET_CITIES[n];
+  if (n === 1 || !PUBLIC_CITIES.length) return null;
+  let h = Math.imul(n | 0, 2654435761) >>> 0; h ^= h >>> 13; h = Math.imul(h, 1597334677) >>> 0; h ^= h >>> 16;
+  return PUBLIC_CITIES[h % PUBLIC_CITIES.length];
+}
+// the HTML menus write in sentence case; the names of cities and monuments keep their capitals
+function properNames(s) {
+  for (const k in THEMES) { const L = THEMES[k].label; if (!L) continue; for (const w of L) { const i = s.toLowerCase().indexOf(w.toLowerCase()); if (i >= 0) s = s.slice(0, i) + w + s.slice(i + w.length); } }
+  return s;
+}
 function cityLabel(n) { const T = THEMES[themeOf(n)]; return T && T.short ? T.short + ' · ' + n : String(n); }   // the canvas menus (tr() puts it in English)
 function cityLine(n) {   // the HTML menus: "Ciudad 1810 · Ciudad de México"
   const T = THEMES[themeOf(n)];
@@ -83,182 +96,77 @@ function azotea(b, d, tank) {
   if (d.h3 < 0.5 && b.nx > 2) pp('box', [d.corner(1, 0), d.corner(1, b.nz - 1)], d.bx(1), d.top + 1.1, b.cz, 0.06, 0.06, b.nz * BS - 0.6, [0.8, 0.8, 0.8]);   // a washing line
 }
 
-// ---- Mexico City ---------------------------------------------------------------------------------------------------
-// The Angel of Independence stands in the middle of its roundabout, with the glass towers of Paseo de la Reforma
-// round it; the Palace of Fine Arts, the Monument to the Revolution and the Torre Latinoamericana nearby; the
-// rest is old red tezontle stone with grey cantera trim, and houses painted Mexican pink, yellow and blue.
-ARCH.MX_ANGEL = {
-  nx: 6, nz: 6, ny: 11, mat: 2, name: 'el Ángel de la Independencia', mon: true,
-  shape: (ix, iy, iz) => {
-    if (iy === 0) return 2;                                                   // the steps
-    if (iy <= 2) return ix >= 1 && ix <= 4 && iz >= 1 && iz <= 4 ? 2 : 0;     // the pedestal
-    return ix >= 2 && ix <= 3 && iz >= 2 && iz <= 3 ? 2 : 0;                  // the column
-  },
-  paint: (ix, iy) => iy === 10 ? C_GOLD : iy === 3 ? stone(0.8) : iy >= 4 && iy % 3 === 1 ? stone(0.82) : stone(iy === 0 ? 0.88 : 0.96),
-  deco(b, d) {
-    const top = floorBlocks(b, 10), cx = b.cx, cz = b.cz, y = 11 * BS;
-    // the winged Victory in gold: the body, the wings spread, the laurel wreath held high and the broken chain
-    pp('box', top, cx, y, cz, 0.9, 0.9, 0.9, C_GOLD);
-    pp('box', top, cx, y + 0.9, cz, 0.8, 2.2, 0.7, C_GOLD);
-    pp('box', top, cx, y + 3.1, cz, 0.55, 0.6, 0.55, C_GOLD);
-    for (const s of [-1, 1]) {
-      pp('box', top, cx + s * 1.05, y + 1.9, cz - 0.3, 1.3, 1.5, 0.18, C_GOLD);
-      pp('box', top, cx + s * 1.75, y + 2.7, cz - 0.4, 0.9, 1.1, 0.15, C_GOLD);
-    }
-    pp('box', top, cx + 0.55, y + 2.8, cz + 0.1, 0.25, 1.5, 0.25, C_GOLD);
-    pp('box', top, cx + 0.55, y + 4.3, cz + 0.1, 0.8, 0.22, 0.22, C_GOLD);
-    pp('box', top, cx - 0.55, y + 1.6, cz + 0.2, 0.2, 1.0, 0.2, C_GOLD);
-    // the capital, a little wider than the column
-    pp('box', top, cx, 10 * BS - 0.25, cz, 4.4, 0.3, 4.4, C_GOLD);
-    // the four bronze figures on the corners of the pedestal, and the lion led by a child at the front
-    const ped = floorBlocks(b, 2), py = 3 * BS;
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      pp('box', ped, cx + sx * 3.2, py, cz + sz * 3.2, 1.2, 1.6, 1.2, C_BRONZE);
-      pp('box', ped, cx + sx * 3.2, py + 1.6, cz + sz * 3.2, 0.6, 0.6, 0.6, C_BRONZE);
-    }
-    const st = floorBlocks(b, 0);
-    pp('box', st, cx, BS, cz + 5.2, 1.0, 1.1, 2.4, C_BRONZE);
-    pp('box', st, cx, BS + 1.1, cz + 6.0, 0.8, 0.8, 0.8, C_BRONZE);
-    pp('box', st, cx + 0.9, BS, cz + 5.4, 0.45, 1.6, 0.45, C_BRONZE);
-    // the names of the heroes in gold letters round the pedestal
-    for (const s of [-1, 1]) {
-      pp('box', ped, cx, 2 * BS, cz + s * 4.05, 4.5, 0.35, 0.1, C_GOLD);
-      pp('box', ped, cx + s * 4.05, 2 * BS, cz, 0.1, 0.35, 4.5, C_GOLD);
-    }
-  },
-};
-ARCH.MX_BELLAS = {
-  nx: 7, nz: 5, ny: 3, mat: 2, name: 'el Palacio de Bellas Artes', mon: true,
-  shape: (ix, iy, iz) => iy < 2 ? 2 : ix >= 2 && ix <= 4 && iz >= 1 && iz <= 3 ? 2 : 0,
-  paint: (ix, iy) => iy < 2 ? [1.18, 1.13, 1.02, 1] : [1.16, 1.12, 1.04],
-  deco(b, d) {
-    const DOME = [1.35, 0.72, 0.22], TOPC = [1.3, 1.0, 0.4];
-    const drum = floorBlocks(b, 2), roof = floorBlocks(b, 1);
-    dome(drum, b.cx, 3 * BS, b.cz, 3.0, DOME, TOPC, 3.6);
-    pp('box', drum, b.cx, 3 * BS + 4.6, b.cz, 0.5, 1.0, 0.5, TOPC);    // the eagle on the lantern
-    for (const [ix, iz] of [[0, 0], [6, 0], [0, 4], [6, 4]]) dome([blockAt(b, ix, 1, iz)], d.bx(ix), 2 * BS, d.bz(iz), 0.8, DOME, null, 0.9);
-    // the front: columns and an arch over the doors, toward the nearest street
-    const fz = d.z0 + b.nz * BS + 0.25;
-    for (let k = 0; k < 6; k++) pp('box', roof, d.x0 + 3 + k * 1.6, 0, fz, 0.35, 3.4, 0.35, [1.2, 1.16, 1.05]);
-    pp('box', roof, b.cx, 3.4, fz, 9.6, 0.45, 0.6, [1.2, 1.16, 1.05]);
-    pp('box', roof, b.cx, 2 * BS, fz - 0.1, b.nx * BS, 0.5, 0.4, [1.1, 1.05, 0.95]);
-    pp('roof', roof, b.cx, 3.85, fz - 0.05, 4.2, 1.1, 0.6, [1.2, 1.16, 1.05]);
-  },
-};
-ARCH.MX_REVO = {
-  nx: 6, nz: 6, ny: 7, mat: 2, name: 'el Monumento a la Revolución', mon: true,
-  shape: (ix, iy, iz) => {
-    const leg = (ix < 2 || ix > 3) && (iz < 2 || iz > 3);
-    if (iy <= 3) return leg ? 2 : 0;                                         // four pillars
-    if (iy === 4) return 2;                                                   // the vault over them
-    return ix >= 1 && ix <= 4 && iz >= 1 && iz <= 4 ? 2 : 0;                  // the base of the dome
-  },
-  paint: (ix, iy) => iy === 4 ? [0.86, 0.76, 0.62] : iy >= 5 ? [0.8, 0.72, 0.6] : [0.7, 0.62, 0.52],
-  deco(b, d) {
-    const base = floorBlocks(b, 6), vault = floorBlocks(b, 4);
-    dome(base, b.cx, 7 * BS, b.cz, 3.6, [0.5, 0.76, 0.64], null, 3.4);
-    pp('tank', base, b.cx, 7 * BS + 3.3, b.cz, 1.3, 1.5, 1.3, [0.5, 0.76, 0.64]);   // the lantern
-    pp('spire', base, b.cx, 7 * BS + 4.8, b.cz, 1.0, 1.2, 1.0, [0.5, 0.76, 0.64]);
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {         // the sculpture groups on the corners
-      pp('box', vault, b.cx + sx * 4.8, 5 * BS, b.cz + sz * 4.8, 1.6, 1.8, 1.6, [0.62, 0.56, 0.48]);
-      pp('box', vault, b.cx + sx * 4.8, 5 * BS + 1.8, b.cz + sz * 4.8, 0.7, 0.8, 0.7, [0.62, 0.56, 0.48]);
-    }
-    for (const s of [-1, 1]) {                                               // the frieze
-      pp('box', vault, b.cx, 4 * BS + 0.6, b.cz + s * 6.05, 11.6, 0.6, 0.1, [0.62, 0.56, 0.48]);
-      pp('box', vault, b.cx + s * 6.05, 4 * BS + 0.6, b.cz, 0.1, 0.6, 11.6, [0.62, 0.56, 0.48]);
-    }
-  },
-};
-ARCH.MX_LATINO = {
-  nx: 4, nz: 4, ny: 16, mat: 3, name: 'la Torre Latinoamericana', main: true, mon: true,
-  shape: (ix, iy, iz) => iy < 14 ? 3 : ix >= 1 && ix <= 2 && iz >= 1 && iz <= 2 ? 3 : 0,
-  paint: () => null,
-  deco(b, d) {
-    const top = floorBlocks(b, 15), deck = floorBlocks(b, 13);
-    pp('box', top, b.cx, 16 * BS, b.cz, 2.2, 1.6, 2.2, [0.5, 0.54, 0.6]);
-    pp('box', top, b.cx, 16 * BS + 1.6, b.cz, 0.45, 9, 0.45, [0.7, 0.72, 0.76], { blink: true });
-    pp('box', deck, b.cx, 14 * BS - 0.2, b.cz, 8.6, 0.4, 8.6, [0.55, 0.58, 0.64]);      // the viewpoint's ledge
-    for (let iy = 2; iy < 14; iy += 3) pp('box', floorBlocks(b, iy), b.cx, iy * BS - 0.1, b.cz, 8.3, 0.25, 8.3, [0.42, 0.46, 0.52]);
-    pp('box', floorBlocks(b, 0), b.cx, 2.2, d.z0 + b.nz * BS + 0.5, b.nx * BS, 0.3, 1.0, [0.35, 0.38, 0.44]);
-  },
-};
-// the old centre: red tezontle walls, grey cantera round the windows and on the corners, a flat roof
-ARCH.MX_COL = {
-  nx: 4, nz: 4, ny: 3, mat: 2, name: 'casona de tezontle',
-  deco(b, d) {
-    azotea(b, d, d.h2 < 0.6);
-    for (let iy = 1; iy < b.ny; iy++) for (const r of frontRow(b, iy, d.f)) if (r.bl) {   // stone balconies
-      const ox = d.f.ax === 'x' ? d.f.s * 0.35 : 0, oz = d.f.ax === 'z' ? d.f.s * 0.35 : 0;
-      pp('box', [r.bl], r.x + ox, iy * BS, r.z + oz, d.f.ax === 'x' ? 0.7 : 1.4, 0.15, d.f.ax === 'x' ? 1.4 : 0.7, [0.78, 0.74, 0.68]);
-      pp('box', [r.bl], r.x + ox * 2, iy * BS + 0.15, r.z + oz * 2, d.f.ax === 'x' ? 0.08 : 1.4, 0.55, d.f.ax === 'x' ? 1.4 : 0.08, [0.18, 0.18, 0.2]);
-    }
-    for (const [ix, iz] of [[0, 0], [b.nx - 1, 0], [0, b.nz - 1], [b.nx - 1, b.nz - 1]]) {   // cantera on the corners
-      const col = []; for (let iy = 0; iy < b.ny; iy++) col.push(blockAt(b, ix, iy, iz));
-      pp('box', col, d.x0 + (ix ? b.nx * BS : 0), 0, d.z0 + (iz ? b.nz * BS : 0), 0.5, b.ny * BS, 0.5, [0.78, 0.74, 0.68]);
-    }
-    pp('box', d.all, b.cx, d.top - 0.35, b.cz, b.nx * BS + 0.3, 0.35, b.nz * BS + 0.3, [0.78, 0.74, 0.68]);
-  },
-};
-const MX_HOUSE = [[1.25, 0.42, 0.72], [1.2, 0.98, 0.42], [0.42, 0.62, 1.15], [1.15, 0.55, 0.32], [0.5, 0.95, 0.75], [0.95, 0.45, 0.95]];
-const MX_TEZONTLE = [[0.82, 0.36, 0.30, 1], [0.74, 0.30, 0.27, 1], [0.88, 0.44, 0.36, 1]];
-const MX_CONCRETE = [[1.05, 1.0, 0.92, 1], [0.95, 0.92, 0.88, 1], [1.12, 1.02, 0.82, 1], [0.9, 0.94, 1.0, 1]];
-
-// the same plots as the city by the bay, with the monuments on six of them
+// the old city by the bay keeps its plots; the real cities are drawn from their maps (map-*.js), with the toolkit below
 function swapKeys(layout, map) { return layout.map(p => [p[0], p[1], p[2].map(it => [map[it[0]] || it[0], it[1], it[2]])]); }
 function withPlots(layout, plots) { return layout.map(p => plots[p[0] + ',' + p[1]] ? [p[0], p[1], plots[p[0] + ',' + p[1]]] : p); }
 
-cityWords('Ciudad de México', 'Mexico City'); cityWords('CDMX', 'CDMX');
-cityWords('el Ángel de la Independencia', 'the Angel of Independence'); cityWords('el Palacio de Bellas Artes', 'the Palace of Fine Arts');
-cityWords('el Monumento a la Revolución', 'the Monument to the Revolution'); cityWords('la Torre Latinoamericana', 'the Torre Latinoamericana');
-THEMES.cdmx = {
-  key: 'cdmx', name: 'CIUDAD DE MÉXICO', short: 'CDMX', label: ['Ciudad de México', 'Mexico City'], midMon: true,
-  layout: withPlots(swapKeys(LAYOUT, { A44: 'MX_COL' }), {
-    '0,0': [['MX_ANGEL', 1, 1]],
-    '48,48': [['MX_LATINO', 2, 2], ['SHOP', 0, 6], ['SHOP', 6, 0]],
-    '48,0': [['MX_BELLAS', 0, 1]],
-    '24,-24': [['MX_REVO', 1, 1]],
-    '-24,0': [['SKY', 0, 0], ['G44S', 4, 4], ['SHOP', 5, 0]],   // the glass towers of Reforma, either side of the Angel
-    '24,0': [['G33T', 0, 0], ['SKY', 4, 4], ['SHOP', 4, 0], ['SHOP', 0, 5]],
-  }),
-  fixed: ['48,48', '0,0', '48,24', '48,-24', '48,0', '24,-24', '-24,0', '24,0'],
-  skyH: 0.6,
-  skyWall: [[1.0, 0.95, 0.86], [0.86, 0.82, 0.78], [1.05, 0.9, 0.72], [0.78, 0.5, 0.42], [0.95, 0.75, 0.62]],
-  skyGlass: [[0.85, 0.95, 1.05], [0.95, 1.0, 1.0]],
-  backdrop(g) {   // the volcanoes over the valley: Popocatépetl, a cone with snow, and Iztaccíhuatl, the sleeping woman
-    farCone(g, -150, -330, 130, 125, [0.38, 0.4, 0.55], 0.3, 13);
-    farCone(g, 10, -360, 85, 70, [0.42, 0.44, 0.58], 0.24, 9);
-    farCone(g, 90, -370, 95, 84, [0.42, 0.44, 0.58], 0.24, 9);
-    farCone(g, 170, -360, 80, 62, [0.42, 0.44, 0.58], 0.22, 9);
-  },
-  cars: [[0.95, 0.35, 0.55], [0.96, 0.92, 0.88], [0.85, 0.18, 0.15], [0.2, 0.4, 0.85], [0.62, 0.64, 0.7], [0.18, 0.18, 0.22], [0.95, 0.35, 0.55]],  // pink and white: the city's taxis
-  tint(b, r) {
-    if (b.key === 'MX_COL') return { c: MX_TEZONTLE[Math.floor(r() * MX_TEZONTLE.length)], plain: true };
-    if (b.key === 'H3' || b.key === 'ROW' || b.key === 'SHOP') return { c: MX_HOUSE[Math.floor(r() * MX_HOUSE.length)] };
-    if (b.key === 'APT' || b.key === 'T33' || b.key === 'O44' || b.key === 'CHURCH' || b.key === 'LOFF') {
-      if (b.key === 'CHURCH') return { c: [0.86, 0.4, 0.32, 1], plain: true };   // a colonial church in tezontle
-      return { c: MX_CONCRETE[Math.floor(r() * MX_CONCRETE.length)], plain: true };
-    }
-    return null;
-  },
-  deco(b, d) {   // houses and flats: flat roofs with their black water tank, not pitched ones
-    if (b.key === 'H3') {
-      azotea(b, d, true);
-      if (d.h3 > 0.55) awning(b, d.f, AWNING[Math.floor(d.h1 * AWNING.length)], 1.6);
-      return true;
-    }
-    if (b.key === 'APT' || b.key === 'T33') {
-      azotea(b, d, true);
-      for (let iy = 1; iy < b.ny; iy++) for (const r of frontRow(b, iy, d.f)) {
-        if (!r.bl) continue;
-        const ox = d.f.ax === 'x' ? d.f.s * 0.45 : 0, oz = d.f.ax === 'z' ? d.f.s * 0.45 : 0, y = iy * BS;
-        addProp('box', [r.bl], r.x + ox, y, r.z + oz, d.f.ax === 'x' ? 0.9 : 1.6, 0.18, d.f.ax === 'x' ? 1.6 : 0.9, [0.62, 0.6, 0.6]);
-        addProp('box', [r.bl], r.x + ox * 2, y + 0.18, r.z + oz * 2, d.f.ax === 'x' ? 0.08 : 1.6, 0.6, d.f.ax === 'x' ? 1.6 : 0.08, [0.2, 0.2, 0.22]);
+// ---- a city from its real map ----------------------------------------------------------------------------------------
+// Places are given in metres in the city's own frame: u along its main avenue, v across it (positive to the north side).
+// S is the game's units per metre; (cx, cz) is where u = 0, v = 0 lands. The avenue runs along x, so every building
+// stands square to it, as the blocks along it do.
+function realFrame(S, cx, cz) {
+  const F = { S, cx, cz };
+  F.x = u => u * S + cx; F.z = v => -v * S + cz;
+  F.u = x => (x - cx) / S; F.v = z => -(z - cz) / S;
+  return F;
+}
+// a building from a rectangle in metres (u0..u1, v0..v1), snapped inside to the grid of blocks; null if too small
+function lotItem(F, key, u0, u1, v0, v1, ny, a) {
+  let xa = F.x(Math.min(u0, u1)), xb = F.x(Math.max(u0, u1)), za = F.z(Math.max(v0, v1)), zb = F.z(Math.min(v0, v1));
+  const x0 = Math.ceil(xa / BS) * BS, z0 = Math.ceil(za / BS) * BS;
+  const nx = Math.floor((xb - x0) / BS), nz = Math.floor((zb - z0) / BS);
+  if (nx < 1 || nz < 1 || ny < 1) return null;
+  if (x0 < -GOFF + 2 || x0 + nx * BS > GOFF - 2 || z0 < -GOFF + 2 || z0 + nz * BS > 62) return null;
+  const A = Object.assign({ nx, nz, ny, key, name: 'edificio' }, a);
+  A.nx = nx; A.nz = nz; A.ny = ny;
+  ARCH[key] = A;
+  return { a: A, x0, z0 };
+}
+// a building of a known size centred on a point (u, v): nx, nz in blocks
+function siteItem(F, key, u, v, nx, nz, ny, a) {
+  const x0 = Math.round((F.x(u) - nx * BS / 2) / BS) * BS, z0 = Math.round((F.z(v) - nz * BS / 2) / BS) * BS;
+  const A = Object.assign({ nx, nz, ny, key }, a);
+  ARCH[key] = A;
+  return { a: A, x0, z0 };
+}
+// the map on the ground: a canvas over the whole ground (x -200..200, z -202..78), drawn in game units
+const MAP_PX = 5;
+function cityGround() {
+  const T = CITY.T;
+  if (CITY.plaza) CITY.plaza.visible = !(T && T.paint);
+  if (!T || !T.paint) { SHARED.uMapOn.value = 0; return; }
+  if (!T.mapTex) {
+    const c = document.createElement('canvas'); c.width = 400 * MAP_PX; c.height = 280 * MAP_PX;
+    const g = c.getContext('2d');
+    g.setTransform(MAP_PX, 0, 0, MAP_PX, 200 * MAP_PX, 202 * MAP_PX);
+    T.paint(g);
+    T.mapTex = new THREE.CanvasTexture(c);
+    T.mapTex.magFilter = THREE.LinearFilter; T.mapTex.minFilter = THREE.LinearMipmapLinearFilter; T.mapTex.anisotropy = 4;
+  }
+  SHARED.uMapTex.value = T.mapTex; SHARED.uMapOn.value = 1;
+}
+// drawing helpers for a map, in the frame's metres
+function mapPen(F, g) {
+  const P = {
+    line(pts, w, col, dash) {
+      g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(F.x(p[0]), F.z(p[1])) : g.moveTo(F.x(p[0]), F.z(p[1])));
+      g.lineWidth = w * F.S; g.strokeStyle = col; g.lineCap = dash ? 'butt' : 'butt'; g.lineJoin = 'round';
+      g.setLineDash(dash ? dash.map(d => d * F.S) : []); g.stroke(); g.setLineDash([]);
+    },
+    rect(u0, u1, v0, v1, col) { g.fillStyle = col; g.fillRect(F.x(Math.min(u0, u1)), F.z(Math.max(v0, v1)), Math.abs(u1 - u0) * F.S, Math.abs(v1 - v0) * F.S); },
+    circle(u, v, r, col) { g.beginPath(); g.arc(F.x(u), F.z(v), r * F.S, 0, Math.PI * 2); g.fillStyle = col; g.fill(); },
+    ring(u, v, r, w, col, dash) { g.beginPath(); g.arc(F.x(u), F.z(v), r * F.S, 0, Math.PI * 2); g.lineWidth = w * F.S; g.strokeStyle = col; g.setLineDash(dash ? dash.map(d => d * F.S) : []); g.stroke(); g.setLineDash([]); },
+    zebra(u, v, len, w, alongU) {   // a pedestrian crossing: stripes across the road
+      g.fillStyle = '#d8d8dc';
+      for (let k = -len / 2; k < len / 2; k += 1.6) {
+        if (alongU) g.fillRect(F.x(u + k), F.z(v + w / 2), 0.8 * F.S, w * F.S); else g.fillRect(F.x(u - w / 2), F.z(v + k), w * F.S, 0.8 * F.S);
       }
-      return true;
-    }
-    return false;
-  },
-};
+    },
+  };
+  return P;
+}
+// a small hash for the same choice every time
+function mh(a, b) { let h = Math.imul(a + 7, 2654435761) ^ Math.imul(b + 13, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
 
 // ---- typing a city's number: a small form over the picture (CIUDAD in the menu, or a digit key on the title) ----------
 function askCityNum(first) {

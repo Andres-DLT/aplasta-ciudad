@@ -452,7 +452,7 @@ function scoring(dt) {
 }
 function checkEnd(dt) {
   const st = state;
-  st.city = Math.round(G.destroyed / CITY.total * 1000) / 10;
+  st.city = Math.min(100, Math.round(G.destroyed / goalTotal() * 1000) / 10);
   if (!st.ending) {
     // the campaign: reaching the goal brings the boss; the level is won when the boss falls
     const reached = st.city >= goalPct();

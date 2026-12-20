@@ -71,6 +71,8 @@ const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _sq = new THREE.Quat
 const _pm2 = new THREE.Matrix4(), _pr = new THREE.Matrix4();
 function part(cone, x, y, z, w, h, d, tint) { return { cone, x, y, z, w, h, d, tint, slot: -1 }; }
 function addItem(kind, x, z, yaw, r, parts, o) {
+  const K = CITY.T && CITY.T.itemK, k = !K || kind === 'mon' ? 1 : typeof K === 'object' ? K[kind] || 1 : K;   // a real map's trees, cars and benches, to its own scale (cities.js)
+  if (k !== 1) { r *= k; for (const p of parts) { p.x *= k; p.y *= k; p.z *= k; p.w *= k; p.h *= k; p.d *= k; } }
   const it = Object.assign({ kind, x, z, yaw, r, parts, st: 'ok', t: 0, fall: 0, fx: 0, fz: 0, squash: 1, burnt: 0 }, o || {});
   for (const p of parts) {
     if (p.cone) { if (ST.nc >= ST_MAX.cone) return null; p.slot = ST.nc++; }
@@ -86,7 +88,7 @@ function writeItem(it) {
   if (it.fall) {
     const ax = new THREE.Vector3(it.fz, 0, -it.fx).normalize();
     _pr.makeRotationAxis(ax, it.fall);
-    _sm.premultiply(_pm2.makeTranslation(-it.x, 0, -it.z)).premultiply(_pr).premultiply(_pm2.makeTranslation(it.x, 0, it.z));
+    _sm.premultiply(_pm2.makeTranslation(-it.x, -(it.y || 0), -it.z)).premultiply(_pr).premultiply(_pm2.makeTranslation(it.x, it.y || 0, it.z));
   }
   const dark = it.burnt ? 1 - 0.7 * it.burnt : 1;
   for (const p of it.parts) {
@@ -110,7 +112,8 @@ function themeSkyline() {
     const t = S.m.geometry.attributes.aTint.array;
     const k = T.skyH || 1;   // how tall the rest of the city stands
     S.list.forEach((p, i) => {
-      _sm.compose(_sp.set(p.x, 0, p.z), _sq.identity(), _ss.set(p.w, p.h * k, p.d)); S.m.setMatrixAt(i, _sm);
+      const hide = T.skyHide && T.skyHide(p.x, p.z);   // a real map keeps its own buildings there
+      _sm.compose(_sp.set(p.x, 0, p.z), _sq.identity(), _ss.set(hide ? 0 : p.w, hide ? 0 : p.h * k, hide ? 0 : p.d)); S.m.setMatrixAt(i, _sm);
       const pal = (S.glass ? T.skyGlass : T.skyWall) || (S.glass ? GLASS_TINTS : BRICK_TINTS), c = pal[Math.floor(p.t * pal.length)];
       t[i * 4] = c[0] * 0.8; t[i * 4 + 1] = c[1] * 0.8; t[i * 4 + 2] = c[2] * 0.85; t[i * 4 + 3] = (S.glass || !T.skyWall) ? p.t : -(0.05 + 0.4 * p.t);
     });
@@ -135,6 +138,13 @@ function resetStreet() {
     else { parts.push(part(false, 0, h, 0, 2.4 * k, 1.8 * k, 2.4 * k, c)); parts.push(part(false, 0, h + 1.8 * k, 0, 1.5 * k, 0.9 * k, 1.5 * k, [c[0] * 1.15, c[1] * 1.15, c[2] * 1.1])); }
     return addItem('tree', x, z, r() * 6.28, 1.2, parts);
   };
+  if (CITY.T && CITY.T.street) {   // a real map (cities.js) lays out its own street life
+    CITY.T.street({ r, free, tree, car, bench, hydrant, busStop, trafficLight, addItem, part });
+    for (const it of ST.items) writeItem(it);
+    ST.box.count = ST.nb; ST.cone.count = ST.nc;
+    ST.box.geometry.attributes.aTint.needsUpdate = true; ST.cone.geometry.attributes.aTint.needsUpdate = true;
+    return;
+  }
   // the ring of parks round the city: trees, a path of benches
   for (let px = -72; px <= 72; px += 24) for (let pz = -48; pz <= 72; pz += 24) {
     if (!(Math.abs(px) === 72 || pz === -48)) continue;
@@ -215,6 +225,14 @@ function knock(it, dx, dz, how) {
   } else if (it.kind === 'hydrant') {
     it.st = 'gone'; it.t = 0; ST.spray.push({ x: it.x, z: it.z, t: 5 });
     sfxAt('hydrant', 0.7, it.x, it.z);
+  } else if (it.kind === 'mon') {   // a monument of a real city (cities.js): it topples, with its banner
+    it.st = 'falling'; it.t = 0; it.burnt = how === 'fire' || how === 'ray' ? 0.6 : 0;
+    for (let k = 0; k < 10; k++) fx('chip', it.x, (it.y || 0) + 3, it.z, vspread(6), vrand(3, 8), vspread(6), 1.0, 0.85, 0.8, 0.7, 0.6, 0.5);
+    for (let k = 0; k < 3; k++) puffDust(it.x, (it.y || 0) + 1, it.z, 1.4);
+    sfxAt('collapse', 0.9, it.x, it.z); G.shake = Math.max(G.shake, 0.7);
+    if (it.name) showBanner('¡DERRIBASTE ' + it.name.toUpperCase() + '!', 3.0, '#ffd34a');
+    if (how !== 'army') { state.score += it.pts || 1500; addPopup(it.x, (it.y || 0) + 4, it.z, it.pts || 1500, 1); }
+    writeItem(it); return;
   } else if (it.kind === 'tree' || it.kind === 'light') {
     it.st = 'falling'; it.t = 0; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0;
     for (let k = 0; k < 4; k++) fx('chip', it.x, 2.5, it.z, vspread(4), vrand(2, 6), vspread(4), 0.8, 0.35, 0.3, 0.3, 0.55, 0.22);
@@ -251,12 +269,16 @@ function updateStreet(dt) {
   if (BOSS.b && BOSS.b.st === 'fight') streetHit(BOSS.b.x, BOSS.b.z, 3.5 * BOSS.b.K.scale, 'army');
   for (const t of ARMY.tanks) for (const it of ST.items) if (it.st === 'ok' && (it.kind === 'car' || it.kind === 'bench' || it.kind === 'hydrant') && Math.abs(it.x - t.x) < 2.6 && Math.abs(it.z - t.z) < 2.6) knock(it, it.x - t.x, it.z - t.z, 'army');
   for (const it of ST.items) {
+    if (it.st === 'ok' && it.onB && it.onB.alive < it.onB.total) knock(it, it.fx0 || 1, it.fz0 || 0, 'crumble');   // its pedestal broke under it
     if (it.st === 'falling') {
       it.t += dt;
-      it.fall = Math.min(Math.PI / 2 - 0.05, it.fall + dt * (1.5 + it.t * 9));
-      if (it.fall >= Math.PI / 2 - 0.05 && !it.landed) { it.landed = true; puffDust(it.x + it.fx * 3, 0.5, it.z + it.fz * 3, 1.2); }
+      it.fall = Math.min(Math.PI / 2 - 0.05, it.fall + dt * (1.5 + it.t * 9) * (it.kind === 'mon' ? 0.3 : 1));   // a tall monument goes over slowly
+      if (it.fall >= Math.PI / 2 - 0.05 && !it.landed) {
+        it.landed = true; puffDust(it.x + it.fx * 3, 0.5, it.z + it.fz * 3, 1.2);
+        if (it.kind === 'mon') { const L = it.len || 6; for (let k = 1; k <= 4; k++) puffDust(it.x + it.fx * L * k / 4, 0.6, it.z + it.fz * L * k / 4, 1.6); G.shake = Math.max(G.shake, 0.6); sfxAt('collapse', 0.7, it.x + it.fx * L / 2, it.z + it.fz * L / 2); }
+      }
       writeItem(it);
-      if (it.t > 9) { it.st = 'gone'; writeItem(it); }
+      if (it.t > 9 && it.kind !== 'mon') { it.st = 'gone'; writeItem(it); }   // a fallen monument stays where it fell
     } else if (it.st === 'crushed' && it.boomT !== undefined && it.boomT > 0) {
       it.boomT -= dt;
       if (vrng() < 0.4) fx('fire', it.x + vspread(0.8), 1.2, it.z + vspread(0.8), 0, vrand(2, 4), 0, 0.4, 0.9, 0.3);
@@ -307,7 +329,12 @@ function syncStreet() {
       fxNow('glow', it.x + fx0 * 2.1, 0.8, it.z + fz0 * 2.1, 0.7, 1, 0.95, 0.7, 1, 0.9 * night);
     }
   }
-  if (night > 0.2) for (const p of ST.skyTops || []) if (Math.floor(uiT * 1.3 + p[0]) % 2 === 0) fxNow('glow', p[0], (p[1] - 0.5) * (ST.skyK || 1) + 0.5, p[2], 1.4, 1, 0.15, 0.1, 1, 0.7 * night);
+  const skyHide = CITY.T && CITY.T.skyHide;
+  if (night > 0.2) for (const p of ST.skyTops || []) if (!skyHide || !skyHide(p[0], p[2])) if (Math.floor(uiT * 1.3 + p[0]) % 2 === 0) fxNow('glow', p[0], (p[1] - 0.5) * (ST.skyK || 1) + 0.5, p[2], 1.4, 1, 0.15, 0.1, 1, 0.7 * night);
   // the fountain: a column of water falling back into the bowl
+  for (const f of (CITY.T && CITY.T.fountains) || []) {   // a real map's fountains, while their monument stands (cities.js)
+    const it = ST.items.find(q => q.kind === 'mon' && q.name === f[2]);
+    if ((!it || it.st === 'ok') && vrng() < 0.7) fx('drop', f[0] + vspread(1.6), 0.6, f[1] + vspread(1.6), vspread(0.8), vrand(3, 5), vspread(0.8), 0.6, 0.35, 0.25);
+  }
   if (ST.fountain && ST.fountain.visible && vrng() < 0.6) fx('drop', vspread(0.3), 3.1, vspread(0.3), vspread(2.2), vrand(4, 6), vspread(2.2), 0.8, 0.4, 0.25);
 }
