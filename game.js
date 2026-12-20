@@ -147,7 +147,8 @@ function control(dt, ctl) {
   m.vx += clamp(tvx - m.vx, -ac, ac); m.vz += clamp(tvz - m.vz, -ac, ac);
   const ox = m.x, oz = m.z;
   if (!moveSlide(m, m.vx * dt, m.vz * dt, K.rad)) { m.vx *= 0.3; m.vz *= 0.3; }
-  m.x = clamp(m.x, -74, 74); m.z = clamp(m.z, -52, 104);
+  const LB = CITY.T && CITY.T.bounds;   // a real map reaches out to its own edges (cities.js)
+  if (LB) { m.x = clamp(m.x, LB[0], LB[1]); m.z = clamp(m.z, LB[2], LB[3]); } else { m.x = clamp(m.x, -74, 74); m.z = clamp(m.z, -52, 104); }
   m.speed = Math.hypot(m.x - ox, m.z - oz) / dt;
   m.phase += m.speed * dt * 0.5;
 }

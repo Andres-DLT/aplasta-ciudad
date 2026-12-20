@@ -1,8 +1,8 @@
 'use strict';
 // Keeps a copy of every file of the game, so it installs to the home screen and plays with no connection.
 // Online it always asks the network first (so a new version shows up at once) and falls back to the copy.
-const CACHE = 'aplasta-ciudad-v18';
-const FILES = ['./', 'index.html', 'army.js', 'campaign.js', 'props.js', 'street.js', 'abilities.js', 'players.js', 'menu.js', 'city.js', 'cities.js', 'map-cdmx.js', 'config.js', 'font.js', 'fx.js', 'game.js', 'style.js', 'paint-ui.js', 'theme.js', 'i18n.js', 'ui.js', 'fonts/PatrickHand-Regular.ttf', 'fonts/PermanentMarker-Regular.ttf', 'models.js', 'monsters.js', 'music.js', 'pads.js', 'ps1.js',
+const CACHE = 'aplasta-ciudad-v19';
+const FILES = ['./', 'index.html', 'army.js', 'campaign.js', 'props.js', 'street.js', 'abilities.js', 'players.js', 'menu.js', 'city.js', 'cities.js', 'map-cdmx.js', 'map-nyc.js', 'config.js', 'font.js', 'fx.js', 'game.js', 'style.js', 'paint-ui.js', 'theme.js', 'i18n.js', 'ui.js', 'fonts/PatrickHand-Regular.ttf', 'fonts/PermanentMarker-Regular.ttf', 'models.js', 'monsters.js', 'music.js', 'pads.js', 'ps1.js',
   'audio.js', 'detmath.js', 'net.js', 'records.js', 'sala.js', 'tele.js', 'nozoom.js', 'vendor/qrcode.js', 'c/', 'vendor/three.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
