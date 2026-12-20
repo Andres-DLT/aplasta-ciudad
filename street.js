@@ -297,8 +297,9 @@ function updateStreet(dt) {
     }
     mv.honk -= dt;
     const sp = mv.sp * (ahead > 0 && ahead < 40 && side < 9 ? 1.6 : 1) * dt;
-    if (ax) { it.x += mv.dir * sp; if (it.x > 70) it.x = -70; if (it.x < -70) it.x = 70; }
-    else { it.z += mv.dir * sp; if (it.z > 66) it.z = -46; if (it.z < -46) it.z = 66; }
+    const LB = CITY.T && CITY.T.bounds, X0 = LB ? LB[0] : -70, X1 = LB ? LB[1] : 70, Z0 = LB ? LB[2] : -46, Z1 = LB ? LB[3] + 4 : 66;   // a real map: round its own edges
+    if (ax) { it.x += mv.dir * sp; if (it.x > X1) it.x = X0; if (it.x < X0) it.x = X1; }
+    else { it.z += mv.dir * sp; if (it.z > Z1) it.z = Z0; if (it.z < Z0) it.z = Z1; }
     writeItem(it);
   }
   for (let i = ST.spray.length - 1; i >= 0; i--) {

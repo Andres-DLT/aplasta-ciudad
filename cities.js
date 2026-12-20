@@ -176,6 +176,41 @@ function mapPen(F, g) {
 function mh(a, b) { let h = Math.imul(a + 7, 2654435761) ^ Math.imul(b + 13, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
 
 // ---- typing a city's number: a small form over the picture (CIUDAD in the menu, or a digit key on the title) ----------
+// streets that are not a grid: polylines in metres with half their width to the building line
+function segDist(u, v, a, b) { const du = b[0] - a[0], dv = b[1] - a[1], L = du * du + dv * dv || 1; let t = ((u - a[0]) * du + (v - a[1]) * dv) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(u - a[0] - t * du, v - a[1] - t * dv); }
+function streetDist(streets, u, v) {   // from a point to the nearest building line (negative on the street)
+  let best = 1e9;
+  for (const s of streets) { const P = s.pts; for (let i = 1; i < P.length; i++) { const d = segDist(u, v, P[i - 1], P[i]) - s.half; if (d < best) best = d; } }
+  return best;
+}
+function nearestFront(streets, u, v) {   // the side of a building that faces its street
+  const d = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([du, dv]) => streetDist(streets, u + du * 18, v + dv * 18));
+  const k = d.indexOf(Math.min(...d));
+  return k < 2 ? { ax: 'x', s: k === 0 ? 1 : -1 } : { ax: 'z', s: k === 2 ? -1 : 1 };
+}
+// the buildings between such streets: a grid of cells in metres, each lot one to three cells a side, wherever the land is
+// free; o.zone(u, v, h, a, b) says what stands there (floors, mat, col, plain, kind) or null for nothing
+function fillLots(F, add, key, o) {
+  // the cells are the blocks of the game (BS units), so each lot keeps exactly the land it was given
+  const C = BS / F.S, X0 = Math.ceil(Math.max(-98, Math.min(F.x(o.u0), F.x(o.u1))) / BS) * BS, Z0 = Math.ceil(Math.max(-98, Math.min(F.z(o.v0), F.z(o.v1))) / BS) * BS;
+  const nu = Math.floor((Math.min(98, Math.max(F.x(o.u0), F.x(o.u1))) - X0) / BS), nv = Math.floor((Math.min(62, Math.max(F.z(o.v0), F.z(o.v1))) - Z0) / BS);
+  const used = new Uint8Array(Math.max(0, nu * nv));
+  const cu = i => F.u(X0 + (i + 0.5) * BS), cv = j => F.v(Z0 + (j + 0.5) * BS);
+  const ok = (i, j) => i >= 0 && j >= 0 && i < nu && j < nv && !used[j * nu + i] && streetDist(o.streets, cu(i), cv(j)) > (o.gap || C * 0.42);
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    if (!ok(i, j)) continue;
+    const h = mh(i * 7 + 3, j * 13 + 1), wi = 1 + Math.floor(h * (o.maxA || 3)), wj = 1 + Math.floor(mh(j * 5, i * 3) * (o.maxB || 3));
+    let a = 1, b = 1;
+    while (a < wi && ok(i + a, j)) a++;
+    for (; b < wj; b++) { let all = true; for (let k = 0; k < a; k++) if (!ok(i + k, j + b)) all = false; if (!all) break; }
+    for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) used[(j + y) * nu + i + x] = 1;
+    const ua = F.u(X0 + i * BS - 0.05), ub = F.u(X0 + (i + a) * BS + 0.05), vb = F.v(Z0 + j * BS - 0.05), va = F.v(Z0 + (j + b) * BS + 0.05);   // lotItem snaps inward
+    if (o.reserved && o.reserved(ua, ub, va, vb)) continue;
+    const z = o.zone((ua + ub) / 2, (va + vb) / 2, h, a, b); if (!z) continue;
+    add(lotItem(F, key(), ua, ub, va, vb, z.floors, Object.assign({ lot: true, front: nearestFront(o.streets, (ua + ub) / 2, (va + vb) / 2) }, z)));
+  }
+}
+
 function askCityNum(first) {
   if (document.getElementById('cityask')) return;
   const box = document.createElement('div'); box.id = 'cityask';
