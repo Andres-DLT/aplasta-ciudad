@@ -3,7 +3,7 @@
 // Online it always asks the network first (so a new version shows up at once) and falls back to the copy.
 const CACHE = 'aplasta-ciudad-v8';
 const FILES = ['./', 'index.html', 'army.js', 'campaign.js', 'props.js', 'street.js', 'abilities.js', 'players.js', 'menu.js', 'city.js', 'config.js', 'font.js', 'fx.js', 'game.js', 'style.js', 'paint-ui.js', 'fonts/PatrickHand-Regular.ttf', 'fonts/PermanentMarker-Regular.ttf', 'models.js', 'monsters.js', 'music.js', 'pads.js', 'ps1.js',
-  'vendor/three.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+  'audio.js', 'vendor/three.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

@@ -83,7 +83,7 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
     cur = nx;
   }
   settleColumns();
-  sfx('shot', 0.4); if (vrng() < 0.4) tone(1400 + vrng() * 900, 0.05, 'sawtooth', 0.05);
+  sfx('zap', 0.8);
 }
 function zap(bl) { // a strike on one block: glass bursts, the rest cracks, the building loses its power
   if (bl.b.power === 2) cutPower(bl.b);

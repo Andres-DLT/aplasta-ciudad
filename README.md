@@ -10,7 +10,7 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 
 Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cero. Pierdes si te quedas sin vida o sin tiempo. Cada partida trae una ciudad distinta, con su número en pantalla: al terminar eliges repetir la misma, pasar a otra o volver al menú.
 
-**El menú** se usa igual con el mouse, el teclado, un control o el dedo. JUGAR está siempre arriba y empieza con lo que ves a la derecha: el modo, su meta y tu monstruo. Debajo cambias el modo, el monstruo, el cielo (atardecer o noche) y la ciudad, con las flechas `<` `>` de cada fila (clic, o ← → en el teclado) o abriendo la lista completa (clic en la fila, o Enter). CONTROLES muestra todas las teclas y AJUSTES tiene el sonido, la cámara tranquila, tus récords, instalar el juego y empezar la campaña de cero. En el teclado: ↑ ↓ para elegir, ← → para cambiar, Enter para aceptar y Esc para volver. En la pausa (P o Esc) puedes seguir, reiniciar, cambiar el sonido y la cámara o salir al menú principal. Si cambias de pestaña o de ventana a media partida, el juego se pone en pausa solo. En un teléfono en vertical, el menú aparece también como botones grandes bajo la imagen.
+**El menú** se usa igual con el mouse, el teclado, un control o el dedo. JUGAR está siempre arriba y empieza con lo que ves a la derecha: el modo, su meta y tu monstruo. Debajo cambias el modo, el monstruo, el cielo (atardecer o noche) y la ciudad, con las flechas `<` `>` de cada fila (clic, o ← → en el teclado) o abriendo la lista completa (clic en la fila, o Enter). CONTROLES muestra todas las teclas y AJUSTES tiene el sonido (todo, la música y los efectos, cada uno con su volumen; la música se puede apagar para jugar solo con los efectos), la cámara tranquila, tus récords, instalar el juego y empezar la campaña de cero. En el teclado: ↑ ↓ para elegir, ← → para cambiar, Enter para aceptar y Esc para volver. En la pausa (P o Esc) puedes seguir, reiniciar, cambiar el sonido, la música, los efectos y la cámara o salir al menú principal. Lo que elijas del sonido se guarda en el navegador. Si cambias de pestaña o de ventana a media partida, el juego se pone en pausa solo. En un teléfono en vertical, el menú aparece también como botones grandes bajo la imagen.
 
 Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega distinto:
 
@@ -64,7 +64,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - El monstruo se siente pesado: el cuerpo se hunde en cada paso, el golpe empuja todo el cuerpo hacia adelante y rebota con lo que pega, y la cámara da un tirón con cada pisada, golpe y derrumbe.
 - El cielo pasa de atardecer a noche y, al final, casi solo alumbran tus incendios, que tiñen de naranja la calle; de noche los helicópteros te buscan con reflectores.
 - De noche se encienden las farolas, que el monstruo tumba a su paso, y las ventanas de un edificio golpeado parpadean y se apagan; mientras más ciudad cae, más cuadras se quedan sin luz.
-- La música chiptune se acelera en el último minuto.
+- La música chiptune se acelera en el último minuto, aprieta contra los jefes y baja un momento bajo los golpes grandes; en los menús suena suave.
+- **El sonido:** cada monstruo tiene su propio rugido, sus pisadas y el sonido de su especial (llama, vapor, lava, agua, electricidad, el zumbido del escarabajo, aire helado). Los golpes, derrumbes y explosiones tienen capas (el crujido, el golpe grave, los escombros que siguen cayendo) y un eco de ciudad. Lo que pasa lejos se oye más bajo y apagado, y a la izquierda o a la derecha según dónde está; en dos jugadores, lo que pasa junto al jugador 1 suena a la izquierda y junto al jugador 2 a la derecha. Se oyen los coches aplastados (a veces con su alarma), los cláxones, los árboles, los hidrantes, el viento, una sirena lejana y el fuego que crece con los incendios.
 - Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
 - Se puede instalar en la pantalla de inicio del teléfono o en la computadora, y después se juega sin internet.
 
@@ -81,7 +82,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 
 | Archivo | Qué contiene |
 |---|---|
-| `index.html` | bucle del juego, escenas, entrada y sonido |
+| `index.html` | bucle del juego, escenas y entrada |
 | `game.js` | monstruo, ronda, puntaje, cámara y pantallas |
 | `city.js` | ciudad, bloques, fuego y escombros |
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
@@ -97,6 +98,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `fx.js` | atlas de sprites, partículas, luces de los incendios y efectos |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |
 | `monsters.js` | los siete monstruos jugables: modelos, valores y animaciones propias |
+| `audio.js` | todo el sonido: efectos, voces de los monstruos, ambiente, eco, volumen de música y efectos |
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |
 | `config.js` | valores de ajuste |

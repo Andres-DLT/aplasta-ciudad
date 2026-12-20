@@ -23,7 +23,7 @@ const CITY_BACK = [];
 function otherCity(d) {
   if (d < 0 && CITY_BACK.length) { cityNum = CITY_BACK.pop(); reset(); }
   else { CITY_BACK.push(cityNum); if (CITY_BACK.length > 20) CITY_BACK.shift(); reset(true); }
-  sfx('swing', 0.5);
+  sfx('ui_change');
 }
 function setPlayerKind(i, kind) {
   PL.kinds[i] = kind; savePKinds(); monPickT = uiT;
@@ -33,14 +33,21 @@ function setPlayerKind(i, kind) {
 function cyclePlayer(i, d) { setPlayerKind(i, MON_ORDER[(MON_ORDER.indexOf(PL.kinds[i]) + d + MON_ORDER.length) % MON_ORDER.length]); }
 function setMonster(kind) { if (kind !== monKind) cycleMonster(MON_ORDER.indexOf(kind) - MON_ORDER.indexOf(monKind)); }
 function campProgress() { return camp.lvl > 0 || camp.perks.length > 0; }
-function openScr(scr, pick) { UI.from.push([UI.scr, UI.pick, cur() && cur().id]); UI.scr = scr; UI.pick = pick || null; UI.key = ''; sfx('swing', 0.4); }
+function openScr(scr, pick) { UI.from.push([UI.scr, UI.pick, cur() && cur().id]); UI.scr = scr; UI.pick = pick || null; UI.key = ''; sfx('ui_open'); }
 function goBack() {
   const f = UI.from.pop();
   if (!f) return false;
-  UI.scr = f[0]; UI.pick = f[1]; UI.key = ''; UI.want = f[2]; sfx('swing', 0.3);
+  UI.scr = f[0]; UI.pick = f[1]; UI.key = ''; UI.want = f[2]; sfx('ui_back');
   return true;
 }
 function cur() { return UI.items[UI.sel]; }
+// the sound, in AJUSTES and the pause: all of it on or off (M), the music and the effects each with its own level
+// (the arrows change it by 10 %; a click or Enter turns it off, or back on at the level it had)
+function soundRows(L, y) {
+  y = row(L, y, 'sound', 'SONIDO', muted ? 'NO' : 'SÍ', () => setMuted(!muted), () => setMuted(!muted));
+  y = row(L, y, 'music', 'MÚSICA', soundPct(SND.music), toggleMusic, stepMusic);
+  return row(L, y, 'sfx', 'EFECTOS', SND.sfx <= 0 ? 'APAGADOS' : soundPct(SND.sfx), toggleSfx, stepSfx);
+}
 
 // ---- the lists ----------------------------------------------------------------------------------------------
 const MODE_GROUPS = [['UN JUGADOR', ['campaign', 'time', 'free', 'daily']], ['DOS JUGADORES', ['coop', 'vs']]];
@@ -70,7 +77,7 @@ function titleItems() {
   if (UI.scr === 'set') {
     let y = PY + 4;
     L.push({ t: 'text', label: 'AJUSTES', x: LX, y, w: LW, h: 10 }); y += 12;
-    y = row(L, y, 'sound', 'SONIDO', muted ? 'NO' : 'SÍ', () => setMuted(!muted), () => setMuted(!muted));
+    y = soundRows(L, y);
     y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
     if (canInstall()) y = row(L, y, 'install', 'INSTALAR EL JUEGO', '', installGame);
@@ -78,7 +85,7 @@ function titleItems() {
       const asking = uiT - UI.askT < 3;
       y = row(L, y, 'zero', asking ? '¿SEGURO? OTRA VEZ' : 'CAMPAÑA DE CERO', '', () => {
         if (uiT - UI.askT < 3) { restartCampaign(); UI.askT = -9; if (mode === 'campaign') reset(); showBanner('CAMPAÑA DESDE EL NIVEL 1', 1.6, '#ffd34a'); }
-        else { UI.askT = uiT; sfx('swing', 0.4); }
+        else { UI.askT = uiT; sfx('ui_ok'); }
       }, null, { warn: asking });
     }
     row(L, y + 4, 'back', 'VOLVER', '', goBack);
@@ -105,7 +112,7 @@ function pauseItems() {
   L.push({ id: 'go', t: 'big', label: 'SEGUIR', x: LX, y: PY + 2, w: LW, h: 26, act: () => { scene = 'play'; } });
   let y = PY + 33;
   y = row(L, y, 'again', inCamp() ? 'REINTENTAR NIVEL' : 'REINICIAR CIUDAD', '', () => { reset(); scene = 'play'; });
-  y = row(L, y, 'sound', 'SONIDO', muted ? 'NO' : 'SÍ', () => setMuted(!muted), () => setMuted(!muted));
+  y = soundRows(L, y);
   y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
   row(L, y, 'menu', 'MENÚ PRINCIPAL', '', toTitle);
   return L;
@@ -120,7 +127,7 @@ function endItems() {
   if (inCamp()) {
     if (scene === 'over') return btnRow([['again', 'REINTENTAR NIVEL ' + (camp.lvl + 1), again], ['menu', 'MENÚ PRINCIPAL', toTitle]], 176);
     if (HX.campDone) return btnRow([['new', 'CAMPAÑA NUEVA', () => { HX.campDone = false; reset(); scene = 'play'; }], ['menu', 'MENÚ PRINCIPAL', () => { HX.campDone = false; toTitle(); }]], 176);
-    return btnRow([['perk', 'ELEGIR UN PODER', () => { openPerks(); scene = 'perk'; sfx('swing', 0.6); }]], 176);
+    return btnRow([['perk', 'ELEGIR UN PODER', () => { openPerks(); scene = 'perk'; sfx('ui_open'); }]], 176);
   }
   if (mode === 'daily') return btnRow([['again', 'OTRA VEZ EL RETO', again], ['menu', 'MENÚ PRINCIPAL', toTitle]], 176);
   return btnRow([['fresh', 'CIUDAD NUEVA', fresh], ['again', 'REPETIR CIUDAD', again], ['menu', 'MENÚ', toTitle]], 176);
@@ -167,10 +174,10 @@ function onMenuPtr(type, e) {
   const d = UI.pdown; UI.pdown = null;
   if (!d || d.i !== i || uiT < UI.lockT) return;
   const it = UI.items[i];
-  if (it.tapTwice && d.touch && UI.sel !== i) { UI.sel = i; HX.psel = i; sfx('swing', 0.4); return; } // a finger picks first, then chooses
+  if (it.tapTwice && d.touch && UI.sel !== i) { UI.sel = i; HX.psel = i; sfx('ui_move'); return; } // a finger picks first, then chooses
   UI.sel = i;
   if (scene === 'perk' && it.t === 'card') HX.psel = i;
-  if (d.z && it.chg) { it.chg(d.z); sfx('swing', 0.4); } else if (it.act) it.act();
+  if (d.z && it.chg) { it.chg(d.z); sfx('ui_change'); } else if (it.act) { sfx('ui_ok'); it.act(); }
 }
 addEventListener('pointermove', e => onMenuPtr('move', e));
 addEventListener('pointerdown', e => onMenuPtr('down', e));
@@ -180,7 +187,7 @@ addEventListener('pointerup', e => onMenuPtr('up', e));
 function selectable(i) { const it = UI.items[i]; return it && it.t !== 'text'; }
 function moveSel(d, quiet) {
   const n = UI.items.length;
-  for (let k = 1; k <= n; k++) { const i = (UI.sel + d * k + n * 4) % n; if (selectable(i)) { UI.sel = i; if (!quiet) sfx('swing', 0.25); return; } }
+  for (let k = 1; k <= n; k++) { const i = (UI.sel + d * k + n * 4) % n; if (selectable(i)) { UI.sel = i; if (!quiet) sfx('ui_move'); return; } }
 }
 function menuStep() {
   UI.items = buildItems();
@@ -209,12 +216,12 @@ function menuStep() {
   if (up) { moveSel(-1); return; }
   if (dn) { moveSel(1); return; }
   if (lt || rt) {
-    if (it && it.chg) { it.chg(rt ? 1 : -1); sfx('swing', 0.4); }
-    else if (it && it.t === 'card') { const n = UI.items.filter(x => x.t === 'card').length; UI.sel = (UI.sel + (rt ? 1 : n - 1)) % n; HX.psel = UI.sel; sfx('swing', 0.4); }
+    if (it && it.chg) { it.chg(rt ? 1 : -1); sfx('ui_change'); }
+    else if (it && it.t === 'card') { const n = UI.items.filter(x => x.t === 'card').length; UI.sel = (UI.sel + (rt ? 1 : n - 1)) % n; HX.psel = UI.sel; sfx('ui_move'); }
     else if (it && it.t === 'btn') moveSel(rt ? 1 : -1);
     return;
   }
-  if (ok && it && it.act) { it.act(); return; }
+  if (ok && it && it.act) { sfx('ui_ok'); it.act(); return; }
   if (back) { if (scene === 'title') goBack(); else if (scene === 'pause') scene = 'play'; }
 }
 
@@ -358,7 +365,9 @@ function drawSettingsInfo(g, id, x, y, w, h) {
   };
   if (id === 'controls') drawControlsCompact(g, x, y, w);
   else if (id === 'records') drawTopCompact(g, x, y, w);
-  else if (id === 'sound') say('SONIDO', 'LA MÚSICA Y LOS EFECTOS. EN CUALQUIER MOMENTO LO CAMBIAS CON LA TECLA M.');
+  else if (id === 'sound') say('SONIDO', 'TODO EL SONIDO, LA MÚSICA Y LOS EFECTOS. EN CUALQUIER MOMENTO LO CAMBIAS CON LA TECLA M.');
+  else if (id === 'music') say('MÚSICA', 'EL VOLUMEN DE LA MÚSICA. CON < > LO SUBES O BAJAS; ENTER O UN CLIC LA APAGA PARA JUGAR SOLO CON LOS EFECTOS.');
+  else if (id === 'sfx') say('EFECTOS', 'EL VOLUMEN DE LOS GOLPES, PISADAS, DERRUMBES Y EXPLOSIONES. CON < > LO SUBES O BAJAS; ENTER O UN CLIC LOS APAGA.');
   else if (id === 'calm') say('CÁMARA', 'TRANQUILA: LA PANTALLA TIEMBLA MENOS CON LOS GOLPES Y LOS DERRUMBES, Y EL CONTROL O EL TELÉFONO NO VIBRAN. TECLA V.');
   else if (id === 'install') say('INSTALAR', 'AGREGA APLASTA CIUDAD A TU PANTALLA DE INICIO: ABRE COMO UNA APP Y SE JUEGA SIN CONEXIÓN.');
   else if (id === 'zero') say('CAMPAÑA DE CERO', 'BORRA EL AVANCE (NIVEL ' + (camp.lvl + 1) + ', ' + camp.perks.length + ' PODERES) Y EMPIEZA EN EL NIVEL 1. PULSA DOS VECES PARA CONFIRMAR.');
@@ -394,11 +403,11 @@ function syncTouchList() {
       const b = e.target.closest('button'); if (!b || uiT < UI.lockT) return;
       const it = UI.items[Number(b.dataset.i)]; if (!it) return;
       startAudio();
-      if (it.tapTwice && UI.sel !== Number(b.dataset.i)) { UI.sel = Number(b.dataset.i); HX.psel = UI.sel; sfx('swing', 0.4); return; } // a power: tap to pick it, tap again (or the button) to choose
+      if (it.tapTwice && UI.sel !== Number(b.dataset.i)) { UI.sel = Number(b.dataset.i); HX.psel = UI.sel; sfx('ui_move'); return; } // a power: tap to pick it, tap again (or the button) to choose
       UI.sel = Number(b.dataset.i);
       if (scene === 'perk' && it.t === 'card') HX.psel = UI.sel;
       const z = Number(b.dataset.z || 0);
-      if (z && it.chg) { it.chg(z); sfx('swing', 0.4); } else if (it.act) it.act();
+      if (z && it.chg) { it.chg(z); sfx('ui_change'); } else if (it.act) { sfx('ui_ok'); it.act(); }
     });
   }
   const top = stage.getBoundingClientRect().bottom + 10;
