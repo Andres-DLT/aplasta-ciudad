@@ -223,7 +223,7 @@ function enableTouch() {
   // the buttons: held while the finger is down, pressed once when it lands
   for (const b of root.querySelectorAll('button[data-k]')) {
     const code = b.dataset.k;
-    const on = e => { e.preventDefault(); startAudio(); b.setPointerCapture && b.setPointerCapture(e.pointerId); b.classList.add('on'); touchWant.add(code); applyVirt(); };
+    const on = e => { e.preventDefault(); startAudio(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } b.classList.add('on'); touchWant.add(code); applyVirt(); };
     const off = () => { b.classList.remove('on'); touchWant.delete(code); applyVirt(); };
     b.addEventListener('pointerdown', on);
     b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
@@ -249,7 +249,7 @@ function enableTouch() {
     applyVirt();
   };
   const end = () => { sid = null; knob.style.transform = ''; for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) touchWant.delete(c); applyVirt(); };
-  stick.addEventListener('pointerdown', e => { e.preventDefault(); startAudio(); sid = e.pointerId; stick.setPointerCapture && stick.setPointerCapture(sid); move(e); });
+  stick.addEventListener('pointerdown', e => { e.preventDefault(); startAudio(); sid = e.pointerId; try { stick.setPointerCapture(sid); } catch (er) { /* fine */ } move(e); });
   stick.addEventListener('pointermove', e => { if (e.pointerId === sid) move(e); });
   stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end); stick.addEventListener('lostpointercapture', end);
   // a drag anywhere else turns the camera

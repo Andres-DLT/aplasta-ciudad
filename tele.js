@@ -36,7 +36,7 @@ function teleMsg(id, o) {
   if (o.t === 'hola') {
     let p = TV.phones.get(id);
     if (!p) {
-      p = { id, slot: -1, held: 0, taps: 0, q: -1, down: new Set(), heard: salaNow(), gone: false, goneT: 0, sent: '', buzzT: 0 };
+      p = { id, slot: -1, held: 0, taps: 0, cnt: TELE_KEYS.map(() => 0), pend: TELE_KEYS.map(() => 0), q: -1, down: new Set(), heard: salaNow(), gone: false, goneT: 0, sent: '', buzzT: 0 };
       TV.phones.set(id, p);
       teleSeat(p);
       if (p.slot >= 0) { showBanner('J' + (p.slot + 1) + ' SE UNIÓ CON SU CELULAR', 2, PCOL[p.slot]); sfx('ready'); }
@@ -49,7 +49,9 @@ function teleMsg(id, o) {
   p.heard = salaNow();
   if (o.t === 'in') {
     if (o.q <= p.q) return;   // an older message that came in late
-    p.q = o.q; p.held = o.m | 0; p.taps |= o.k | 0;
+    p.q = o.q; p.held = o.m | 0;
+    if (Array.isArray(o.c)) TELE_KEYS.forEach((c, i) => { const d = ((o.c[i] | 0) - p.cnt[i] + 256) & 255; if (d > 0 && d < 60) p.pend[i] = Math.min(8, p.pend[i] + d); p.cnt[i] = o.c[i] | 0; });   // every press counts, even several between two of the TV's steps
+    else p.taps |= o.k | 0;   // an older controller page
     if (p.slot >= 0) inputMode = 'tele';
     return;
   }
@@ -65,7 +67,7 @@ function teleSeat(p) { // the first free place: J1, then J2; a place left by a p
 }
 function telePeer(id, st) {
   const p = TV.phones.get(id); if (!p || st !== 'gone') return;
-  p.gone = true; p.goneT = salaNow(); p.held = 0; p.taps = 0;
+  p.gone = true; p.goneT = salaNow(); p.held = 0; p.taps = 0; p.pend.fill(0);
   if (p.slot < 0) { TV.phones.delete(id); return; }
   showBanner('J' + (p.slot + 1) + ' SE DESCONECTÓ', 2.4, '#ff8a1e');
   if (scene === 'play' && (p.slot === 0 || PL.n > 1)) scene = 'pause';   // the round waits for them
@@ -80,10 +82,15 @@ function telePads() {
   const t = salaNow();
   for (const p of TV.phones.values()) {
     if (p.gone && p.slot >= 0 && !teleInRound() && t - p.goneT > TV_HOLD) { TV.phones.delete(p.id); continue; }
-    if (t - p.heard > 1.5) p.held = 0;   // nothing from it for a while: let go of whatever it held
-    // held now, or pressed and let go between two steps (a quick tap still counts once)
-    const now = new Set(), hit = new Set(), was = p.down, mask = p.held | p.taps;
-    TELE_KEYS.forEach((c, i) => { if (mask & (1 << i)) { now.add(c); if (!was.has(c) || p.taps & (1 << i)) hit.add(c); } });
+    if (t - p.heard > 1.5) { p.held = 0; p.pend.fill(0); }   // nothing from it for a while: let go of whatever it held
+    // held now, or pressed and let go between two steps: each press the phone counted is one press here, one step down and
+    // one step up, so quick taps that came in together still all count
+    const now = new Set(), hit = new Set(), was = p.down;
+    TELE_KEYS.forEach((c, i) => {
+      const b = 1 << i, held = (p.held | p.taps) & b, wasDown = was.has(c);
+      if (held && !(wasDown && p.pend[i] > 0)) { now.add(c); if (!wasDown) { hit.add(c); if (p.pend[i] > 0) p.pend[i]--; } }
+      else if (p.pend[i] > 0 && !wasDown) { now.add(c); hit.add(c); p.pend[i]--; }
+    });
     p.taps = 0; p.down = now;
     if (p.slot === 0 || p.slot === 1) out[p.slot] = { down: now, hit, tele: p.slot };
   }
