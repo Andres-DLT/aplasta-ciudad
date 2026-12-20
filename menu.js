@@ -118,6 +118,7 @@ function titleItems() {
   if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
   if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', cityLabel(cityNum), askCityNum, otherCity);   // cities.js: the number box
   y = row(L, y, 'friends', 'CON AMIGOS', '', () => openScr('friends'), null, { more: true });
+  if (typeof wrOn === 'function' && wrOn()) y = row(L, y, 'world', 'RÉCORDS MUNDIALES', '', () => wrOpen('list'), null, { more: true });   // records.js
   row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });   // CONTROLES is in AJUSTES: in play the keys show by themselves
   return L;
 }
@@ -164,14 +165,15 @@ function btnRow(labels, y) { // buttons side by side, centred
 }
 function endItems() {
   if (NET.on && PL.n > 1) return netEndItems();
+  const wb = typeof wrEndButton === 'function' ? wrEndButton() : null, W = a => wb ? a.concat([wb]) : a;   // records.js: the world table
   const again = () => { reset(); scene = 'play'; }, fresh = () => { reset(true); scene = 'play'; };
   if (inCamp()) {
-    if (scene === 'over') return btnRow([['again', 'REINTENTAR NIVEL ' + (camp.lvl + 1), again], ['menu', 'MENÚ PRINCIPAL', toTitle]], 176);
-    if (HX.campDone) return btnRow([['new', 'CAMPAÑA NUEVA', () => { HX.campDone = false; reset(); scene = 'play'; }], ['menu', 'MENÚ PRINCIPAL', () => { HX.campDone = false; toTitle(); }]], 176);
-    return btnRow([['perk', 'ELEGIR UN PODER', () => { openPerks(); scene = 'perk'; sfx('ui_open'); }]], 176);
+    if (scene === 'over') return btnRow(W([['again', 'REINTENTAR NIVEL ' + (camp.lvl + 1), again], ['menu', 'MENÚ PRINCIPAL', toTitle]]), 176);
+    if (HX.campDone) return btnRow(W([['new', 'CAMPAÑA NUEVA', () => { HX.campDone = false; reset(); scene = 'play'; }], ['menu', 'MENÚ PRINCIPAL', () => { HX.campDone = false; toTitle(); }]]), 176);
+    return btnRow(W([['perk', 'ELEGIR UN PODER', () => { openPerks(); scene = 'perk'; sfx('ui_open'); }]]), 176);
   }
-  if (mode === 'daily') return btnRow([['again', 'OTRA VEZ EL RETO', again], ['menu', 'MENÚ PRINCIPAL', toTitle]], 176);
-  return btnRow([['fresh', 'CIUDAD NUEVA', fresh], ['again', 'REPETIR CIUDAD', again], ['menu', 'MENÚ', toTitle]], 176);
+  if (mode === 'daily') return btnRow(W([['again', 'OTRA VEZ EL RETO', again], ['menu', 'MENÚ PRINCIPAL', toTitle]]), 176);
+  return btnRow(W([['fresh', 'CIUDAD NUEVA', fresh], ['again', 'REPETIR CIUDAD', again], ['menu', 'MENÚ', toTitle]]), 176);
 }
 function perkItems() {
   const offer = HX.offer || [], cw = 112, gap = 8, x0 = Math.floor((RW - (cw * 3 + gap * 2)) / 2);
@@ -233,6 +235,7 @@ function moveSel(d, quiet) {
 }
 function menuStep() {
   UI.items = buildItems();
+  if (typeof wrBusy === 'function' && wrBusy()) { wrKeys(); return; }   // records.js: its sheet is open over the menu
   const key = scene + '|' + UI.scr + '|' + (UI.pick ? UI.pick.what : '');
   if (UI.scene !== scene) { // a new scene: a moment before a key counts (a held punch or stomp must not choose), then the first item
     UI.scene = scene; UI.pdown = null;
@@ -372,6 +375,7 @@ function drawTitleRight(g) {
   const it = cur(), pk = UI.scr === 'pick' && it && it.opt ? it.opt : null;
   if (UI.scr === 'set') { drawSettingsInfo(g, it ? it.id : '', x, y, w, h); return; }
   if (UI.scr === 'net' || UI.scr === 'lobby') { drawNetRight(g, x, y, w, h); return; }
+  if (UI.scr === 'main' && it && it.id === 'world') { wrDrawPanel(g, x, y, w, h); return; }   // records.js
   if (UI.scr === 'friends') { drawFriendsRight(g, x, y, w, h); return; }
   if (UI.scr === 'tele') { drawTeleRight(g, x, y, w, h); return; }
   const m = UI.pick && UI.pick.what === 'mode' && pk ? pk : mode;

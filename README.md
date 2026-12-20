@@ -73,6 +73,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - La música chiptune se acelera en el último minuto, aprieta contra los jefes y baja un momento bajo los golpes grandes; en los menús suena suave.
 - **El sonido:** cada monstruo tiene su propio rugido, sus pisadas y el sonido de su especial (llama, vapor, lava, agua, electricidad, el zumbido del escarabajo, aire helado). Los golpes, derrumbes y explosiones tienen capas (el crujido, el golpe grave, los escombros que siguen cayendo) y un eco de ciudad. Lo que pasa lejos se oye más bajo y apagado, y a la izquierda o a la derecha según dónde está; en dos jugadores, lo que pasa junto al jugador 1 suena a la izquierda y junto al jugador 2 a la derecha. Se oyen los coches aplastados (a veces con su alarma), los cláxones, los árboles, los hidrantes, el viento, una sirena lejana y el fuego que crece con los incendios.
 - Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
+- **Récords mundiales:** una tabla para todos los que juegan, por modo (campaña, contrarreloj, libre y el reto de hoy) y por monstruo, con el top y tu puesto. Entra quien quiera: basta escribir un nombre, sin cuenta, correo ni datos personales, y ese aparato lo recuerda para los siguientes récords. Si rompes un récord sin nombre, el juego te ofrece ponerlo y lo sube después. Sin conexión, o si la tabla no responde, el juego sigue igual y envía la partida más tarde.
 - Se puede instalar en la pantalla de inicio del teléfono o en la computadora, y después se juega sin internet.
 - En el teléfono se ve a la resolución real de la pantalla (3x en iPhone) y baja la calidad sola solo si el teléfono no alcanza, para volver a subirla cuando puede. Las letras y el marcador siempre se dibujan al tamaño de la pantalla.
 - Con el teléfono en horizontal, la imagen llena la pantalla de orilla a orilla, también detrás del notch, y el marcador y los botones se quedan dentro de la zona segura. Los botones táctiles son más chicos y van en las esquinas. En vertical, un aviso sugiere girar el teléfono.
@@ -118,10 +119,24 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `audio.js` | todo el sonido: efectos, voces de los monstruos, ambiente, eco, volumen de música y efectos |
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |
+| `records.js` | los récords mundiales: el nombre del jugador, envío de partidas y la tabla |
+| `supabase/records.sql` | la base de datos de los récords mundiales y las revisiones del servidor |
 | `config.js` | valores de ajuste |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalación y juego sin internet |
 | `vendor/three.js` | three.js 0.186.1, empaquetado en un solo script |
 | `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT), para el código QR de la tele |
+
+## Récords mundiales (Supabase)
+
+La tabla vive en un proyecto gratuito de [Supabase](https://supabase.com). El juego solo conoce la dirección del proyecto y su clave pública (`WR_CFG` en `records.js`), que están hechas para ir en una página pública: las tablas no se pueden leer ni escribir directo, solo a través de cuatro funciones del servidor (`ac_register`, `ac_rename`, `ac_submit`, `ac_board`) que revisan cada nombre y cada partida antes de guardarla:
+
+- nombre de 3 a 12 letras o números, sin groserías ni insultos (también escritos con números o letras repetidas);
+- cada aparato guarda un token que la tabla solo conoce como hash;
+- solo partidas de un jugador en los modos de la tabla y con un monstruo que existe;
+- duración posible para el modo y un puntaje que una partida de esa duración y con ese porcentaje de ciudad destruida puede dar;
+- límites de envío por jugador y por conexión, y de nombres nuevos por conexión.
+
+Para montarla en otro proyecto: pega `supabase/records.sql` en el SQL Editor y ejecútalo (se puede volver a ejecutar sin perder datos), y pon la Project URL y la Publishable key en `WR_CFG`. Sin esos dos valores el juego funciona igual, sin la tabla. Los proyectos gratuitos se pausan tras una semana sin uso; se reactivan desde el panel de Supabase.
 
 ## Ejecutarlo en local
 

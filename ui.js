@@ -105,6 +105,7 @@ const DUI_CSS = `
 #dui .score { font: 44px/1 "Permanent Marker", "Patrick Hand", cursive; }
 #dui .newrec { display: inline-block; background: var(--acc); color: #fff; border-radius: 10px; padding: 1px 10px; font-size: 15px; transform: rotate(3deg); margin-top: 4px; }
 #dui .line { margin: 8px 0 12px; color: var(--ink2); }
+#dui .line.wr { margin-top: -4px; color: var(--gold); } #dui .line.wr.hot { color: var(--acc); font-weight: 700; }
 #dui .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #dui .btns .pb { font-size: 20px; flex: 1 1 40%; }
 #dui .btns .pb.main { flex-basis: 100%; font-size: 24px; }
@@ -145,7 +146,6 @@ const MODE_ICO = { campaign: 'map', time: 'clock', free: 'free', daily: 'flag', 
 
 function duiScreen() {
   if (STYLE.ui !== 'paint' || (typeof posterMode === 'function' && posterMode()) || !renderer) return null;
-  if (typeof wrBusy === 'function' && wrBusy()) return null;
   if (scene === 'title') {
     if (UI.scr === 'main') return 'home';
     if (UI.scr === 'pick') return UI.pick && UI.pick.what === 'mode' ? 'mode' : 'mon';
@@ -267,7 +267,10 @@ function endHtml() {
   let h = '<div class="over"><div class="card"><div class="stamp' + (win ? ' win' : '') + '">' + dEsc(desc(head)) + '</div>';
   h += '<div class="score">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
   if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
-  h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div><div class="btns">';
+  h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div>';
+  const wl = typeof wrEndLine === 'function' ? wrEndLine() : null;   // records.js: the world table
+  if (wl) h += '<div class="line wr' + (wl[2] ? ' hot' : '') + '">' + dEsc(desc(wl[0])) + '</div>';
+  h += '<div class="btns">';
   const locked = uiT < UI.lockT;
   UI.items.filter(it => it.t === 'btn').forEach((it, j) => { h += btn('pb' + (j === 0 ? ' main' : ''), dEsc(desc(it.label)), () => { if (uiT >= UI.lockT && it.act) it.act(); }, (j === 0 ? ' data-first="1"' : '') + (locked ? ' disabled' : '')); });
   h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });

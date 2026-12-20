@@ -465,6 +465,7 @@ function checkEnd(dt) {
       if (inCamp()) campaignEnd(st);
       HX.why = st.ending;
       saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
+      if (typeof wrRoundEnd === 'function') wrRoundEnd(st);   // records.js: the world table
     }
   } else {
     HX.endT -= dt;
@@ -1096,6 +1097,7 @@ function drawOverHud() {
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
     () => text5(hud, inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ' · ' + LV().name + ' · META: ' + goalPct() + '% Y EL JEFE' : MK().tag + ' · ' + MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
   ]);
+  if (typeof wrDrawEnd === 'function') wrDrawEnd(hud);   // records.js
   endButtons();
 }
 function drawResultsHud() {
@@ -1117,6 +1119,7 @@ function drawResultsHud() {
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
     () => text5(hud, HX.campDone ? 'PUNTOS DE TODA LA CAMPAÑA: ' + (HX.campTotal || 0) + '  ·  MEJOR: ' + camp.best : MK().tag + ' · VIDA QUE TE QUEDÓ: ' + Math.round(M.hp / maxHp() * 100) + '%  ·  CIUDAD ' + cityNum, RW / 2, 146, HX.campDone ? COL.yellow : COL.gray, { align: 'center' }),
   ]);
+  if (typeof wrDrawEnd === 'function') wrDrawEnd(hud);   // records.js
   endButtons();
 }
 function drawNoGL() {
