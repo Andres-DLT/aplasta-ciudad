@@ -277,7 +277,7 @@ function bossHit(dmg, how) { // the monster lands a blow on the boss
   HX.bossHurt = 0.3;
   if (how !== 'fire') {
     fxSparks(b.x, 8 * b.K.scale, b.z, 10, 16);
-    sfx('clang', Math.min(1, 0.4 + dmg / 20)); rumble(0.6, 60);
+    sfxAt('clang', Math.min(1, 0.4 + dmg / 20), b.x, b.z); rumble(0.6, 60);
     G.freeze = Math.max(G.freeze, 2);
   } else if (vrng() < 0.2) fxSparks(b.x + vspread(2), 9, b.z + vspread(2), 2, 8);
   if (dmg >= 30) { b.stagger = 1.2; b.act = null; clearBossMarks(); }
@@ -327,7 +327,7 @@ function updateBoss(dt) {
     if (b.boomT <= 0) {
       b.boomT = 0.22;
       const ex = b.x + vspread(3 * S), ey = vrand(4, 14) * S, ez = b.z + vspread(3 * S);
-      fxExplosion(ex, ey, ez, 3.5, false); sfx('boom', 0.6); G.shake = Math.max(G.shake, 0.6);
+      fxExplosion(ex, ey, ez, 3.5, false); sfxAt('boom', 0.6, ex, ez); G.shake = Math.max(G.shake, 0.6);
       for (let k = 0; k < 3; k++) spawnPiece(ex, ey, ez, vspread(10), vrand(6, 14), vspread(10), vrand(0.8, 1.6), K.color[0] * 0.5, K.color[1] * 0.5, K.color[2] * 0.5, 0);
     }
     if (b.deadT > 2.4 && !BOSS.dead) {
@@ -351,7 +351,7 @@ function updateBoss(dt) {
     b.crushT -= dt;
     if (b.crushT <= 0) { b.crushT = 0.2; hitBlocks(b.x + Math.sin(b.yaw) * 2.5, 0, b.z + Math.cos(b.yaw) * 2.5, 4.2 * S, 3, { cause: 'boss', disc: true, maxY: 40, dx: Math.sin(b.yaw), dz: Math.cos(b.yaw), speed: 8 }); }
     const si = Math.floor(b.walk / Math.PI);
-    if (si !== b.stepIdx) { b.stepIdx = si; G.shake = Math.max(G.shake, 0.35); sfx('step', 0.9); rumble(0.3, 40); fxStep(b.x + Math.cos(b.yaw) * 2.2 * (si & 1 ? 1 : -1), b.z - Math.sin(b.yaw) * 2.2 * (si & 1 ? 1 : -1), false); }
+    if (si !== b.stepIdx) { b.stepIdx = si; G.shake = Math.max(G.shake, 0.35); sfxAt('mechStep', 0.9, b.x, b.z); rumble(0.3, 40); fxStep(b.x + Math.cos(b.yaw) * 2.2 * (si & 1 ? 1 : -1), b.z - Math.sin(b.yaw) * 2.2 * (si & 1 ? 1 : -1), false); }
   }
   // it shoves the monster back if they stand too close
   if (d < 6.5 * S && d > 0.01) { const push = (6.5 * S - d) * 0.5; moveSlide(M, dx / d * push, dz / d * push, MK().rad); }
@@ -371,7 +371,7 @@ function updateBoss(dt) {
         b.done = true; clearBossMarks();
         boom(b.aim[0], 0.6, b.aim[1], 6.2 * S, 'boss', { dmg: 3, monsterDamage: 11 * dk, shake: 1.1 });
         fx('shock', b.aim[0], 0.14, b.aim[1], 0, 0, 0, 0.3, 1, 12 * S); fx('cracks', b.aim[0], 0.08, b.aim[1], 0, 0, 0, 18, 6 * S, 6.5 * S);
-        sfx('stomp', 1); rumble(0.9, 160); cam.kick = Math.max(cam.kick, 0.6);
+        sfxAt('stomp', 1, b.x, b.z); rumble(0.9, 160); cam.kick = Math.max(cam.kick, 0.6);
       }
       if (b.actT >= 2.6) endBossAct(b);   // its fists stay stuck in the street a moment: the time to hit back
     } else if (b.act === 'salvo') {
@@ -385,7 +385,7 @@ function updateBoss(dt) {
           const pod = i & 1;
           BOSS.missiles.push({ sx: b.x + Math.cos(b.yaw) * 5 * S * (pod ? 1 : -1), sz: b.z - Math.sin(b.yaw) * 5 * S * (pod ? 1 : -1), sy: 18 * S, tx, tz, t: -i * 0.12, dur: 1.35, mark: mk });
         }
-        sfx('missile'); for (const p of b.R.pods) { p.getWorldPosition(_bv); fxMuzzle(_bv.x, _bv.y + 1, _bv.z, 1.6, true); }
+        sfxAt('missile', 1, b.x, b.z); for (const p of b.R.pods) { p.getWorldPosition(_bv); fxMuzzle(_bv.x, _bv.y + 1, _bv.z, 1.6, true); }
       }
       if (b.actT >= 1.4) endBossAct(b);
     } else if (b.act === 'laser') {
@@ -413,7 +413,7 @@ function updateBoss(dt) {
           if (dd > 4 && z < 78) fx('scorch', x + vspread(0.5), 0.07, z + vspread(0.5), 0, 0, 0, 25, 1.6, 2.0);
         }
         fxLight(sx + ux * 20, 4, sz + uz * 20, 30, 1.8, 0.4, 0.3, 0.6);
-        sfx('laser'); G.shake = Math.max(G.shake, 0.9); rumble(0.8, 200);
+        sfxAt('laser', 1, b.x, b.z); G.shake = Math.max(G.shake, 0.9); rumble(0.8, 200);
       }
       if (b.actT >= 1.9) endBossAct(b);
     }

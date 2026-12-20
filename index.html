@@ -81,6 +81,7 @@
 <script src="players.js"></script>
 <script src="menu.js"></script>
 <script src="game.js"></script>
+<script src="audio.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
 <script>
@@ -160,26 +161,7 @@ addEventListener('mousemove', e => { // the mouse turns the camera while a butto
   if (e.buttons & 1) { cam.yaw -= (e.movementX || 0) * 0.006; cam.pitch = Math.max(0.12, Math.min(1.25, cam.pitch + (e.movementY || 0) * 0.005)); }
 });
 
-// ---- Audio: started on first input, mute on M --------------------------------------------
-let audio = null, muted = false;
-function startAudio() {
-  if (!audio) {
-    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); // tests may inject one
-    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
-    out.connect(ac.destination); audio = { ac, out };
-    ensureAmbience();
-  }
-  if (audio.ac.state === 'suspended') audio.ac.resume();
-}
-function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
-addEventListener('tune', () => setMuted(muted)); // a 'tune' event means a value moved: the volume follows
-function tone(freq, dur, type = 'square', vol = 0.3) {
-  if (!audio || muted) return;
-  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
-  o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
-}
+// ---- Audio: audio.js (started on the first key or touch; M turns it all off)
 
 // ---- Scenes: title, play, pause, over (hard failure), results (the game has an end), figures ------------
 // Tests look for play and figures by name.
@@ -215,7 +197,7 @@ function toggleNight() {
   if (mode === 'campaign') { showBanner('EN LA CAMPAÑA CADA NIVEL TRAE SU CIELO', 1.6, '#ffd34a'); return; }
   nightStart = !nightStart;
   try { localStorage.setItem(NIGHT_KEY, nightStart ? '1' : '0'); } catch (e) { /* no storage */ }
-  reset(); sfx('swing', 0.5);
+  reset(); sfx('ui_change');
 }
 function today() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 function dailyNum(day) { // the same number for a date on every device
@@ -236,7 +218,7 @@ function setMode(m) {
   try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* no storage */ }
   reset();
 }
-function cycleMode(d) { setMode(MODES[(MODES.indexOf(mode) + d + MODES.length) % MODES.length]); sfx('swing', 0.5); }
+function cycleMode(d) { setMode(MODES[(MODES.indexOf(mode) + d + MODES.length) % MODES.length]); sfx('ui_change'); }
 function reset(fresh) { // fresh: a new city; otherwise the same one again (the daily city stays the daily city)
   if (mode === 'daily') cityNum = dailyNum(today());
   else if (mode === 'campaign') { cityNum = LV().city; if (!params.has('night')) nightStart = LV().night; }

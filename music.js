@@ -1,7 +1,9 @@
 'use strict';
 // Music: a chiptune loop made in code (square-wave lead, triangle bass, noise drums), scheduled a little
 // ahead on the audio clock so it never stutters. It plays during the round, gets a lead line once the
-// army arrives, and in the last minute it speeds up and the drums double. Quiet in the menus.
+// army arrives, and in the last minute it speeds up and the drums double. Against a boss the drums drive
+// on every beat and the lead goes up an octave. In the menus it's soft: the arpeggio and the bass, no drums.
+// It goes to audio.js's MUSIC bus (its own volume in AJUSTES; at 0 nothing is even scheduled).
 
 const MUS = { next: 0, step: 0, bus: null, on: false };
 // A minor, four bars: Am, F, G, E. Each bar: bass root, and the chord's notes for the arpeggio (MIDI).
@@ -20,12 +22,23 @@ const BASS = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1]; // which sixteent
 const OCT = [0, 0, 12, 0, 0, 12, 0, 0, 0, 0, 12, 0, 0, 12, 0, 12];
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
-function musVoice(t, freq, dur, type, vol) {
+function musVoice(t, freq, dur, type, vol, echo) {
   const ac = audio.ac, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.005);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(MUS.bus); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(MUS.tone || MUS.bus); o.start(t); o.stop(t + dur + 0.02);
+  if (echo && MUS.echo) g.connect(MUS.echo);
+}
+function musSetup(ac) { // the bus, a soft top so the squares don't bite, and an echo for the lead
+  MUS.bus = ac.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(audio.music || audio.out); MUS.next = ac.currentTime + 0.1;
+  try {
+    MUS.tone = ac.createBiquadFilter(); MUS.tone.type = 'lowpass'; MUS.tone.frequency.value = 5200; MUS.tone.Q.value = 0.5; MUS.tone.connect(MUS.bus);
+    const d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter(), wet = ac.createGain();
+    d.delayTime.value = 60 / 136 * 0.75; fb.gain.value = 0.32; lp.type = 'lowpass'; lp.frequency.value = 2200; wet.gain.value = 0.35;
+    d.connect(lp).connect(fb).connect(d); lp.connect(wet).connect(MUS.bus);
+    MUS.echo = d;
+  } catch (e) { MUS.tone = null; MUS.echo = null; }
 }
 function musNoise(t, dur, vol, hp) {
   const ac = audio.ac, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
@@ -46,25 +59,29 @@ function musicLevel() { // how loud the music bus is: full in a round, soft in t
   return 0;
 }
 function musicTick() {
-  if (!audio || !audio.ac || muted) { if (MUS.bus && audio) MUS.bus.gain.setTargetAtTime(0, audio.ac.currentTime, 0.05); return; }
+  const off = !audio || !audio.ac || muted || (typeof SND !== 'undefined' && SND.music <= 0);
+  if (off) { if (MUS.bus && audio) { MUS.bus.gain.setTargetAtTime(0, audio.ac.currentTime, 0.05); MUS.next = audio.ac.currentTime + 0.1; } return; }
   try {
     const ac = audio.ac;
-    if (!MUS.bus) { MUS.bus = ac.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(audio.out); MUS.next = ac.currentTime + 0.1; }
+    if (!MUS.bus) musSetup(ac);
     const lvl = musicLevel();
     MUS.bus.gain.setTargetAtTime(0.55 * lvl, ac.currentTime, 0.15);
     if (lvl === 0) { MUS.next = ac.currentTime + 0.1; MUS.step = 0; return; }
     const left = scene === 'play' && state && timed() ? tune.roundTime - state.t : 999;
-    const final = left < 60, armed = scene === 'play' && state && state.t > 20;
-    const sixteenth = 60 / (final ? 168 : 136) / 4;
+    const final = left < 60, armed = scene === 'play' && state && state.t > 20, menu = scene !== 'play';
+    const boss = scene === 'play' && typeof BOSS !== 'undefined' && BOSS.on && !BOSS.dead;
+    const sixteenth = 60 / (final ? 168 : boss ? 150 : menu ? 112 : 136) / 4;
     if (MUS.next < ac.currentTime) MUS.next = ac.currentTime + 0.02; // after a stall, start again from now
     while (MUS.next < ac.currentTime + 0.18) {
       const t = MUS.next, s = MUS.step % 16, bar = PROG[Math.floor(MUS.step / 16) % 4];
-      if (BASS[s]) musVoice(t, midi(bar.root + OCT[s]), sixteenth * 1.6, 'triangle', 0.34);
-      musVoice(t, midi(bar.chord[s % 4] + (final && s % 8 >= 4 ? 12 : 0)), sixteenth * 0.9, 'square', 0.045);
-      if (armed && s % 2 === 0) { const n = LEAD[(Math.floor(MUS.step / 2)) % LEAD.length]; if (n) musVoice(t, midi(n), sixteenth * 1.8, 'square', 0.06); }
-      if (s % 8 === 0 || (final && s % 4 === 0)) musKick(t, 0.5);
-      if (s === 4 || s === 12) musNoise(t, 0.12, 0.22, 1200);
-      if (s % 2 === 1) musNoise(t, 0.03, final ? 0.09 : 0.06, 7000);
+      if (BASS[s] && (!menu || s % 4 === 0)) musVoice(t, midi(bar.root + OCT[s]), sixteenth * (menu ? 3.5 : 1.6), 'triangle', 0.34);
+      musVoice(t, midi(bar.chord[s % 4] + (final && s % 8 >= 4 ? 12 : 0)), sixteenth * (menu ? 1.6 : 0.9), menu ? 'triangle' : 'square', menu ? 0.07 : 0.045, menu);
+      if ((armed || boss) && s % 2 === 0) { const n = LEAD[(Math.floor(MUS.step / 2)) % LEAD.length]; if (n) musVoice(t, midi(n + (boss ? 12 : 0)), sixteenth * 1.8, 'square', boss ? 0.05 : 0.06, true); }
+      if (!menu) {
+        if (s % 8 === 0 || ((final || boss) && s % 4 === 0)) musKick(t, 0.5);
+        if (s === 4 || s === 12) musNoise(t, 0.12, 0.22, 1200);
+        if (s % 2 === 1) musNoise(t, 0.03, final || boss ? 0.09 : 0.06, 7000);
+      } else if (s % 4 === 2) musNoise(t, 0.02, 0.03, 8000);
       MUS.next += sixteenth; MUS.step = (MUS.step + 1) % 64;
     }
   } catch (e) { /* an injected audio context may not do all of this: the game plays on without music */ }

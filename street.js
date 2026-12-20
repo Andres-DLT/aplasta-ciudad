@@ -186,19 +186,19 @@ function knock(it, dx, dz, how) {
   if (it.kind === 'car') {
     it.st = 'crushed'; it.t = 0; it.squash = 0.4; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0.5;
     fxSparks(it.x, 1, it.z, 6, 9); for (let k = 0; k < 3; k++) puffDust(it.x, 0.8, it.z, 0.9);
-    sfx('crash', 0.35); sfx('hit', 0.6);
+    sfxAt('car', 0.8, it.x, it.z);
     if (it.boomT === undefined && (vrng() < 0.22 || how === 'fire' || how === 'ray')) it.boomT = 0.5 + vrng() * 0.6;   // some go up in flames
   } else if (it.kind === 'hydrant') {
     it.st = 'gone'; it.t = 0; ST.spray.push({ x: it.x, z: it.z, t: 5 });
-    sfx('splash', 0.35);
+    sfxAt('hydrant', 0.7, it.x, it.z);
   } else if (it.kind === 'tree' || it.kind === 'light') {
     it.st = 'falling'; it.t = 0; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0;
     for (let k = 0; k < 4; k++) fx('chip', it.x, 2.5, it.z, vspread(4), vrand(2, 6), vspread(4), 0.8, 0.35, 0.3, 0.3, 0.55, 0.22);
-    sfx('swing', 0.25);
+    sfxAt('tree', 0.6, it.x, it.z);
   } else {
     it.st = 'gone';
     for (let k = 0; k < 4; k++) spawnPiece(it.x, 1, it.z, vspread(6), vrand(4, 9), vspread(6), vrand(0.4, 0.8), 0.45, 0.4, 0.38, 0);
-    sfx('crash', 0.3);
+    sfxAt('crash', 0.3, it.x, it.z);
   }
   if (how !== 'army') { const v = ST_POINTS[it.kind] || 5; state.score += v; addPopup(it.x, 2, it.z, v, 1); }   // a few points, outside the combo
   writeItem(it);
@@ -247,7 +247,7 @@ function updateStreet(dt) {
     if (ahead > 0 && ahead < 22 && side < 9 && state.t > 2) { // panic: a U-turn into the other lane
       mv.dir = -mv.dir; it.yaw += Math.PI;
       if (ax) it.z = mv.lane + mv.dir * 1.1; else it.x = mv.lane - mv.dir * 1.1;
-      if (mv.honk <= 0) { tone(420, 0.12, 'square', 0.04); tone(330, 0.12, 'square', 0.04); mv.honk = 3; }
+      if (mv.honk <= 0) { sfxAt('honk', 1, it.x, it.z); mv.honk = 3; }
     }
     mv.honk -= dt;
     const sp = mv.sp * (ahead > 0 && ahead < 40 && side < 9 ? 1.6 : 1) * dt;

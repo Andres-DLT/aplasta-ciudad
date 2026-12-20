@@ -63,107 +63,7 @@ function newMonster() {
     stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, riseAt: 0, slowT: 0, burnT: 0, hurtFx: 0, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1], ray: 0, rayReady: false, rayAsked: false };
 }
 
-// ---- sound: all synthesised, all guarded (tests may inject their own audio context) --------------------------------------
-function noiseBuf() {
-  if (!audio.noise) {
-    const ac = audio.ac, n = Math.floor(ac.sampleRate * 1), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
-    let s = 12345;
-    for (let i = 0; i < n; i++) { s = (s * 1664525 + 1013904223) | 0; d[i] = ((s >>> 8) / 8388608) - 1; }
-    audio.noise = b;
-  }
-  return audio.noise;
-}
-function noiseBurst(dur, vol, lp, hp) {
-  const ac = audio.ac, t = ac.currentTime, src = ac.createBufferSource(), g = ac.createGain();
-  src.buffer = noiseBuf();
-  let node = src;
-  if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; node.connect(f); node = f; }
-  if (hp) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; node.connect(f); node = f; }
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  node.connect(g).connect(audio.out); src.start(t); src.stop(t + dur);
-}
-// a band of noise that slides from one pitch to another: rumbles, whooshes, a jet's scream
-function noiseSweep(dur, vol, f0, f1, q, at) {
-  const ac = audio.ac, t = ac.currentTime + (at || 0), src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  src.buffer = noiseBuf(); src.loop = true; f.type = 'bandpass'; f.Q.value = q || 1.2;
-  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(f).connect(g).connect(audio.out); src.start(t); src.stop(t + dur + 0.05);
-}
-// a tone that slides, starting a moment from now
-function sweep(f0, f1, dur, type, vol, at) {
-  const ac = audio.ac, t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur + 0.02);
-}
-function thump(f0, f1, dur, vol, at) {
-  const ac = audio.ac, t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
-  o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
-}
-function sfx(name, v) {
-  if (!audio || muted) return;
-  v = v === undefined ? 1 : v;
-  try {
-    switch (name) {
-      case 'swing': noiseBurst(0.14, 0.18 * v, 1800, 300); break;
-      case 'punchHit': thump(150, 45, 0.28, 0.55 * v); thump(70, 30, 0.4, 0.5 * v); noiseBurst(0.35, 0.4 * v, 1000); noiseSweep(0.25, 0.25 * v, 2400, 600, 2); break;
-      case 'stomp': thump(95, 26, 0.55, 0.9 * v); thump(48, 20, 0.9, 0.8 * v); noiseBurst(0.6, 0.45 * v, 520); noiseSweep(0.9, 0.25 * v, 400, 60, 0.8, 0.05); break;
-      case 'crash': noiseBurst(0.45, 0.4 * v, 1300); noiseSweep(0.3, 0.18 * v, 1800 + Math.random() * 800, 500, 2.5); break;
-      case 'glass': noiseBurst(0.3, 0.25 * v, 0, 3500); tone(2600, 0.07, 'square', 0.05 * v); break;
-      case 'boom': thump(75, 22, 0.8, 0.95 * v); noiseBurst(0.9, 0.7 * v, 700); break;
-      case 'shot': tone(820 + 200 * Math.random(), 0.05, 'square', 0.07 * v); break;
-      case 'shell': thump(120, 55, 0.3, 0.5 * v); break;
-      case 'beep': tone(880, 0.09, 'square', 0.1 * v); break;
-      case 'hurt': thump(220, 80, 0.25, 0.6 * v); break;
-      case 'hit': tone(240, 0.04, 'square', 0.06 * v); break;
-      case 'empty': tone(190, 0.1, 'square', 0.1 * v); break;
-      case 'roar': { const r = MK().roar; thump(r[0], r[1], 1.0, 0.8 * v); noiseBurst(1.1, 0.5 * v, 900); tone(r[2], 0.9, r[3], 0.2 * v); break; }
-      case 'step': { const p = 0.9 + Math.random() * 0.2; thump(58 * p, 24, 0.36, 0.45 * v); thump(34 * p, 18, 0.5, 0.5 * v); noiseBurst(0.18, 0.12 * v, 280); noiseSweep(0.35, 0.05 * v, 300, 80, 1, 0.04); break; }
-      case 'splash': noiseBurst(0.9, 0.5 * v, 1500, 180); thump(80, 30, 0.5, 0.4 * v); break;
-      case 'collapse': // a deep rumble, the crack of what gives way, then the rubble rattling down for a while
-        thump(62, 20, 1.2, 0.75 * v); thump(38, 16, 1.6, 0.7 * v, 0.05); noiseBurst(1.4, 0.5 * v, 450);
-        noiseSweep(1.6, 0.3 * v, 900, 90, 0.7, 0.1);
-        for (let i = 0; i < 6; i++) noiseSweep(0.12 + Math.random() * 0.12, 0.16 * v, 2500 + Math.random() * 2500, 900, 3, 0.15 + i * 0.13 + Math.random() * 0.08);
-        if (v > 0.7) sweep(140, 55, 1.1, 'sawtooth', 0.05 * v, 0.05);   // a big one groans as its frame bends
-        break;
-      case 'siren': for (let i = 0; i < 3; i++) { sweep(520, 880, 0.32, 'square', 0.07 * v, i * 0.42); sweep(880, 520, 0.1, 'square', 0.05 * v, i * 0.42 + 0.32); } break;
-      case 'jet': noiseSweep(1.6, 0.4 * v, 3800, 500, 1.6); sweep(1900, 300, 1.5, 'sawtooth', 0.05 * v); thump(80, 30, 1.0, 0.3 * v, 0.6); break;
-      case 'clang': tone(380 + Math.random() * 60, 0.25, 'square', 0.12 * v); sweep(1200, 700, 0.3, 'triangle', 0.15 * v); thump(160, 60, 0.3, 0.6 * v); noiseBurst(0.2, 0.3 * v, 0, 2500); break;
-      case 'missile': for (let i = 0; i < 6; i++) noiseSweep(0.5, 0.18 * v, 700, 2600, 2, i * 0.09); break;
-      case 'charge': sweep(120, 1400, 1.1, 'sawtooth', 0.07 * v); sweep(240, 2800, 1.1, 'square', 0.03 * v); break;
-      case 'laser': sweep(1800, 120, 0.6, 'sawtooth', 0.16 * v); noiseBurst(0.7, 0.5 * v, 1600); thump(90, 30, 0.7, 0.7 * v); break;
-      case 'win': [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'square', 0.12), i * 130)); break;
-      case 'lose': [330, 262, 196, 130].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'sawtooth', 0.14), i * 190)); break;
-      default: break;
-    }
-  } catch (e) { /* a sound never stops the game */ }
-}
-// the siren over the empty city, and the flame's roar, are two long sounds that follow the game
-function ensureAmbience() {
-  if (!audio || audio.amb) return;
-  try {
-    const ac = audio.ac;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle'; o.frequency.value = 600; g.gain.value = 0; o.connect(g).connect(audio.out); o.start();
-    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), bg = ac.createGain();
-    src.buffer = noiseBuf(); src.loop = true; f.type = 'lowpass'; f.frequency.value = 700; bg.gain.value = 0;
-    src.connect(f); f.connect(bg); bg.connect(audio.out); src.start();
-    audio.amb = { o, g, bg, f };
-  } catch (e) { audio.amb = {}; }
-}
-function ambience(playing, breathing) {
-  if (!audio || !audio.amb || !audio.amb.g) return;
-  try {
-    const t = audio.ac.currentTime;
-    audio.amb.o.frequency.setValueAtTime(560 + 220 * Math.sin(uiT * 2.4), t);
-    audio.amb.g.gain.setValueAtTime(playing ? 0.018 : 0, t);
-    audio.amb.bg.gain.setValueAtTime(breathing ? 0.35 : 0, t);
-    if (audio.amb.f) audio.amb.f.frequency.setValueAtTime(MK().hiss, t); // each monster's special has its own hiss
-  } catch (e) { /* ignore */ }
-}
+// ---- sound: audio.js (every effect, the long sounds that follow the game, the levels)
 
 // ---- messages, points, hits on the monster ----------------------------------------------------------------------------
 function toggleCalm() { calm = !calm; showBanner(calm ? 'CÁMARA TRANQUILA' : 'CÁMARA CON TEMBLOR', 1.2, '#ffffff'); }
@@ -318,7 +218,7 @@ function chargeRay(blocks) {
   const m = M;
   if (m.ray >= 100 || blocks <= 0) return;
   m.ray = Math.min(100, m.ray + blocks * tune.rayGain * PERK.ray);
-  if (m.ray >= 100 && !m.rayReady) { m.rayReady = true; showBanner('¡RAYO LISTO! PULSA ' + rayKey(), 2.2, '#8ae8ff'); sfx('win', 0.5); rumble(0.4, 80); }
+  if (m.ray >= 100 && !m.rayReady) { m.rayReady = true; showBanner('¡RAYO LISTO! PULSA ' + rayKey(), 2.2, '#8ae8ff'); sfx('ready'); rumble(0.4, 80); }
 }
 function startRay() {
   const m = M;
@@ -373,7 +273,7 @@ function doRay() {
   for (let k = 0; k < 3; k++) { const d = L * (0.2 + 0.3 * k); fxLight(sx + ux * d, 4, sz + uz * d, 26, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 0.8); }
   HX.beam = { sx, sz, ux, uz, L, y0, t: 0.55, max: 0.55 };
   HX.flashT = 0.3; G.shake = 1.2; G.freeze = Math.max(G.freeze, 4); cam.kick = 1;
-  sfx('boom', 1); sfx('crash', 1); rumble(1, 320);
+  sfx('ray', 1); sfxAt('boom', 0.9, ex, ez); rumble(1, 320);
   showBanner('¡RAYO!', 1, K.beamHex);
 }
 // the beam stays a moment after it fires: a white core inside a coloured glow, thinning out
@@ -493,7 +393,7 @@ function onBuildingDown(b) {
   fxCollapse(b, sz);
   G.shake = Math.max(G.shake, 0.3 + Math.min(0.6, b.total / 90)); rumblePattern(b.total > 40 ? [70, 40, 120, 40, 60] : [50, 30, 70], Math.min(1, 0.3 + b.total / 100));
   cam.kick = Math.max(cam.kick, Math.min(0.8, 0.2 + b.total / 120));
-  sfx('collapse', Math.min(1, 0.4 + b.total / 60));
+  sfxAt('collapse', Math.min(1, 0.4 + b.total / 60), b.cx, b.cz);
   if (mine && b.total >= 18) startRoar(0.8);
   if (mine) {
     const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total);

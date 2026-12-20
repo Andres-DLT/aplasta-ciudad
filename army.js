@@ -132,7 +132,7 @@ function updateSoldiers(dt) {
         const ex = tx - s.x, ey = ty - 1.8, ez = tz - s.z, el = Math.hypot(ex, ey, ez) || 1, v = 52;
         ARMY.bullets.push({ x: s.x, y: 1.8, z: s.z, vx: ex / el * v, vy: ey / el * v, vz: ez / el * v, life: el / v + 0.4 });
         fxMuzzle(s.x + Math.sin(s.yaw) * 1.0, 1.8, s.z + Math.cos(s.yaw) * 1.0, 0.5, false);
-        sfx('shot', 0.5);
+        sfxAt('shot', 0.5, s.x, s.z);
       }
     }
   }
@@ -246,7 +246,7 @@ function updateTanks(dt) {
         t.fireT = tune.tankFire * (0.85 + 0.3 * rng());
         fxMuzzle(s.sx, 3, s.sz, 1.7, true); t.recoil = 0.25;
         for (let k = 0; k < 4; k++) fx('smoke', s.sx, 3, s.sz, Math.sin(ang) * vrand(3, 8) + vspread(1.5), vrand(0.5, 2), Math.cos(ang) * vrand(3, 8) + vspread(1.5), vrand(0.8, 1.4), 0.8, 2.6, 0.45, 0.42, 0.42);
-        sfx('shell', 0.8); sfx('beep', 0.5);
+        sfxAt('shell', 0.8, s.sx, s.sz); sfx('beep', 0.5);
       }
     }
   }
@@ -308,7 +308,7 @@ function updateHelis(dt) {
       if (h.rocketT <= 0) {
         h.rocketT = 0.15;
         ARMY.rockets.push({ sx: h.x, sy: 17.5, sz: h.z, tx: h.x + h.dx * 7, tz: h.z + h.dz * 7, t: 0, dur: 0.42 });
-        sfx('shot', 0.3);
+        sfxAt('rocket', 0.4, h.x, h.z);
       }
       if ((h.x - h.ex) * h.dx + (h.z - h.ez) * h.dz > 0) { freeMark(h.mark); h.mark = null; h.st = 'rest'; h.t = 1.6 + rng() * 1.2; }
     }
@@ -322,7 +322,7 @@ function boom(x, y, z, r, cause, o) {
   o = o || {};
   fxExplosion(x, y, z, r, !o.air);
   G.shake = Math.max(G.shake, (o.shake !== undefined ? o.shake : 0.5));
-  sfx('boom', Math.min(1, 0.4 + r / 12));
+  sfxAt('boom', Math.min(1, 0.4 + r / 12), x, z);
   if (!o.air) {
     hitBlocks(x, y, z, r, o.dmg !== undefined ? o.dmg : 3, { cause, radial: true, speed: 9 + r, settle: true });
     if (!o.soft) {
@@ -452,7 +452,7 @@ function updateWrecks(dt) {
       if (vrng() < 0.5) fx('fire', w.x + vspread(1), w.y + 0.5, w.z + vspread(1), 0, 2, 0, 0.4, 1.1, 0.4);
       if (w.y <= 1.2) {
         w.y = 1.2; w.root.position.y = 1.2; w.down = true; w.t = 0; w.life = 9;
-        fxExplosion(w.x, 1, w.z, 4.5, true); sfx('boom', 0.7); G.shake = Math.max(G.shake, 0.45);
+        fxExplosion(w.x, 1, w.z, 4.5, true); sfxAt('boom', 0.7, w.x, w.z); G.shake = Math.max(G.shake, 0.45);
       }
       continue;
     }

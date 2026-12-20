@@ -162,8 +162,10 @@ function hurtOther(o, dmg, kx, kz, push) {
   if (om.dead || om.y < -6 || PL.round.endT) return;
   dmg *= MON[o.kind].armor;
   om.hp = Math.max(0, om.hp - dmg); om.hurtT = 0.3; om.hurtFx = dmg >= 5 ? 0.35 : 0.15;
-  if (dmg >= 5) { om.flinchT = 0.35; G.freeze = Math.max(G.freeze, 3); sfx('hurt', 0.9); G.shake = Math.max(G.shake, 0.6); }
-  else if (state.t - (om.lastHit || 0) > 0.12) { sfx('hit', 0.6); om.lastHit = state.t; }
+  const k0 = monKind; monKind = o.kind;   // the one who is hit cries out, on its own half of the screen
+  if (dmg >= 5) { om.flinchT = 0.35; G.freeze = Math.max(G.freeze, 3); sfxAt('hurt', 0.9, om.x, om.z); G.shake = Math.max(G.shake, 0.6); }
+  else if (state.t - (om.lastHit || 0) > 0.12) { sfxAt('hit', 0.6, om.x, om.z); om.lastHit = state.t; }
+  monKind = k0;
   if (push) { const d = Math.hypot(kx, kz) || 1; moveSlide(om, kx / d * push, kz / d * push, MON[o.kind].rad); }
   fxSparks(om.x, om.y + 8, om.z, 6, 12);
   rumble(Math.min(1, dmg / 10), 80);
