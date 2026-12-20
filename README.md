@@ -1,6 +1,6 @@
 # Aplasta Ciudad
 
-Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientras el ejército intenta detenerte. Juego de arcade en 3D con gráficos estilo PlayStation 1, hecho con JavaScript y three.js, que se juega en el navegador con teclado, pantalla táctil o control.
+Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientras el ejército intenta detenerte. Juego de arcade en 3D que se ve como una acuarela pintada a mano, hecho con JavaScript y three.js, que se juega en el navegador con teclado, pantalla táctil o control.
 
 **Jugar:** https://andres-dlt.github.io/aplasta-ciudad/
 
@@ -70,9 +70,11 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 
 ## Cómo está hecho
 
-- **Todo se dibuja en código.** No hay imágenes ni modelos externos: la ciudad, el monstruo y los vehículos son bloques con materiales procedurales, la fuente es de píxeles y el sonido y la música se sintetizan con Web Audio.
-- **Efectos como en PS1:** fuego, explosiones, humo, polvo, chispas y agua son sprites de 16×16 de un atlas que se dibuja en código al arrancar, en dos grupos: uno con tramado y otro aditivo. Hasta ocho luces (incendios, el aliento, explosiones) iluminan la ciudad por vértice.
-- **El look PS1** vive en un shader propio (`ps1.js`): vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4, luz plana por vértice y niebla densa. El render se escala por números enteros, sin suavizar.
+- **Todo se dibuja en código.** No hay imágenes ni modelos externos: la ciudad, el monstruo y los vehículos son bloques con materiales procedurales, y el sonido y la música se sintetizan con Web Audio. Las únicas piezas de fuera son dos tipografías libres en `fonts/` (Patrick Hand, OFL, y Permanent Marker, Apache 2.0) para los textos a mano.
+- **El look de acuarela** (`style.js`): luz por píxel con sombras del sol pintadas en azul y violeta, colores que varían como pigmento, y una última pasada sobre toda la imagen que ondula un poco los bordes, junta el color en el borde de cada mancha, deja ver el papel y traza líneas a lápiz. Se dibuja a la resolución de la pantalla (hasta 1920×1080) y, si el aparato no alcanza, baja sola la resolución para seguir fluido.
+- **Menús y textos pintados** (`paint-ui.js`): papel con bordes de tinta y letra a mano, también a resolución completa.
+- **El look PS1 original** sigue disponible con `?style=ps1`: vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4 y fuente de píxeles. Hay más estilos de prueba en `style.js` (`?style=toon`, `voxel`, `lowpoly`, `cine`, `toy`, `comic`, `synth`, `film`, `pastel`).
+- **Efectos:** fuego, explosiones, humo, polvo, chispas y agua son sprites de un atlas que se dibuja en código al arrancar. Hasta ocho luces (incendios, el aliento, explosiones) iluminan la ciudad.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
 - **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia.
@@ -89,7 +91,9 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |
 | `menu.js` | los menús: título, listas de modos y monstruos, ajustes, pausa y fin de ronda, con teclado, control, mouse y tacto |
-| `ps1.js` | shader y materiales del look PS1, luces y cielo |
+| `ps1.js` | shaders y materiales de todos los estilos, luces y cielo |
+| `style.js` | los estilos: acuarela (el de siempre) y los demás, sombras, resolución y la pasada final sobre la imagen |
+| `paint-ui.js` | menús y textos pintados del estilo acuarela |
 | `fx.js` | atlas de sprites, partículas, luces de los incendios y efectos |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |
 | `monsters.js` | los siete monstruos jugables: modelos, valores y animaciones propias |

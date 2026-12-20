@@ -401,6 +401,11 @@ void main() {
     winE *= step(0.55, hash21(q + seed * 3.3));
   }
 #endif
+#if STYLE == 7
+  // watercolour: the pigment pools unevenly, so every wash varies a little across the world
+  if (m < 6.5 || (m > 7.5 && m < 8.5)) col *= 0.88 + 0.24 * vnoise(vWorld.xz * 0.16 + vec2(vWorld.y * 0.21, seed * 7.0));
+  if (m > 7.5 && m < 8.5) col = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.78);   // the monster in a softer pigment
+#endif
 #if STYLE == 10
   col = mix(col, vec3(1.0, 0.98, 0.97), 0.30);   // pastel: every colour washed with white
   winE *= 0.25;
@@ -464,6 +469,10 @@ void main() {
 #if STYLE == 10
   lit = mix(lit, lit * vec3(0.86, 0.84, 1.08), (1.0 - sh) * step(0.0, ndl - 0.01));   // lavender shadows
 #endif
+#if STYLE == 7
+  // watercolour shadows are painted in blue and violet, never grey
+  lit = mix(lit, lit * vec3(0.80, 0.86, 1.14), clamp((1.0 - sh) * step(0.0, ndl - 0.01) + (1.0 - ndl) * 0.45, 0.0, 1.0));
+#endif
 #endif
   lit = mix(lit, winC, winE);
 #if STYLE == 4
@@ -484,7 +493,11 @@ void main() {
   if (vBurn > 0.01) {
     // burning wood: charred, with texels that glow and flicker like embers
     float fl = 0.5 + 0.5 * sin(uTime * 13.0 + seed * 40.0);
+#if STYLE == 0
     float ember = step(0.55, hash21(q + vec2(floor(uTime * 7.0 + seed * 9.0), seed * 31.0)));
+#else
+    float ember = smoothstep(0.42, 0.72, vnoise(tx * 0.6 + vec2(uTime * 2.3, seed * 31.0 - uTime * 1.7)));   // glowing patches that drift
+#endif
     vec3 fire = mix(vec3(0.85, 0.22, 0.05), vec3(1.0, 0.78, 0.22), fl);
     lit = mix(lit * 0.30, fire, clamp(vBurn, 0.0, 1.0) * (0.30 + 0.70 * ember));
   }

@@ -315,7 +315,7 @@ function drawHud2() {
   }
   if (HX.banner) {
     const b = HX.banner, a = clamp(b.t / 0.4, 0, 1);
-    g.globalAlpha = a; box5(g, 0, 60, RW, 16, 'rgba(8,4,16,0.66)'); text5(g, b.text, RW / 2, 65, b.color, { align: 'center' }); g.globalAlpha = 1;
+    g.globalAlpha = a; box5(g, 0, 60, RW, 16, veil(0.66)); text5(g, b.text, RW / 2, 65, b.color, { align: 'center' }); g.globalAlpha = 1;
   }
 }
 

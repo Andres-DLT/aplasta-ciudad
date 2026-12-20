@@ -13,10 +13,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Aplasta Ciudad">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Aplasta Ciudad: juego de arcade 3D en el navegador. Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos, con gráficos estilo PlayStation 1. Se juega con teclado, control o en el teléfono.">
+<meta name="description" content="Aplasta Ciudad: juego de arcade 3D en el navegador. Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos, pintado como una acuarela. Se juega con teclado, control o en el teléfono.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Aplasta Ciudad">
-<meta property="og:description" content="Aplasta Ciudad: juego de arcade 3D en el navegador. Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos, con gráficos estilo PlayStation 1. Se juega con teclado, control o en el teléfono.">
+<meta property="og:description" content="Aplasta Ciudad: juego de arcade 3D en el navegador. Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos, pintado como una acuarela. Se juega con teclado, control o en el teléfono.">
 <meta property="og:url" content="https://andres-dlt.github.io/aplasta-ciudad/">
 <meta property="og:image" content="https://andres-dlt.github.io/aplasta-ciudad/docs/og.png">
 <meta property="og:image:width" content="1200">
@@ -62,8 +62,21 @@
   }
   #stage.k1::after { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(0,0,0,0.32) 100%); }
   /* the styles that draw at the screen's own size: a smooth picture, no scanlines */
-  #stage.hires #game { image-rendering: auto; }
+  #stage.hires canvas { image-rendering: auto; }
   #stage.hires::after { background: none; }
+  /* the watercolour style: a sheet of paper on a painter's table, and paper buttons with ink */
+  body.paint { background: radial-gradient(ellipse 80% 70% at 50% 45%, #efe4cf 0%, #e2d2b6 60%, #cdb894 100%); }
+  body.paint::before { display: none; }
+  body.paint #stage { background: #f2e9d6; box-shadow: 0 0 0 6px #f6efe0, 0 0 0 7px rgba(80,55,35,0.35), 0 14px 40px rgba(70,45,25,0.35); }
+  body.paint #tlist button, body.paint #touch button { color: #33261c; background: rgba(246,239,224,0.94); border: 1.5px solid rgba(51,38,28,0.75); box-shadow: 0 2px 0 rgba(51,38,28,0.35); font-family: "Patrick Hand", "Comic Sans MS", cursive; }
+  body.paint #tlist button.big, body.paint #touch button.on, body.paint #touch button:active { background: rgba(236,206,160,0.96); color: #6e3a08; box-shadow: inset 0 0 0 1.5px #8a4e0c, 0 1px 0 rgba(51,38,28,0.35); }
+  body.paint #tlist { font: 19px/1 "Patrick Hand", "Comic Sans MS", cursive; letter-spacing: 0.02em; }
+  body.paint #tlist button b, body.paint #tlist button.ar { color: #8a4e0c; }
+  body.paint #tlist .h { color: #b84a1a; font-size: 15px; }
+  body.paint #tlist small { color: #6f604f; font-size: 15px; }
+  body.paint #tlist button.on { border-color: #8a4e0c; border-width: 2px; }
+  body.paint #stick { background: radial-gradient(circle, rgba(246,239,224,0.55) 0 55%, rgba(246,239,224,0.8) 56% 100%); border: 1.5px solid rgba(51,38,28,0.7); box-shadow: none; }
+  body.paint #knob { background: #e9d9bb; border: 1.5px solid rgba(51,38,28,0.8); box-shadow: inset 0 -3px 0 rgba(120,90,60,0.35); }
 </style>
 </head>
 <body>
@@ -85,6 +98,7 @@
 <script src="players.js"></script>
 <script src="menu.js"></script>
 <script src="game.js"></script>
+<script src="paint-ui.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
 <script>
@@ -144,7 +158,7 @@ function fit() { // whole-number scale when it nearly fills the window (sharp, e
   styleResize(sw, sh);
 }
 addEventListener('resize', fit); fit();
-function hudClear() { hud.clearRect(0, 0, W, H); }
+function hudClear() { hud.setTransform(VK, 0, 0, VK, 0, 0); hud.clearRect(0, 0, W, H); }   // the HUD draws in 384 x 216 units at any size
 
 // ---- Input: keys by position (event.code), OS key repeat ignored ------------------------
 const down = new Set(), hit = new Set();

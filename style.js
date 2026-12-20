@@ -62,12 +62,12 @@ const STYLES = {
   },
   // watercolour: soft painted washes that wobble and bleed, on paper, with a pencil-brown line
   paint: {
-    id: 7, name: 'ACUARELA', hiRes: true, detail: 0.30, pattern: 0.35, glowK: 0.35, shadow: 1, shadowSoft: 2,
+    id: 7, name: 'ACUARELA', hiRes: true, ui: 'paint', detail: 0.15, pattern: 0.35, glowK: 0.35, shadow: 1, shadowSoft: 2,
     tod: {
       A: { sun: [1.05, 0.92, 0.78], amb: [0.62, 0.60, 0.66], hor: [0.98, 0.88, 0.76], mid: [0.72, 0.80, 0.90], top: [0.48, 0.62, 0.84], dir: [0.65, 0.60, -0.30], near: 90, far: 320 },
       B: { sun: [0.50, 0.50, 0.80], amb: [0.30, 0.30, 0.46], hor: [0.75, 0.55, 0.55], mid: [0.40, 0.36, 0.55], top: [0.16, 0.16, 0.34], dir: [-0.40, 0.62, -0.30], near: 80, far: 280 },
     },
-    post: { outline: 1, outlineCol: [0.30, 0.20, 0.14], outlineThr: 0.04, outlineK: 1.0, outlineA: 0.55, bloom: 0, bloomThr: -1, wobble: 1, bleed: 0.35, paper: 2, poster: 9, sat: 0.85, contrast: 0.95, vignette: 0.10, grain: 0, rain: 0, lift: [0.05, 0.04, 0.02], gain: [0.98, 0.97, 0.94] },
+    post: { outline: 1, outlineCol: [0.32, 0.22, 0.15], outlineThr: 0.04, outlineK: 0.9, outlineA: 0.5, pencil: 1, bloom: 0, bloomThr: -1, wobble: 1, bleed: 0.28, paper: 2, poster: 8, posterMix: 0.35, pool: 1, mottle: 1, sat: 1.05, contrast: 0.98, vignette: 0.08, grain: 0, rain: 0, lift: [0.035, 0.03, 0.015], gain: [1.0, 0.99, 0.96] },
   },
   // neon retro: a violet night, a striped sun on the horizon, glowing grid streets and outlines
   synth: {
@@ -97,7 +97,7 @@ const STYLES = {
     post: { outline: 0, bloom: 0.15, bloomThr: 0.9, sat: 0.95, contrast: 0.95, vignette: 0.08, grain: 0, rain: 0, lift: [0.04, 0.03, 0.05], gain: [1.0, 1.0, 1.0] },
   },
 };
-const STYLE = STYLES[window.FORCE_STYLE] || STYLES[new URLSearchParams(location.search).get('style')] || STYLES.ps1;   // FORCE_STYLE: a page that sets its own
+const STYLE = STYLES[window.FORCE_STYLE] || STYLES[new URLSearchParams(location.search).get('style')] || STYLES.paint;   // FORCE_STYLE: a page that sets its own
 const HIRES = !!STYLE.hiRes;
 
 // ---- shadows: the scene's depth seen from the sun, read back by the world shader -------------------------
@@ -194,6 +194,10 @@ uniform float uBleed;
 uniform float uPaper;
 uniform float uPoster;
 uniform float uFilm;
+uniform float uPool;
+uniform float uMottle;
+uniform float uPencil;
+uniform float uPosterMix;
 varying vec2 vUv;
 float lin(float d) { return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -216,10 +220,23 @@ vec3 blur9(vec2 uv) {
 void main() {
   vec2 uv = vUv;
   if (uWobble > 0.0) {   // a painted picture: the edges wander a little
-    uv += (vec2(vn(vUv * 38.0), vn(vUv * 38.0 + 17.3)) - 0.5) * 0.006 * uWobble;
+    vec2 a = vUv * vec2(1.0, 0.5625);
+    uv += ((vec2(vn(a * 14.0), vn(a * 14.0 + 17.3)) - 0.5) * 0.0032 + (vec2(vn(a * 48.0 + 5.1), vn(a * 48.0 + 9.7)) - 0.5) * 0.0012) * uWobble;
   }
   vec3 c = texture2D(uTex, uv).rgb;
   if (uBleed > 0.0) c = mix(c, blur9(uv), uBleed);
+  if (uPool > 0.0) {     // the pigment gathers at the edge of each wash, a darker rim
+    vec2 o = uTexel * 1.6;
+    float l0 = dot(c, vec3(0.33));
+    float gx = dot(texture2D(uTex, uv + vec2(o.x, 0.0)).rgb - texture2D(uTex, uv - vec2(o.x, 0.0)).rgb, vec3(0.33));
+    float gy = dot(texture2D(uTex, uv + vec2(0.0, o.y)).rgb - texture2D(uTex, uv - vec2(0.0, o.y)).rgb, vec3(0.33));
+    float e = smoothstep(0.05, 0.25, length(vec2(gx, gy)));
+    c *= 1.0 - e * 0.22 * uPool * (0.6 + 0.4 * l0);
+  }
+  if (uMottle > 0.0) {   // and settles unevenly into the paper
+    vec2 a = vUv * vec2(1.0, 0.5625);
+    c *= 0.93 + 0.10 * (vn(a * 9.0) * 0.6 + vn(a * 31.0 + 3.3) * 0.4) * uMottle;
+  }
   if (uTilt > 0.0) {     // a miniature: sharp across the middle, blurred above and below
     float m = smoothstep(0.10, 0.36, abs(vUv.y - 0.46));
     c = mix(c, blur9(vUv), m * uTilt);
@@ -235,6 +252,7 @@ void main() {
     float gap = max(max(abs(dl - d0), abs(dr - d0)), max(abs(du - d0), abs(dd - d0))) / d0;
     float e = max(smoothstep(uOutlineThr, uOutlineThr * 2.0, lap), smoothstep(0.06, 0.12, gap));
     e *= 1.0 - smoothstep(150.0, 320.0, d0);
+    if (uPencil > 0.0) e *= 0.35 + 0.65 * smoothstep(0.25, 0.65, vn(vUv / uTexel * 0.06));   // a pencil line, pressed harder in places
     c = mix(c, uOutlineCol, e * uOutlineA);
   }
   if (uBloomK > 0.0) {
@@ -269,11 +287,14 @@ void main() {
       c += vec3(0.60, 0.68, 0.82) * s * (0.22 - fk * 0.08) * uRain;
     }
   }
-  if (uPoster > 0.0) c = floor(c * uPoster + 0.5) / uPoster;
+  if (uPoster > 0.0) c = mix(c, floor(c * uPoster + 0.5) / uPoster, uPosterMix);
   if (uPaper > 0.0) {    // paper: a warm tint and a soft grain in the light parts
     float pg = vn(vUv / uTexel * 0.35) * 0.6 + vn(vUv / uTexel * 0.06) * 0.4;
     vec3 paper = vec3(0.99, 0.96, 0.88) * (0.94 + 0.06 * pg);
+    float fine = vn(vUv / uTexel * 0.9);
+    if (uPaper > 1.5) paper *= 0.95 + 0.05 * fine;   // the tooth of cold-pressed paper
     c = mix(c * paper, paper, uPaper > 1.5 ? 0.10 : 0.04);
+    if (uPaper > 1.5) c = 1.0 - (1.0 - c) * 0.93;   // watercolour is see-through: the paper lifts every colour
   }
   c = c * uGain + uLift;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -316,6 +337,7 @@ function postSetup(w, h) {
         uNear: { value: 0.5 }, uFar: { value: 520 },
         uOutlineA: { value: P.outlineA === undefined ? 0.9 : P.outlineA }, uTilt: { value: P.tilt || 0 }, uWobble: { value: P.wobble || 0 },
         uBleed: { value: P.bleed || 0 }, uPaper: { value: P.paper || 0 }, uPoster: { value: P.poster || 0 }, uFilm: { value: P.film || 0 },
+        uPool: { value: P.pool || 0 }, uMottle: { value: P.mottle || 0 }, uPencil: { value: P.pencil || 0 }, uPosterMix: { value: P.posterMix === undefined ? 1 : P.posterMix },
       },
       vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false });
     POST.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.final);
@@ -341,17 +363,21 @@ function postSetup(w, h) {
 // The PS1 style draws 384 x 216 pixels and lets CSS scale them up; the others draw as many pixels as the
 // screen shows (capped, so a phone stays fast), and the HUD canvas keeps its own size on top.
 let VW = 384, VH = 216, VK = 1;   // the size of the 3D picture, and how many of its pixels make one HUD pixel
+let QUALITY = 1, lastCss = [384, 216];   // QUALITY drops on its own when frames come slowly (styleEnd)
 function styleResize(cssW, cssH) {
   if (!renderer || !HIRES) return;
-  const coarse = matchMedia('(pointer: coarse)').matches;   // a phone or tablet: fewer pixels, so it stays fast
-  const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+  lastCss = [cssW, cssH];
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * QUALITY;
   let w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
   const cap = Math.min(1, 1920 / w, 1080 / h);
   w = Math.max(RW, Math.round(w * cap)); h = Math.max(RH, Math.round(w * RH / RW));
   if (w === VW && h === VH) return;
   VW = w; VH = h; VK = VW / RW;
   renderer.setSize(VW, VH, false);
+  hudCanvas.width = VW; hudCanvas.height = VH;   // the HUD as sharp as the picture
+  hud.imageSmoothingEnabled = true;
 }
+if (STYLE.ui) document.body.classList.add(STYLE.ui);
 // The 3D canvas is drawn into the post target (when the style has one), then finished on screen.
 function styleBegin() {
   if (!HIRES || !renderer) return;
@@ -359,8 +385,21 @@ function styleBegin() {
   renderer.setRenderTarget(POST.rt);
   renderer.clear();
 }
+// Watch how long frames take: if the device can't keep up, draw fewer pixels (down to half), once every few seconds.
+const PERF = { last: 0, avg: 16, n: 0 };
+function watchFrames() {
+  const now = performance.now(), dt = now - PERF.last;
+  PERF.last = now;
+  if (dt > 200 || document.hidden) return;   // a pause or a hidden tab says nothing about speed
+  PERF.avg += (dt - PERF.avg) * 0.05;
+  if (++PERF.n > 150 && PERF.avg > 24 && QUALITY > 0.5) {
+    QUALITY = Math.max(0.5, QUALITY * 0.8); PERF.n = 0; PERF.avg = 16;
+    VW = 0; styleResize(lastCss[0], lastCss[1]);
+  }
+}
 function styleEnd(cam) {
   if (!HIRES || !renderer) return;
+  if (!MANUAL) watchFrames();
   const P = STYLE.post;
   if (cam) { POST.final.uniforms.uNear.value = cam.near; POST.final.uniforms.uFar.value = cam.far; }
   if (P.bloom > 0 || P.tilt || P.bleed) {
@@ -389,3 +428,6 @@ function styleViewportReset() {
   if (t) { t.viewport.set(0, 0, t.width, t.height); t.scissor.set(0, 0, t.width, t.height); t.scissorTest = false; }
   renderer.setScissorTest(false); renderer.setViewport(0, 0, VW, VH);
 }
+
+// The colour behind a menu or a banner: the PS1 style darkens the picture, the painted one lays paper over it.
+function veil(a) { return STYLE.ui === 'paint' ? 'rgba(242,233,214,' + (a * 0.85).toFixed(3) + ')' : 'rgba(8,4,16,' + a + ')'; }

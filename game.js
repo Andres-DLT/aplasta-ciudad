@@ -896,20 +896,20 @@ const FX = {
 function bandsOf(c) { return c === COL.yellow ? FX.gold : c === COL.red ? FX.red : c === COL.orange ? FX.fire : ['#ffffff', c, c]; }
 function topShade(h, a) { // a dark band fading down from the top edge, so titles read over the sky
   const gr = hud.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, 'rgba(8,4,16,' + a + ')'); gr.addColorStop(1, 'rgba(8,4,16,0)');
+  gr.addColorStop(0, veil(a)); gr.addColorStop(1, veil(0));
   hud.fillStyle = gr; hud.fillRect(0, 0, RW, h);
 }
 // ?poster=1: no HUD, only the title over the picture, for a clean image of the game (the link's preview)
 function posterMode() { return params.get('poster') === '1'; }
 function drawTitleWord(g, y) { // each letter drops in, then the title bobs as if it floated on the sea
-  const full = 'APLASTA CIUDAD', x0 = Math.floor((RW - textW(full, 4)) / 2);
+  const full = 'APLASTA CIUDAD', x0 = Math.floor((RW - textW(full, 4, true)) / 2);   // true: measured in the title lettering
   const word = (w, x, bands, i0) => {
     for (let i = 0; i < w.length; i++) {
       const k = i0 + i, d = clamp((uiT - 0.1 - k * 0.06) / 0.5, 0, 1);
-      textFx(g, w[i], x + i * 24, y + Math.round(-60 * (1 - ease3(d)) + Math.sin(uiT * 2.6 + k * 0.6) * 1.4 * d), bands, { scale: 4, outline: '#2a0610' });
+      textFx(g, w[i], x + (STYLE.ui ? textW(w.slice(0, i), 4, true) : i * 24), y + Math.round(-60 * (1 - ease3(d)) + Math.sin(uiT * 2.6 + k * 0.6) * 1.4 * d), bands, { scale: 4, outline: '#2a0610' });
     }
   };
-  word('APLASTA', x0, FX.fire, 0); word('CIUDAD', x0 + textW('APLASTA ', 4), FX.gold, 7);
+  word('APLASTA', x0, FX.fire, 0); word('CIUDAD', x0 + textW('APLASTA ', 4, true), FX.gold, 7);
 }
 function drawPlayHud() {
   const g = hud, st = state, m = M;
@@ -972,7 +972,7 @@ function drawPlayHud() {
     const b = HX.banner, a = clamp(b.t / 0.4, 0, 1), off = Math.round((1 - ease3((b.max - b.t) / 0.22)) * -RW); // it slides in
     g.globalAlpha = a;
     const sc = b.text.length > 24 ? 1 : 2, bh = sc * 7 + 10, by = 52;
-    box5(g, off, by, RW, bh, 'rgba(8,4,16,0.66)');
+    box5(g, off, by, RW, bh, veil(0.66));
     g.fillStyle = b.color; g.fillRect(off, by, RW, 1); g.fillRect(off, by + bh - 1, RW, 1);
     if (sc === 2) textFx(g, b.text, RW / 2 + off, by + 5, bandsOf(b.color), { scale: 2, align: 'center' });
     else text5(g, b.text, RW / 2 + off, by + 5, b.color, { align: 'center' });
@@ -1005,7 +1005,7 @@ function drawPlayHud() {
   if (left < 15 && !st.ending && !(BOSS.on && !BOSS.dead)) { g.fillStyle = 'rgba(255,40,20,0.35)'; if (Math.floor(uiT * 3) % 2) { g.fillRect(0, 0, RW, 1); g.fillRect(0, RH - 1, RW, 1); } }
   if (st.ending === 'win' && scene === 'play') textFx(g, inCamp() ? '¡NIVEL SUPERADO!' : '¡CIUDAD ARRASADA!', RW / 2, 90, FX.gold, { scale: 3, align: 'center' });
 }
-function dimAll(a) { hud.fillStyle = 'rgba(8,4,16,' + a + ')'; hud.fillRect(0, 0, RW, RH); }
+function dimAll(a) { hud.fillStyle = veil(a); hud.fillRect(0, 0, RW, RH); }
 function guideRows() { // the controls for what the player is using, in two columns
   const sp = MK();
   if (inputMode === 'pad') return [[['STICK', 'CAMINAR'], ['STICK DER.', 'CÁMARA'], ['A', 'GOLPE'], ['B', 'PISOTÓN'], ['X / RT', sp.spName], ['LB / LT', 'RAYO']],
@@ -1076,7 +1076,7 @@ function drawMonsterPreview(x, y, w, h) {
   PREV.cam.aspect = w / h; PREV.cam.updateProjectionMatrix();
   PREV.cam.position.set(0, it.cy + it.h * 0.55, d); PREV.cam.lookAt(0, it.cy * 0.9, 0); PREV.cam.updateMatrixWorld(true);
   styleViewport(x, RH - y - h, w, h);
-  renderer.setClearColor(nightStart ? 0x0a0818 : 0x2a1030, 1);
+  renderer.setClearColor(STYLE.ui === 'paint' ? (nightStart ? 0x9a92a8 : 0xe8dcc4) : nightStart ? 0x0a0818 : 0x2a1030, 1);
   const sh = SHARED.uShadowOn.value; SHARED.uShadowOn.value = 0;   // the world's shadows don't reach this little stage
   renderer.render(PREV.scene, PREV.cam);
   SHARED.uShadowOn.value = sh;
@@ -1101,10 +1101,10 @@ function drawMonsterCard(g, y) {
 }
 function drawTitleHud() { // the title: the name on top, the menu on the left, what the round will be on the right (menu.js)
   const g = hud;
-  g.fillStyle = 'rgba(8,4,16,0.16)'; g.fillRect(0, 0, RW, RH);
+  g.fillStyle = veil(0.16); g.fillRect(0, 0, RW, RH);
   topShade(80, 0.8);
   if (posterMode()) { drawTitleWord(g, 9); return; }
-  const gr = g.createLinearGradient(0, 30, 0, RH); gr.addColorStop(0, 'rgba(8,4,16,0)'); gr.addColorStop(0.4, 'rgba(8,4,16,0.5)'); gr.addColorStop(1, 'rgba(8,4,16,0.8)');
+  const gr = g.createLinearGradient(0, 30, 0, RH); gr.addColorStop(0, veil(0)); gr.addColorStop(0.4, veil(0.5)); gr.addColorStop(1, veil(0.8));
   g.fillStyle = gr; g.fillRect(0, 30, RW, RH - 30);
   drawTitleWord(g, 6);
   if (UI.scr === 'controls' || UI.scr === 'records') {
@@ -1124,7 +1124,7 @@ function drawTitleHud() { // the title: the name on top, the menu on the left, w
 }
 function drawPauseHud() {
   dimAll(0.7);
-  hud.fillStyle = 'rgba(8,4,16,0.8)'; hud.fillRect(0, 0, RW, PY);
+  hud.fillStyle = veil(0.8); hud.fillRect(0, 0, RW, PY);
   textFx(hud, 'PAUSA', RW / 2, 8, FX.white, { scale: 4, align: 'center' });
   panel5(hud, LX - 4, PY - 2, LW + 8, RH - PY - 2);
   menuDraw(hud);

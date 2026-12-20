@@ -33,16 +33,17 @@ function _vn(x, y, s) {
 }
 function _fbm(x, y, s) { return _vn(x, y, s) * 0.55 + _vn(x * 2.1, y * 2.1, s + 7) * 0.3 + _vn(x * 4.3, y * 4.3, s + 13) * 0.15; }
 function makeAtlas() {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
-  const g = cv.getContext('2d'), img = g.createImageData(128, 128), D = img.data;
+  const C = HIRES ? 48 : 16, A = C * 8;   // the smooth styles draw each sprite with more pixels
+  const cv = document.createElement('canvas'); cv.width = A; cv.height = A;
+  const g = cv.getContext('2d'), img = g.createImageData(A, A), D = img.data;
   const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
   // fn(u, v): u and v run from -1 to 1 across the sprite, v up; it returns [value, coverage] or null
   const cell = (ci, fn) => {
-    const ox = (ci % 8) * 16, oy = Math.floor(ci / 8) * 16;
-    for (let py = 0; py < 16; py++) for (let px = 0; px < 16; px++) {
-      const u = (px + 0.5) / 8 - 1, v = 1 - (py + 0.5) / 8;
+    const ox = (ci % 8) * C, oy = Math.floor(ci / 8) * C, hc = C / 2;
+    for (let py = 0; py < C; py++) for (let px = 0; px < C; px++) {
+      const u = (px + 0.5) / hc - 1, v = 1 - (py + 0.5) / hc;
       const r = fn(u, v) || [0, 0];
-      const o = ((oy + py) * 128 + ox + px) * 4, val = Math.round(cl(r[0], 0, 1) * 255);
+      const o = ((oy + py) * A + ox + px) * 4, val = Math.round(cl(r[0], 0, 1) * 255);
       D[o] = val; D[o + 1] = val; D[o + 2] = val; D[o + 3] = Math.round(cl(r[1], 0, 1) * 255);
     }
   };
