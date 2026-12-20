@@ -42,6 +42,60 @@ const STYLES = {
     },
     post: { outline: 0, bloom: 0.95, bloomThr: 0.55, sat: 1.12, contrast: 1.18, vignette: 0.55, grain: 0.05, rain: 1.4, lift: [0.0, 0.02, 0.04], gain: [1.08, 1.0, 0.92] },
   },
+  // toy model: shiny plastic in bright daylight, the top and bottom of the picture out of focus like a miniature
+  toy: {
+    id: 5, name: 'MAQUETA', hiRes: true, detail: 0.12, pattern: 0.25, glowK: 0.35, shadow: 1, shadowSoft: 1.5,
+    tod: {
+      A: { sun: [1.10, 1.02, 0.92], amb: [0.55, 0.58, 0.68], hor: [0.80, 0.90, 1.00], mid: [0.55, 0.75, 0.98], top: [0.32, 0.55, 0.95], dir: [0.55, 0.78, -0.30], near: 140, far: 380 },
+      B: { sun: [0.50, 0.50, 0.85], amb: [0.28, 0.28, 0.46], hor: [0.80, 0.50, 0.45], mid: [0.40, 0.30, 0.60], top: [0.10, 0.10, 0.30], dir: [-0.40, 0.62, -0.30], near: 100, far: 300 },
+    },
+    post: { outline: 0, bloom: 0, bloomThr: -1, tilt: 1, sat: 1.35, contrast: 1.06, vignette: 0.15, grain: 0, rain: 0, lift: [0, 0, 0], gain: [1.02, 1.0, 0.98] },
+  },
+  // comic book: thick ink lines, flat colour, dots in the shade, on warm paper
+  comic: {
+    id: 6, name: 'CÓMIC', hiRes: true, detail: 0.08, pattern: 0.25, glowK: 0.5, shadow: 1, shadowSoft: 0,
+    tod: {
+      A: { sun: [1.05, 0.98, 0.85], amb: [0.62, 0.60, 0.66], hor: [0.98, 0.90, 0.70], mid: [0.55, 0.78, 0.95], top: [0.25, 0.55, 0.90], dir: [0.60, 0.72, -0.30], near: 120, far: 360 },
+      B: { sun: [0.55, 0.50, 0.80], amb: [0.32, 0.30, 0.48], hor: [0.95, 0.55, 0.40], mid: [0.45, 0.30, 0.55], top: [0.12, 0.12, 0.32], dir: [-0.40, 0.62, -0.30], near: 100, far: 300 },
+    },
+    post: { outline: 1, outlineCol: [0.06, 0.04, 0.06], outlineThr: 0.025, outlineK: 1.8, bloom: 0, bloomThr: 1, poster: 7, paper: 1, sat: 1.30, contrast: 1.12, vignette: 0.0, grain: 0, rain: 0, lift: [0, 0, 0], gain: [1.0, 0.98, 0.92] },
+  },
+  // watercolour: soft painted washes that wobble and bleed, on paper, with a pencil-brown line
+  paint: {
+    id: 7, name: 'ACUARELA', hiRes: true, detail: 0.30, pattern: 0.35, glowK: 0.35, shadow: 1, shadowSoft: 2,
+    tod: {
+      A: { sun: [1.05, 0.92, 0.78], amb: [0.62, 0.60, 0.66], hor: [0.98, 0.88, 0.76], mid: [0.72, 0.80, 0.90], top: [0.48, 0.62, 0.84], dir: [0.65, 0.60, -0.30], near: 90, far: 320 },
+      B: { sun: [0.50, 0.50, 0.80], amb: [0.30, 0.30, 0.46], hor: [0.75, 0.55, 0.55], mid: [0.40, 0.36, 0.55], top: [0.16, 0.16, 0.34], dir: [-0.40, 0.62, -0.30], near: 80, far: 280 },
+    },
+    post: { outline: 1, outlineCol: [0.30, 0.20, 0.14], outlineThr: 0.04, outlineK: 1.0, outlineA: 0.55, bloom: 0, bloomThr: -1, wobble: 1, bleed: 0.35, paper: 2, poster: 9, sat: 0.85, contrast: 0.95, vignette: 0.10, grain: 0, rain: 0, lift: [0.05, 0.04, 0.02], gain: [0.98, 0.97, 0.94] },
+  },
+  // neon retro: a violet night, a striped sun on the horizon, glowing grid streets and outlines
+  synth: {
+    id: 8, name: 'NEÓN RETRO', hiRes: true, detail: 0.3, pattern: 0.4, glowK: 0.3, shadow: 0, night: true,
+    tod: {
+      A: { sun: [0.55, 0.30, 0.70], amb: [0.30, 0.20, 0.42], hor: [0.95, 0.30, 0.55], mid: [0.40, 0.10, 0.45], top: [0.06, 0.02, 0.16], dir: [0.0, 0.25, -1.0], near: 70, far: 330 },
+      B: { sun: [0.45, 0.25, 0.65], amb: [0.24, 0.16, 0.36], hor: [0.80, 0.22, 0.48], mid: [0.32, 0.08, 0.38], top: [0.04, 0.01, 0.12], dir: [0.0, 0.25, -1.0], near: 60, far: 300 },
+    },
+    post: { outline: 1, outlineCol: [0.25, 0.95, 1.0], outlineThr: 0.035, outlineK: 1.0, bloom: 1.1, bloomThr: 0.45, sat: 1.25, contrast: 1.10, vignette: 0.35, grain: 0, rain: 0, lift: [0.02, 0.0, 0.04], gain: [1.0, 0.95, 1.05] },
+  },
+  // old monster film: black and white, scratched and flickering, with black bars
+  film: {
+    id: 9, name: 'PELÍCULA CLÁSICA', hiRes: true, detail: 0.5, pattern: 0.6, glowK: 0.4, shadow: 1, shadowSoft: 1,
+    tod: {
+      A: { sun: [1.10, 1.05, 1.0], amb: [0.45, 0.45, 0.48], hor: [0.78, 0.78, 0.80], mid: [0.62, 0.64, 0.68], top: [0.42, 0.44, 0.48], dir: [0.55, 0.62, -0.45], near: 60, far: 260 },
+      B: { sun: [0.55, 0.55, 0.62], amb: [0.22, 0.22, 0.26], hor: [0.35, 0.35, 0.38], mid: [0.20, 0.20, 0.24], top: [0.08, 0.08, 0.10], dir: [-0.40, 0.62, -0.30], near: 50, far: 220 },
+    },
+    post: { outline: 0, bloom: 0.25, bloomThr: 0.85, film: 1, sat: 0.0, contrast: 1.35, vignette: 0.55, grain: 0.10, rain: 0, lift: [0.0, 0.0, 0.0], gain: [1.05, 1.02, 0.96] },
+  },
+  // pastel: no texture at all, soft colours washed with white, lavender shadows
+  pastel: {
+    id: 10, name: 'PASTEL', hiRes: true, detail: 0.0, pattern: 0.0, glowK: 0.3, shadow: 1, shadowSoft: 2.5,
+    tod: {
+      A: { sun: [1.00, 0.95, 0.90], amb: [0.72, 0.70, 0.80], hor: [1.00, 0.86, 0.86], mid: [0.82, 0.84, 0.96], top: [0.62, 0.72, 0.95], dir: [0.60, 0.65, -0.35], near: 110, far: 380 },
+      B: { sun: [0.50, 0.50, 0.80], amb: [0.36, 0.34, 0.52], hor: [0.80, 0.60, 0.70], mid: [0.48, 0.42, 0.66], top: [0.20, 0.20, 0.42], dir: [-0.40, 0.62, -0.30], near: 90, far: 300 },
+    },
+    post: { outline: 0, bloom: 0.15, bloomThr: 0.9, sat: 0.95, contrast: 0.95, vignette: 0.08, grain: 0, rain: 0, lift: [0.04, 0.03, 0.05], gain: [1.0, 1.0, 1.0] },
+  },
 };
 const STYLE = STYLES[new URLSearchParams(location.search).get('style')] || STYLES.ps1;
 const HIRES = !!STYLE.hiRes;
@@ -133,23 +187,55 @@ uniform vec3 uLift;
 uniform vec3 uGain;
 uniform float uNear;
 uniform float uFar;
+uniform float uOutlineA;
+uniform float uTilt;
+uniform float uWobble;
+uniform float uBleed;
+uniform float uPaper;
+uniform float uPoster;
+uniform float uFilm;
 varying vec2 vUv;
 float lin(float d) { return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec3 blur9(vec2 uv) {
+  vec3 b = texture2D(uBloom, uv).rgb * 0.24;
+  b += texture2D(uBloom, uv + uBTexel * vec2( 1.2,  0.0)).rgb * 0.12;
+  b += texture2D(uBloom, uv + uBTexel * vec2(-1.2,  0.0)).rgb * 0.12;
+  b += texture2D(uBloom, uv + uBTexel * vec2( 0.0,  1.2)).rgb * 0.12;
+  b += texture2D(uBloom, uv + uBTexel * vec2( 0.0, -1.2)).rgb * 0.12;
+  b += texture2D(uBloom, uv + uBTexel * vec2( 1.5,  1.5)).rgb * 0.07;
+  b += texture2D(uBloom, uv + uBTexel * vec2(-1.5,  1.5)).rgb * 0.07;
+  b += texture2D(uBloom, uv + uBTexel * vec2( 1.5, -1.5)).rgb * 0.07;
+  b += texture2D(uBloom, uv + uBTexel * vec2(-1.5, -1.5)).rgb * 0.07;
+  return b;
+}
 void main() {
-  vec3 c = texture2D(uTex, vUv).rgb;
+  vec2 uv = vUv;
+  if (uWobble > 0.0) {   // a painted picture: the edges wander a little
+    uv += (vec2(vn(vUv * 38.0), vn(vUv * 38.0 + 17.3)) - 0.5) * 0.006 * uWobble;
+  }
+  vec3 c = texture2D(uTex, uv).rgb;
+  if (uBleed > 0.0) c = mix(c, blur9(uv), uBleed);
+  if (uTilt > 0.0) {     // a miniature: sharp across the middle, blurred above and below
+    float m = smoothstep(0.10, 0.36, abs(vUv.y - 0.46));
+    c = mix(c, blur9(vUv), m * uTilt);
+  }
   if (uOutline > 0.5) {
     vec2 o = uTexel * uOutlineW;
-    float d0 = lin(texture2D(uDepth, vUv).r);
-    float dl = lin(texture2D(uDepth, vUv - vec2(o.x, 0.0)).r);
-    float dr = lin(texture2D(uDepth, vUv + vec2(o.x, 0.0)).r);
-    float du = lin(texture2D(uDepth, vUv + vec2(0.0, o.y)).r);
-    float dd = lin(texture2D(uDepth, vUv - vec2(0.0, o.y)).r);
+    float d0 = lin(texture2D(uDepth, uv).r);
+    float dl = lin(texture2D(uDepth, uv - vec2(o.x, 0.0)).r);
+    float dr = lin(texture2D(uDepth, uv + vec2(o.x, 0.0)).r);
+    float du = lin(texture2D(uDepth, uv + vec2(0.0, o.y)).r);
+    float dd = lin(texture2D(uDepth, uv - vec2(0.0, o.y)).r);
     float lap = abs(dl + dr + du + dd - 4.0 * d0) / d0;
     float gap = max(max(abs(dl - d0), abs(dr - d0)), max(abs(du - d0), abs(dd - d0))) / d0;
     float e = max(smoothstep(uOutlineThr, uOutlineThr * 2.0, lap), smoothstep(0.06, 0.12, gap));
     e *= 1.0 - smoothstep(150.0, 320.0, d0);
-    c = mix(c, uOutlineCol, e * 0.9);
+    c = mix(c, uOutlineCol, e * uOutlineA);
   }
   if (uBloomK > 0.0) {
     vec3 b = vec3(0.0);
@@ -183,12 +269,30 @@ void main() {
       c += vec3(0.60, 0.68, 0.82) * s * (0.22 - fk * 0.08) * uRain;
     }
   }
+  if (uPoster > 0.0) c = floor(c * uPoster + 0.5) / uPoster;
+  if (uPaper > 0.0) {    // paper: a warm tint and a soft grain in the light parts
+    float pg = vn(vUv / uTexel * 0.35) * 0.6 + vn(vUv / uTexel * 0.06) * 0.4;
+    vec3 paper = vec3(0.99, 0.96, 0.88) * (0.94 + 0.06 * pg);
+    c = mix(c * paper, paper, uPaper > 1.5 ? 0.10 : 0.04);
+  }
   c = c * uGain + uLift;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uSat);
   c = (c - 0.5) * uContrast + 0.5;
   vec2 v = vUv - 0.5;
   c *= 1.0 - uVignette * smoothstep(0.25, 0.75, length(v * vec2(1.0, 0.75)) * 1.2);
+  if (uFilm > 0.0) {     // old film: flicker, scratches, dust and black bars
+    float ft = floor(uTime * 18.0);
+    c *= 0.93 + 0.07 * h21(vec2(ft, 3.0));
+    for (int k = 0; k < 2; k++) {
+      float xk = h21(vec2(ft, float(k) * 7.0 + 1.0));
+      float on = step(0.55, h21(vec2(ft, float(k) + 11.0)));
+      c = mix(c, vec3(0.9), on * (1.0 - smoothstep(0.0, 0.0015, abs(vUv.x - xk))) * 0.6);
+    }
+    float dust = step(0.9985, h21(floor(vUv / uTexel / 3.0) + ft));
+    c = mix(c, vec3(0.05), dust);
+    if (vUv.y < 0.075 || vUv.y > 0.925) c = vec3(0.0);
+  }
   if (uGrain > 0.0) c += (h21(vUv * 913.0 + fract(uTime) * 71.0) - 0.5) * uGrain;
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
@@ -210,6 +314,8 @@ function postSetup(w, h) {
         uBloomK: { value: P.bloom }, uSat: { value: P.sat }, uContrast: { value: P.contrast }, uVignette: { value: P.vignette },
         uGrain: { value: P.grain }, uRain: { value: P.rain }, uLift: { value: new THREE.Vector3().fromArray(P.lift) }, uGain: { value: new THREE.Vector3().fromArray(P.gain) },
         uNear: { value: 0.5 }, uFar: { value: 520 },
+        uOutlineA: { value: P.outlineA === undefined ? 0.9 : P.outlineA }, uTilt: { value: P.tilt || 0 }, uWobble: { value: P.wobble || 0 },
+        uBleed: { value: P.bleed || 0 }, uPaper: { value: P.paper || 0 }, uPoster: { value: P.poster || 0 }, uFilm: { value: P.film || 0 },
       },
       vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false });
     POST.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.final);
@@ -226,7 +332,8 @@ function postSetup(w, h) {
   POST.small = new THREE.WebGLRenderTarget(sw, sh, { depthBuffer: false });
   POST.final.uniforms.uTexel.value.set(1 / w, 1 / h);
   POST.final.uniforms.uBTexel.value.set(1 / sw, 1 / sh);
-  POST.final.uniforms.uOutlineW.value = Math.max(1, h / 360);
+  POST.final.uniforms.uOutlineW.value = Math.max(1, h / 360) * (STYLE.post.outlineK || 1);
+  SHARED.uPxK.value = h / 720;
   POST.bright.uniforms.uTexel.value.set(1 / w, 1 / h);
 }
 
@@ -255,7 +362,7 @@ function styleEnd(cam) {
   if (!HIRES || !renderer) return;
   const P = STYLE.post;
   if (cam) { POST.final.uniforms.uNear.value = cam.near; POST.final.uniforms.uFar.value = cam.far; }
-  if (P.bloom > 0) {
+  if (P.bloom > 0 || P.tilt || P.bleed) {
     POST.quad.material = POST.bright;
     POST.bright.uniforms.uTex.value = POST.rt.texture;
     renderer.setRenderTarget(POST.small);

@@ -32,6 +32,7 @@ const SHARED = {
   uShadowOn: { value: 0 },
   uShadowTexel: { value: 1 / 2048 },
   uSoft: { value: STYLE.shadowSoft || 0 },
+  uPxK: { value: 1 },                               // picture pixels per 720p pixel, for patterns drawn on screen
   // up to eight point lights (fires, the breath, explosions), lighting each vertex: x, y, z, radius
   uPL: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 1)) },
   uPC: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, 0, 0)) },        // colour times strength
@@ -155,6 +156,7 @@ varying float vUp;
 varying vec3 vN;
 varying vec3 vPt;
 uniform float uDetail;
+uniform float uPxK;
 uniform float uPattern;
 uniform float uGlowK;
 uniform vec3 uAmbient;
@@ -384,6 +386,25 @@ void main() {
   }
   if (m > 4.5 && m < 5.5) col *= 0.55;
 #endif
+#if STYLE == 8
+  // neon retro: every surface dark violet, the streets a glowing grid, windows in pink and cyan
+  if (m > 7.5 && m < 8.5) col *= 0.55;   // the monster keeps its colour, a little dimmed
+  else col = mix(col * 0.20, vec3(dot(col, vec3(0.33))) * vec3(0.35, 0.22, 0.55), 0.55);
+  if (m > 4.5 && m < 6.5) {
+    vec2 gw = abs(fract(vWorld.xz / 4.0 + 0.5) - 0.5) * 4.0;
+    vec2 fw = fwidth(vWorld.xz) * 1.2;
+    float gl = 1.0 - smoothstep(0.0, 0.10 + max(fw.x, fw.y), min(gw.x, gw.y));
+    addC += mix(vec3(1.0, 0.20, 0.75), vec3(0.20, 0.85, 1.0), step(0.0, sin(vWorld.x * 0.02 + vWorld.z * 0.03))) * gl * 0.85;
+  }
+  if (winE > 0.0) {
+    winC = hash21(vec2(floor(seed * 9.0), 2.2)) < 0.5 ? vec3(0.25, 0.95, 1.0) : vec3(1.0, 0.30, 0.85);
+    winE *= step(0.55, hash21(q + seed * 3.3));
+  }
+#endif
+#if STYLE == 10
+  col = mix(col, vec3(1.0, 0.98, 0.97), 0.30);   // pastel: every colour washed with white
+  winE *= 0.25;
+#endif
   float bo = 1.0 - uBlackAmt * (1.0 - smoothstep(uBlack.z * 0.55, uBlack.z, distance(vWorld.xz, uBlack.xy)));
   winE *= bo;
   // a building losing its power: the windows flicker (-0.5), then stay dark (-1)
@@ -407,12 +428,42 @@ void main() {
 #elif STYLE == 4
   L = uAmbient * (0.7 + 0.5 * hemi) + uSun * ndl * 0.55;
   L = L * ao + vPt * 1.7;
+#elif STYLE == 6
+  float band = smoothstep(0.08, 0.12, ndl * sh);      // comic: lit or in shade, the shade filled with dots
+  L = uAmbient * (0.95 + 0.2 * hemi) + uSun * band * 0.7;
+  L = L * mix(1.0, ao, 0.4) + vPt;
+#elif STYLE == 8
+  L = uAmbient * (0.8 + 0.4 * hemi) + uSun * ndl * 0.45;
+  L = L * ao + vPt * 1.5;
+#elif STYLE == 10
+  L = uAmbient * (0.85 + 0.35 * hemi) + uSun * ndl * mix(0.35, 1.0, sh) * 0.75;
+  L = L * mix(0.75, 1.0, ao) + vPt;
 #else
   L = uAmbient * (0.62 + 0.5 * hemi) + uSun * ndl * sh;
   L = L * ao + vPt;
 #endif
   vec3 lit = col * min(L, vec3(2.0));
   lit = mix(lit, col, uGlow >= 0.9 ? uGlow : uGlow * uGlowK);
+#if STYLE == 5
+  {   // toy plastic: a sharp highlight and a pale rim
+    vec3 V = normalize(cameraPosition - vWorld);
+    vec3 Hh = normalize(uLightDir + V);
+    lit += uSun * pow(max(dot(nn, Hh), 0.0), 48.0) * 0.6 * sh;
+    lit += vec3(0.9, 0.95, 1.0) * pow(1.0 - max(dot(nn, V), 0.0), 3.0) * 0.10;
+  }
+#endif
+#if STYLE == 6
+  {   // halftone dots, bigger in the shade
+    vec2 sp = gl_FragCoord.xy / (4.5 * uPxK);
+    sp = vec2(sp.x + sp.y, sp.y - sp.x) * 0.7071;
+    float r = length(fract(sp) - 0.5);
+    float dotR = 0.52 * clamp((1.0 - band) * 0.85 + (1.0 - hemi) * 0.15, 0.0, 0.8);
+    lit *= mix(1.0, 0.45, (1.0 - smoothstep(dotR - 0.05, dotR + 0.05, r)) * step(0.02, dotR));
+  }
+#endif
+#if STYLE == 10
+  lit = mix(lit, lit * vec3(0.86, 0.84, 1.08), (1.0 - sh) * step(0.0, ndl - 0.01));   // lavender shadows
+#endif
 #endif
   lit = mix(lit, winC, winE);
 #if STYLE == 4
@@ -484,6 +535,16 @@ void main() {
 #if STYLE == 0
   float halo = floor((pow(sd, 7.0) * 0.32 + pow(sd, 60.0) * 0.35) * 8.0) / 8.0;
   c += uSun * (halo + step(0.9972, sd) * 1.1) * (1.0 - uNight);
+#elif STYLE == 8
+  {   // a big striped sun sinking behind the city
+    vec3 sdir = normalize(vec3(0.0, 0.10, -1.0));
+    float a = acos(clamp(dot(d, sdir), -1.0, 1.0));
+    float rel = (d.y - sdir.y) / 0.26;
+    float disk = 1.0 - smoothstep(0.255, 0.265, a);
+    float stripes = rel < 0.15 ? step(0.38 + rel * 0.9, fract(rel * 9.0 + 0.3)) : 1.0;
+    c = mix(c, mix(vec3(1.0, 0.25, 0.60), vec3(1.0, 0.88, 0.30), smoothstep(-0.9, 0.9, rel)), disk * stripes * step(0.0, d.y));
+    c += vec3(1.0, 0.3, 0.6) * pow(max(dot(d, sdir), 0.0), 8.0) * 0.35;
+  }
 #elif STYLE != 4
   float halo = pow(sd, 6.0) * 0.30 + pow(sd, 50.0) * 0.35;
   c += uSun * (halo + smoothstep(0.9955, 0.9972, sd) * 1.1) * (1.0 - uNight);
@@ -499,7 +560,11 @@ void main() {
   c += star * 0.9;
 #endif
   // clouds: one drifting layer, lit warm on the sun's side, dark and fire-lit from below at night
+#if STYLE == 8
+  if (false) {
+#else
   if (d.y > 0.0) {
+#endif
     vec2 cp = d.xz / (d.y + 0.10) * 1.4 + vec2(uTime * 0.010, uTime * 0.004);
 #if STYLE == 2
     cp = floor(cp * 7.0) / 7.0;          // blocks: square clouds
@@ -521,6 +586,10 @@ void main() {
     cc = mix(cc, vec3(1.0, 0.98, 0.95), 0.65 * (1.0 - uNight));
 #elif STYLE == 2
     cc = mix(cc, vec3(0.96, 0.97, 1.0), 0.75 * (1.0 - uNight * 0.8));
+#elif STYLE == 10 || STYLE == 5
+    cc = mix(cc, vec3(1.0, 0.99, 0.98), 0.7 * (1.0 - uNight));
+#elif STYLE == 9
+    cc = mix(cc, vec3(0.75), 0.5);
 #elif STYLE == 4
     cc = mix(vec3(0.05, 0.05, 0.08), uHorizon * 1.6, 1.0 - smoothstep(0.0, 0.30, d.y)) * (0.75 + 0.5 * n);
 #endif
