@@ -46,7 +46,8 @@ const PALETTES = {
 const PAL_ORDER = ['sol', 'mar', 'selva', 'lava', 'lila'];
 const THEME_KEY = 'aplasta-ciudad-colores';
 const THEME = { pal: 'sol', night: false };
-try { const t = JSON.parse(localStorage.getItem(THEME_KEY) || '{}'); if (PALETTES[t.pal]) THEME.pal = t.pal; THEME.night = !!t.night; } catch (e) { /* no storage */ }
+try { const t = JSON.parse(localStorage.getItem(THEME_KEY) || '{}'); if (PALETTES[t.pal]) THEME.pal = t.pal; } catch (e) { /* no storage */ }
+THEME.night = true;   // the menus and the scoreboard start dark, every time (AJUSTES › Modo noche turns them light for the visit)
 
 // what paint-ui.js draws with, refreshed by applyTheme()
 const PAINT = {};
