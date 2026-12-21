@@ -22,12 +22,7 @@ function toTitle() {
   reset(); scene = 'title'; UI.scr = 'main'; UI.pick = null; UI.from = []; UI.key = '';
   if (TV.on) { UI.from = [['main', null, 'friends'], ['friends', null, 'tele']]; UI.scr = 'tele'; }   // the TV goes back to its own lobby
 }
-const CITY_BACK = [];
-function otherCity(d) {
-  if (d < 0 && CITY_BACK.length) { cityNum = CITY_BACK.pop(); reset(); }
-  else { CITY_BACK.push(cityNum); if (CITY_BACK.length > 20) CITY_BACK.shift(); reset(true); }
-  sfx('ui_change');
-}
+function otherCity() { reset(true); sfx('ui_change'); }   // a random one, never the city on screen (index.html newCityNum)
 function setPlayerKind(i, kind) {
   PL.kinds[i] = kind; savePKinds(); monPickT = uiT;
   if (i === 0) monKind = kind;
@@ -118,33 +113,29 @@ function titleItems() {
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'JUGADOR ' + (i + 1), MON[PL.kinds[i]].tag, () => openScr('pick', { what: 'p' + i }), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => openScr('pick', { what: 'mon' }), d => cycleMonster(d));
   if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
-  if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', cityLabel(cityNum), askCityNum, otherCity);   // cities.js: the number box
+  if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', cityShort(cityNum), () => cycleCity(1), cycleCity);   // cities.js
   y = row(L, y, 'friends', 'CON AMIGOS', '', () => openScr('friends'), null, { more: true });
   if (typeof wrOn === 'function' && wrOn()) y = row(L, y, 'world', 'RÉCORDS MUNDIALES', '', () => wrOpen('list'), null, { more: true });   // records.js
   row(L, y, 'set', 'AJUSTES', '', () => openScr('set'), null, { more: true });   // CONTROLES is in AJUSTES: in play the keys show by themselves
   return L;
 }
-// CON AMIGOS: every way to play with someone else, each in one line
+// CON AMIGOS: the two ways to play with someone else. Together or VS is picked inside each one. A split screen with a
+// keyboard or two controllers is not a third way: the phones as controllers do the same with nothing to buy, and AirPlay
+// or a cable only decide which screen shows the picture.
 const FRIENDS = {
-  tele: ['TELE + CELULARES', 'ABRE EL JUEGO EN LA TELE (O EN LA COMPU CONECTADA A ELLA). CADA QUIEN ESCANEA EL CÓDIGO CON SU CELULAR Y LO USA DE CONTROL. SIN COMPRAR CONTROLES.'],
-  net: ['EN LÍNEA', 'CADA QUIEN JUEGA EN SU PROPIO CELULAR O COMPU, AUNQUE ESTÉN LEJOS. CREA UNA SALA Y MANDA EL LINK.'],
-  same: ['JUNTOS EN ESTA PANTALLA', 'DOS EN EL MISMO TECLADO O CON DOS CONTROLES, JUNTOS CONTRA LA CIUDAD, CON LA PANTALLA PARTIDA A LA MITAD.'],
-  vs: ['VS EN ESTA PANTALLA', 'DOS MONSTRUOS EN LA MISMA PANTALLA, CARA A CARA: GANA QUIEN GANE 2 RONDAS.'],
-  ctl: ['SOY EL CONTROL', 'SI LA TELE YA MUESTRA UN CÓDIGO, ESTE CELULAR SE VUELVE TU CONTROL.'],
+  net: ['SALA EN LÍNEA', 'CADA QUIEN EN SU CELULAR.'],
+  tele: ['CELULAR COMO CONTROL', 'EL JUEGO EN LA TELE Y TU CELULAR ES EL CONTROL. FUNCIONA CON AIRPLAY.'],
 };
 function friendsItems(L, y) {
-  L.push({ t: 'text', label: 'JUEGA CON ALGUIEN MÁS', x: LX, y, w: LW, h: 10 }); y += 12;
-  y = row(L, y, 'tele', 'TELE + CELULARES', '', () => { if (typeof needsNet === 'function' && needsNet()) return; teleOpen(); openScr('tele'); }, null, { more: true });   // instalar.js: offline, it says so
-  if (document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'SOY EL CONTROL', '', () => { location.href = 'c/'; }, null, { more: true });   // a phone: the TV already shows a code
-  y = row(L, y, 'net', 'EN LÍNEA', '', () => { if (typeof needsNet === 'function' && needsNet()) return; openScr('net'); }, null, { more: true });
-  y = row(L, y, 'same', 'JUNTOS EN ESTA PANTALLA', '', () => { setMode('coop'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
-  y = row(L, y, 'vs', 'VS EN ESTA PANTALLA', '', () => { setMode('vs'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
+  L.push({ t: 'text', label: '2 JUGADORES', x: LX, y, w: LW, h: 10 }); y += 12;
+  y = row(L, y, 'net', 'SALA EN LÍNEA', '', () => { if (typeof needsNet === 'function' && needsNet()) return; openScr('net'); }, null, { more: true });   // instalar.js: offline, it says so
+  y = row(L, y, 'tele', 'CELULAR COMO CONTROL', '', () => { if (typeof needsNet === 'function' && needsNet()) return; teleOpen(); openScr('tele'); }, null, { more: true });
   row(L, y + 2, 'back', 'VOLVER', '', goBack);
   return L;
 }
 function drawFriendsRight(g, x, y, w, h) {
-  const it = cur(), f = FRIENDS[it && it.id] || ['CON AMIGOS', 'ELIGE CÓMO QUIEREN JUGAR. TODO ES GRATIS Y SIN CUENTAS.'];
-  textFx(g, f[0], x + 6, y + 4, FX.gold, { scale: 2 });
+  const it = cur(), f = FRIENDS[it && it.id] || ['CON AMIGOS', ''];
+  textFx(g, f[0], x + 6, y + 4, FX.gold, { scale: textW(f[0], 2) > w - 40 ? 1 : 2 });
   let yy = y + 24;
   for (const s of wrap5(f[1], w - 12)) { text5(g, s, x + 6, yy, COL.white); yy += 9; }
 }

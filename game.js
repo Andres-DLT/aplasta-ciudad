@@ -962,14 +962,14 @@ function drawGuide(g, y) {
 }
 function drawTop(g, y, mark) { // the five best rounds as a small table
   const top = readTop();
-  text5(g, mode === 'daily' ? 'RETO DE HOY · ' + dayLabel() + ' · CIUDAD ' + cityNum : 'MEJORES PUNTAJES · ' + MODE_NAME[mode], RW / 2, y, COL.yellow, { align: 'center' });
+  text5(g, mode === 'daily' ? 'RETO DE HOY · ' + dayLabel() + ' · ' + cityLabel(cityNum) : 'MEJORES PUNTAJES · ' + MODE_NAME[mode], RW / 2, y, COL.yellow, { align: 'center' });
   for (let i = 0; i < 5; i++) {
     const r = top[i], yy = y + 11 + i * 10, c = i + 1 === mark ? COL.yellow : i === 0 ? COL.white : COL.gray;
     text5(g, String(i + 1), 30, yy, COL.orange);
     if (!r) { text5(g, '-', 120, yy, '#6a6080', { align: 'right' }); continue; }
     text5(g, String(r.s), 120, yy, c, { align: 'right' });
     text5(g, r.p + '%' + (r.w ? '*' : ''), 176, yy, c, { align: 'right' });
-    text5(g, 'CIUDAD ' + r.c, 186, yy, c);
+    if (r.c) text5(g, cityShort(r.c), 186, yy, c);
     if (r.m && MON[r.m]) text5(g, MON[r.m].tag, 252, yy, c);
     text5(g, String(r.d), 360, yy, c, { align: 'right' });
   }
@@ -1056,7 +1056,6 @@ function drawTitleHud() { // the title: the name on top, the menu on the left, w
       text5(g, 'GIRA EL TELÉFONO PARA VERLO EN GRANDE', RW / 2, 152, COL.gray, { align: 'center' });
     } else if (UI.scr === 'controls') {
       text5(g, 'CONTROLES', RW / 2, 48, COL.orange, { align: 'center' }); drawGuide(g, 64);
-      text5(g, 'DOS JUGADORES: J1 WASD + F G H T · J2 FLECHAS + K L O I', RW / 2, 152, COL.gray, { align: 'center' });
       text5(g, 'MENÚS: FLECHAS Y ENTER, CLIC O TOQUE · ESC VUELVE', RW / 2, 164, COL.gray, { align: 'center' });
     }
     else drawTop(g, 52, 0);
@@ -1104,7 +1103,7 @@ function drawOverHud() {
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
-    () => text5(hud, inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ' · ' + LV().name + ' · META: ' + goalPct() + '% Y EL JEFE' : MK().tag + ' · ' + MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% DE LA CIUDAD ' + cityNum, RW / 2, 146, COL.gray, { align: 'center' }),
+    () => text5(hud, inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ' · ' + LV().name + ' · META: ' + goalPct() + '% Y EL JEFE' : MK().tag + ' · ' + MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% · ' + cityLabel(cityNum), RW / 2, 146, COL.gray, { align: 'center' }),
   ]);
   if (typeof wrDrawEnd === 'function') wrDrawEnd(hud);   // records.js
   endButtons();
@@ -1126,7 +1125,7 @@ function drawResultsHud() {
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
-    () => text5(hud, HX.campDone ? 'PUNTOS DE TODA LA CAMPAÑA: ' + (HX.campTotal || 0) + '  ·  MEJOR: ' + camp.best : MK().tag + ' · VIDA QUE TE QUEDÓ: ' + Math.round(M.hp / maxHp() * 100) + '%  ·  CIUDAD ' + cityNum, RW / 2, 146, HX.campDone ? COL.yellow : COL.gray, { align: 'center' }),
+    () => text5(hud, HX.campDone ? 'PUNTOS DE TODA LA CAMPAÑA: ' + (HX.campTotal || 0) + '  ·  MEJOR: ' + camp.best : MK().tag + ' · VIDA QUE TE QUEDÓ: ' + Math.round(M.hp / maxHp() * 100) + '%  ·  ' + cityLabel(cityNum), RW / 2, 146, HX.campDone ? COL.yellow : COL.gray, { align: 'center' }),
   ]);
   if (typeof wrDrawEnd === 'function') wrDrawEnd(hud);   // records.js
   endButtons();

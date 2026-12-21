@@ -187,7 +187,14 @@ function act(f) { DUI.acts.push(f); return DUI.acts.length - 1; }
 function btn(cls, inner, f, more) { return '<button class="' + cls + '" data-a="' + act(f) + '"' + (more || '') + '>' + inner + '</button>'; }
 function bars(K) { return '<div class="stats">' + [[t('Vida', 'Health'), 'var(--green)'], [t('Fuerza', 'Strength'), 'var(--acc)'], [t('Velocidad', 'Speed'), 'var(--gold)']].map((r, i) => '<span>' + r[0] + '</span><span class="bar"><i style="width:' + K.stats[i] * 20 + '%;background:' + r[1] + '"></i></span>').join('') + '</div>'; }
 function tog(on) { return '<span class="tog' + (on ? ' on' : '') + '"><i></i></span>'; }
-function modeLine(m) { const ls = modeLines(m); return (m === 'campaign' ? desc(ls[0].s) + '. ' : '') + desc(ls[1].s); }
+function modeLine(m) { // each mode in a few words
+  const p = tune.winPercent + '%', min = Math.round(tune.roundTime / 60);
+  if (m === 'campaign') return t('Nivel ', 'Level ') + (camp.lvl + 1) + ': ' + desc(LV().name);
+  if (m === 'time') return t('Derriba el ' + p + ' en ' + min + ' minutos', 'Smash ' + p + ' in ' + min + ' minutes');
+  if (m === 'free') return t('Derriba el ' + p + ', sin reloj', 'Smash ' + p + ', no clock');
+  if (m === 'daily') return t('La misma ciudad para todos hoy', 'The same city for everyone today');
+  return desc(modeLines(m)[1].s);
+}
 function monSwap(d) { cycleMonster(d); }
 
 function homeHtml(sheet) {
@@ -198,7 +205,7 @@ function homeHtml(sheet) {
   h += '<div class="side">';
   h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small></div>';
   h += btn('pb main play', t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
-  if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b>. Lo demás puede esperar.', 'Tap <b>PLAY</b>. The rest can wait.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
+  if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b> para empezar.', 'Tap <b>PLAY</b> to start.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
   h += btn('chip', dEsc(desc(MODE_NAME[md])) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
   if (twoP()) h += '<div class="p2">' + [0, 1].map(i => btn('chip', t('J', 'P') + (i + 1) + ': ' + dEsc(desc(MON[PL.kinds[i]].tag)), () => openScr('pick', { what: 'p' + i }))).join('') + '</div>';
   else h += '<div class="goal">' + dEsc(modeLine(md)) + '</div>';
@@ -211,23 +218,18 @@ function homeHtml(sheet) {
   h += '</div>';
   if (sheet) {
     const row = (m, name, line) => btn('row' + (m === mode ? ' on' : ''), dico(MODE_ICO[m]) + '<div><b>' + dEsc(name) + '</b><small>' + dEsc(line) + '</small></div>' + (m === mode ? '<span class="end">✓</span>' : ''), () => { setMode(m); goBack(); UI.want = 'play'; }, m === mode ? ' data-first="1"' : '');
-    h += '<div class="shade" data-a="' + act(goBack) + '"></div><div class="sheet' + (duiTall() ? '' : ' right') + '"><div class="hd"><div class="grab"></div><h3>' + t('¿Cómo quieres jugar?', 'How do you want to play?') + '</h3></div><div class="scr">';
+    h += '<div class="shade" data-a="' + act(goBack) + '"></div><div class="sheet' + (duiTall() ? '' : ' right') + '"><div class="hd"><div class="grab"></div><h3>' + t('Modo', 'Mode') + '</h3></div><div class="scr">';
     for (const m of ['campaign', 'time', 'free', 'daily']) h += row(m, desc(MODE_NAME[m]), modeLine(m));
-    h += '<div class="sub">' + t('Con alguien más', 'With someone else') + '</div>';   // one door for every two-player way: CON AMIGOS
-    h += btn('row', dico('friends') + '<div><b>' + t('Con amigos', 'With friends') + '</b><small>' + t('En esta pantalla, en línea o en la tele', 'On this screen, online or on the TV') + '</small></div><span class="end">›</span>', () => { UI.from.pop(); openScr('friends'); });
+    h += btn('row', dico('friends') + '<div><b>' + t('Con amigos', 'With friends') + '</b><small>' + t('2 jugadores', '2 players') + '</small></div><span class="end">›</span>', () => { UI.from.pop(); openScr('friends'); });
     if (!inCamp()) {
-      h += '<div class="sub">' + t('La ciudad', 'The city') + '</div><div class="twin">' +
+      if (mode !== 'daily') {   // cities.js: only their names; the number behind each one never shows
+        h += '<div class="sub">' + t('Ciudad', 'City') + '</div><div class="twin" style="flex-wrap:wrap">';
+        for (const c of REAL_CITIES) { const L = THEMES[c.key].label; h += btn('opt' + (themeOf(cityNum) === c.key ? ' on' : ''), dEsc(t(L[0], L[1])), () => pickCity(c.key), ' style="flex:1 1 40%"'); }
+        h += btn('opt', t('Al azar', 'Random') + ' ↻', otherCity, ' style="flex:1 1 100%"') + '</div>';
+      }
+      h += '<div class="sub">' + t('Cielo', 'Sky') + '</div><div class="twin">' +
         btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('Atardecer', 'Sunset'), () => { if (nightStart) toggleNight(); }) +
         btn('opt' + (nightStart ? ' on' : ''), dico('moon') + ' ' + t('Noche', 'Night'), () => { if (!nightStart) toggleNight(); }) + '</div>';
-      if (mode !== 'daily') {   // cities.js: every number is a real city; the box takes a number of your own
-        for (const c of REAL_CITIES) {   // the real cities, each where it is
-          const T = THEMES[c.key], on = themeOf(cityNum) === c.key;
-          h += btn('row' + (on ? ' on' : ''), dico('city') + '<div><b>' + dEsc(t(T.label[0], T.label[1])) + '</b><small>' + dEsc(t(T.line[0], T.line[1])) + '</small></div>' + (on ? '<span class="end">✓</span>' : ''), () => pickCity(c.key));
-        }
-        const anyReal = REAL_CITIES.some(c => themeOf(cityNum) === c.key);
-        h += btn('row' + (anyReal ? '' : ' on'), dico('city') + '<div><b>' + t('Ciudad al azar', 'Random city') + '</b><small>' + dEsc(cityLine(cityNum)) + '</small></div><span class="end">↻</span>', () => otherCity(1));
-        h += btn('row', '<span class="end" style="margin:0 6px 0 2px">#</span><div><b>' + t('Escribir un número', 'Type a number') + '</b><small>' + t('Cada número es una ciudad.', 'Every number is a city.') + '</small></div>', () => askCityNum());
-      }
     }
     h += '</div></div>';   // the list, then the sheet
   }
@@ -256,23 +258,23 @@ function setHtml() {
     const c = PALETTES[p].day;
     return btn('opt' + (THEME.pal === p ? ' on' : ''), '<span class="sw"><i style="background:rgb(' + c.paper.join(',') + ')"></i><i style="background:' + c.acc + '"></i><i style="background:' + c.sun + '"></i></span>' + PALETTES[p].name[LANG === 'en' ? 1 : 0].charAt(0) + PALETTES[p].name[LANG === 'en' ? 1 : 0].slice(1).toLowerCase(), () => setTheme(p), ' style="flex:1 1 40%"');
   }).join('') + '</div>';
-  h += btn('row', dico('moon') + '<div><b>' + t('Modo noche', 'Night mode') + '</b><small>' + t('Menús y marcador oscuros', 'Dark menus and scoreboard') + '</small></div><span class="end">' + tog(THEME.night) + '</span>', () => setTheme(null, !THEME.night));
+  h += btn('row', dico('moon') + '<div><b>' + t('Modo noche', 'Night mode') + '</b><small>' + t('Menús oscuros', 'Dark menus') + '</small></div><span class="end">' + tog(THEME.night) + '</span>', () => setTheme(null, !THEME.night));
   h += '<div class="sub">' + t('Sonido', 'Sound') + '</div>';
   h += btn('row', dico('fx') + '<div><b>' + t('Todo el sonido', 'All sound') + '</b><small>' + t('Tecla M', 'M key') + '</small></div><span class="end">' + tog(!muted) + '</span>', () => setMuted(!muted));
   h += lvl(t('Música', 'Music'), 'music', pct(SND.music), SND.music > 0, toggleMusic, stepMusic);
   h += lvl(t('Efectos', 'Effects'), 'fx', pct(SND.sfx), SND.sfx > 0, toggleSfx, stepSfx);
   h += '<div class="sub">' + t('Juego', 'Game') + '</div>';
-  h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Tiembla menos y no vibra', 'Shakes less, no vibration') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
-  h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('Cuando caen muchos edificios a la vez', 'When many buildings fall at once') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
+  h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Menos temblor', 'Less shake') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
+  h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('En derrumbes grandes', 'On big collapses') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
-  h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + (MODS.on ? t('Personajes de parodia activados', 'Parody characters on') : t('Personajes especiales de parodia', 'Special parody characters')) + '</small></div><span class="end">›</span>', () => openScr('mods'));
+  h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
   if (typeof isStandalone === 'function' && !isStandalone()) {
     if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
     else if (isIOS()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b><small>' + t('Cómo hacerlo en iPhone', 'How to on iPhone') + '</small></div><span class="end">›</span>', () => openScr('home'));
   }
-  if (typeof instOpen === 'function' && !isStandalone()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Abre como app y juega sin internet', 'Opens like an app, plays offline') + '</small></div><span class="end">›</span>', instOpen);   // instalar.js
-  else if (canInstall()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Abre como app y juega sin internet', 'Opens like an app, plays offline') + '</small></div>', installGame);
-  if (typeof tutReplay === 'function') h += btn('row', dico('book') + '<div><b>' + t('Repetir el tutorial', 'Play the tutorial again') + '</b><small>' + t('El primer minuto guiado, con un jugador', 'The guided first minute, one player') + '</small></div><span class="end">›</span>', () => {   // tutorial.js
+  if (typeof instOpen === 'function' && !isStandalone()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Juega sin internet', 'Play offline') + '</small></div><span class="end">›</span>', instOpen);   // instalar.js
+  else if (canInstall()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Juega sin internet', 'Play offline') + '</small></div>', installGame);
+  if (typeof tutReplay === 'function') h += btn('row', dico('book') + '<div><b>' + t('Repetir el tutorial', 'Play the tutorial again') + '</b></div><span class="end">›</span>', () => {   // tutorial.js
     tutReplay();
     if (twoP()) setMode('time');
     UI.from = []; UI.scr = 'main'; UI.pick = null; startPlay();
@@ -291,7 +293,7 @@ const PARODY_NOTE = () => t('Personajes de parodia, sin relación con las person
 function modsHtml() {
   let h = '<div class="page full"><header>' + btn('back', '‹', goBack, ' aria-label="' + t('Volver', 'Back') + '"') + '<b>' + t('Mods', 'Mods') + '</b></header><div class="body">';
   h += '<div class="dim" style="margin:6px 2px 10px">' + PARODY_NOTE() + '</div>';
-  h += btn('row' + (MODS.on ? ' on' : ''), dico('star') + '<div><b>' + t('Personajes de parodia', 'Parody characters') + '</b><small>' + t('Aparecen junto a los monstruos, en todos los modos', 'They join the monsters, in every mode') + '</small></div><span class="end">' + tog(MODS.on) + '</span>', () => setMods(!MODS.on), ' data-first="1"');
+  h += btn('row' + (MODS.on ? ' on' : ''), dico('star') + '<div><b>' + t('Personajes de parodia', 'Parody characters') + '</b><small>' + t('En todos los modos', 'In every mode') + '</small></div><span class="end">' + tog(MODS.on) + '</span>', () => setMods(!MODS.on), ' data-first="1"');
   h += '<div class="sub">' + t('Quiénes son', 'Who they are') + '</div>';
   for (const k of PARODY_ORDER) {
     const K = MON[k], on = MODS.on && (twoP() ? PL.kinds[0] === k : monKind === k);

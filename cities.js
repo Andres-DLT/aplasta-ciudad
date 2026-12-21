@@ -2,7 +2,8 @@
 // Real cities. Each one is the same plots and roads as always, with its own buildings, colours and monuments,
 // modelled by hand in blocks (no map data). A city number belongs to one city: placeCity (city.js) still moves the
 // ordinary buildings around for each number, while the monuments keep their plots.
-// Some numbers are secret: chance never lands on them, only typing the number (CIUDAD in the menu, or ?seed=)
+// Players only ever see a city's name: the number stays inside the game (and in ?seed=, for tests).
+// Some numbers are secret: chance never lands on them, only the city's own row in the menus, or ?seed=,
 // opens their city. 1810, the year the War of Independence began, opens Mexico City.
 //
 // A monument is an archetype in ARCH with a shape (the block's material at ix, iy, iz, or 0), a paint (the block's
@@ -18,7 +19,7 @@ function secretCity(n) { return !!SECRET_CITIES[n]; }
 const REAL_CITIES = [{ key: 'cdmx', num: 1810 }];
 function pickCity(key) {
   const c = REAL_CITIES.find(c => c.key === key); if (!c) return;
-  if (c.num !== cityNum) { CITY_BACK.push(cityNum); if (CITY_BACK.length > 20) CITY_BACK.shift(); cityNum = c.num; reset(); }
+  if (c.num !== cityNum) { cityNum = c.num; reset(); }
   sfx('ui_change');
 }
 function cityTheme(n) {
@@ -32,10 +33,16 @@ function properNames(s) {
   for (const k in THEMES) { const L = THEMES[k].label; if (!L) continue; for (const w of L) { const i = s.toLowerCase().indexOf(w.toLowerCase()); if (i >= 0) s = s.slice(0, i) + w + s.slice(i + w.length); } }
   return s;
 }
-function cityLabel(n) { const T = THEMES[themeOf(n)]; return T && T.short ? T.short + ' · ' + n : String(n); }   // the canvas menus (tr() puts it in English)
-function cityLine(n) {   // the HTML menus: "Ciudad 1810 · Ciudad de México"
+function stepCityNum(n, d) { // the next (or the one before) of the real cities, from the one that number belongs to
+  const k = themeOf(n), i = REAL_CITIES.findIndex(c => c.key === k), L = REAL_CITIES.length;
+  return REAL_CITIES[i < 0 ? 0 : (i + (d < 0 ? -1 : 1) + L) % L].num;
+}
+function cycleCity(d) { cityNum = stepCityNum(cityNum, d); reset(); sfx('ui_change'); }
+function cityLabel(n) { const T = THEMES[themeOf(n)]; return T && T.name || 'LA BAHÍA'; }   // the canvas (tr() puts it in English)
+function cityShort(n) { const T = THEMES[themeOf(n)]; return T && T.short && textW(cityLabel(n)) > 60 ? T.short : cityLabel(n); }   // where it is tight: CDMX, RÍO
+function cityLine(n) {   // the HTML menus: "Ciudad de México"
   const T = THEMES[themeOf(n)];
-  return t('Ciudad ', 'City ') + n + (T && T.label ? ' · ' + t(T.label[0], T.label[1]) : '');
+  return T && T.label ? t(T.label[0], T.label[1]) : t('La bahía', 'The bay');
 }
 // the English for what the city says on the HUD: its name as a round starts, and the banners when a monument falls
 const CITY_EN = {}, CITY_EN_CASE = {};   // CITY_EN_CASE: the same English with its capitals, for the HTML menus (postales.js)
@@ -250,55 +257,3 @@ function fillLots(F, add, key, o) {
     add(lotItem(F, key(), ua, ub, va, vb, z.floors, Object.assign({ lot: true, front: nearestFront(o.streets, (ua + ub) / 2, (va + vb) / 2) }, z)));
   }
 }
-
-function askCityNum(first) {
-  if (document.getElementById('cityask')) return;
-  const box = document.createElement('div'); box.id = 'cityask';
-  box.innerHTML = '<form><label for="citynum">NÚMERO DE CIUDAD</label>' +
-    '<input id="citynum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" spellcheck="false" placeholder="' + cityNum + '">' +
-    '<p>CADA NÚMERO ES UNA CIUDAD. DEL 1 AL 9999. ALGUNOS ESCONDEN UNA SORPRESA.</p>' +
-    '<div class="b"><button type="submit">IR</button><button type="button" class="rnd">AL AZAR</button><button type="button" class="no">CANCELAR</button></div></form>';
-  document.body.appendChild(box);
-  const inp = box.querySelector('input'), form = box.querySelector('form');
-  if (typeof first === 'string') inp.value = first;
-  const close = () => { box.remove(); down.clear(); hit.clear(); };
-  for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') close(); });
-  box.querySelector('.no').addEventListener('click', close);
-  box.querySelector('.rnd').addEventListener('click', () => { close(); otherCity(1); });
-  inp.addEventListener('input', () => { inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 4); });
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const n = Math.floor(Number(inp.value));
-    if (!(n >= 1 && n <= 9999)) { inp.value = ''; inp.placeholder = '1 A 9999'; return; }
-    close();
-    if (n !== cityNum) { CITY_BACK.push(cityNum); if (CITY_BACK.length > 20) CITY_BACK.shift(); cityNum = n; reset(); }
-    if (secretCity(n)) { sfx('roar', 0.6); rumble(0.5, 160); } else sfx('ui_ok');
-  });
-  setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 30);
-}
-addEventListener('keydown', e => {   // on the title's main screen a digit opens the box with that digit in it
-  if (!/^Digit[0-9]$/.test(e.code) && !/^Numpad[0-9]$/.test(e.code)) return;
-  if (typeof scene === 'undefined' || scene !== 'title' || typeof UI === 'undefined' || UI.scr !== 'main' || inCamp() || mode === 'daily') return;
-  if (document.getElementById('cityask') || document.getElementById('netask') || (typeof NET !== 'undefined' && NET.on) || (typeof TV !== 'undefined' && TV.on)) return;
-  e.preventDefault(); askCityNum(e.code.slice(-1));
-});
-(function () {
-  const css = document.createElement('style');
-  css.textContent = `
-#cityask { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(10,4,16,0.55); }
-#cityask form { background: #1a0c28; border: 2px solid #05020a; box-shadow: inset 0 2px 0 rgba(255,170,90,0.5), 0 6px 30px rgba(0,0,0,0.5); border-radius: 12px; padding: 18px; width: min(340px, 88vw);
-  display: flex; flex-direction: column; gap: 12px; color: #ffd34a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; text-align: center; }
-#cityask input { font: 700 30px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.3em; text-align: center; padding: 10px; border-radius: 8px; border: 2px solid #05020a; background: #f6efe0; color: #33261c; }
-#cityask p { margin: 0; font-size: 12px; opacity: 0.8; }
-#cityask .b { display: flex; gap: 8px; }
-#cityask button { flex: 1; min-height: 46px; font: inherit; border-radius: 10px; border: 2px solid #05020a; background: rgba(150,40,20,0.95); color: #ffd34a; }
-#cityask button.no, #cityask button.rnd { background: rgba(26,12,40,0.9); color: #fff; }
-body.paint #cityask { background: rgba(70,45,25,0.35); }
-body.paint #cityask form { background: #f6efe0; color: #6e3a08; border: 1.5px solid rgba(51,38,28,0.75); box-shadow: 0 2px 0 rgba(51,38,28,0.35), 0 10px 30px rgba(70,45,25,0.35); font-family: "Patrick Hand", "Comic Sans MS", cursive; font-size: 20px; }
-body.paint #cityask p { font-size: 16px; }
-body.paint #cityask input { border: 1.5px solid rgba(51,38,28,0.75); background: #fffaf0; }
-body.paint #cityask button { font-family: "Permanent Marker", "Patrick Hand", cursive; border: 1.5px solid rgba(51,38,28,0.75); background: #c0392b; color: #fff7e6; }
-body.paint #cityask button.no, body.paint #cityask button.rnd { background: #fffaf0; color: #33261c; }
-`;
-  document.head.appendChild(css);
-})();

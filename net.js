@@ -413,12 +413,12 @@ function netKindStep(d) {
   sendLobby(); sfx('roar', 0.3);
 }
 function netModeStep() { if (NET.role !== 'host') return; NET.mode = NET.mode === 'vs' ? 'coop' : 'vs'; sendLobby(); }
-function netCityStep(d) { if (NET.role !== 'host') return; NET.city = d < 0 ? Math.max(2, NET.city - 1) : 2 + Math.floor(Math.random() * 9998); sendLobby(); }
+function netCityStep(d) { if (NET.role !== 'host') return; NET.city = stepCityNum(NET.city, d); sendLobby(); }   // cities.js: by name, one after another
 function netSkyStep() { if (NET.role !== 'host') return; NET.night = !NET.night; sendLobby(); }
 const NET_MODE_NAME = { coop: 'JUNTOS', vs: 'VS' };
 function netStatus() {
   const s = NET.state;
-  if (s === 'waiting') return { t: 'ESPERANDO A TU AMIGO', c: COL.yellow, s: 'MÁNDALE EL LINK O EL CÓDIGO ' + NET.code + '.' };
+  if (s === 'waiting') return { t: 'ESPERANDO A TU AMIGO', c: COL.yellow, s: 'MÁNDALE EL LINK.' };
   if (s === 'looking') return { t: brokersUp() ? 'BUSCANDO LA SALA ' + NET.code : 'CONECTANDO…', c: COL.yellow, s: 'J1 TIENE QUE TENER LA SALA ABIERTA.' };
   if (s === 'nohost') return { t: 'NO ENCUENTRO LA SALA', c: COL.red, s: 'REVISA EL CÓDIGO ' + NET.code + ' O PÍDELE A J1 QUE LA ABRA. SIGO BUSCANDO.' };
   if (s === 'full') return { t: 'LA SALA ESTÁ LLENA', c: COL.red, s: 'YA HAY DOS JUGANDO EN ' + NET.code + '.' };
@@ -434,13 +434,13 @@ function netItems(L, row, y) { // the lobby's rows (menu.js titleItems, UI.scr =
   if (host) y = row(L, y, 'invite', 'INVITAR', 'COMPARTIR', netShare);
   y = row(L, y, 'nmode', 'MODO', NET_MODE_NAME[NET.mode], host ? netModeStep : null, host ? netModeStep : null);
   y = row(L, y, 'nkind', 'TU MONSTRUO', MON[NET.kind].tag, () => netKindStep(1), netKindStep);
-  if (host) { y = row(L, y, 'ncity', 'CIUDAD', String(NET.city), () => netCityStep(1), netCityStep); y = row(L, y, 'nsky', 'CIELO', NET.night ? 'NOCHE' : 'ATARDECER', netSkyStep, netSkyStep); }
+  if (host) { y = row(L, y, 'ncity', 'CIUDAD', cityShort(NET.city), () => netCityStep(1), netCityStep); y = row(L, y, 'nsky', 'CIELO', NET.night ? 'NOCHE' : 'ATARDECER', netSkyStep, netSkyStep); }
   else if (ready) { L.push({ t: 'text', label: 'J1 ELIGE CIUDAD Y EMPIEZA', x: LX, y: y + 2, w: LW, h: 10 }); y += 14; }
   row(L, y + 2, 'leave', 'SALIR DE LA SALA', '', () => { goBack(); });
   return L;
 }
 function netIntroItems(L, row, y) { // the screen before a room (UI.scr === 'net')
-  L.push({ t: 'text', label: 'CADA UNO EN SU TELÉFONO', x: LX, y, w: LW, h: 10 }); y += 12;
+  L.push({ t: 'text', label: '2 JUGADORES', x: LX, y, w: LW, h: 10 }); y += 12;
   L.push({ id: 'make', t: 'big', label: 'CREAR SALA', x: LX, y, w: LW, h: 26, act: () => { netHost(); openScr('lobby'); } }); y += 31;
   y = row(L, y, 'joincode', 'UNIRME CON CÓDIGO', '', netAskCode, null, { more: true });
   row(L, y + 2, 'back', 'VOLVER', '', goBack);
@@ -448,9 +448,9 @@ function netIntroItems(L, row, y) { // the screen before a room (UI.scr === 'net
 }
 function drawNetRight(g, x, y, w, h) {
   if (UI.scr === 'net') {
-    textFx(g, 'EN LÍNEA', x + 6, y + 4, FX.gold, { scale: 2 });
+    textFx(g, 'SALA EN LÍNEA', x + 6, y + 4, FX.gold, { scale: 2 });
     let yy = y + 24;
-    for (const s of ['CREA UNA SALA Y MANDA EL LINK. TU AMIGO LO ABRE EN SU TELÉFONO Y ENTRA.', 'JUEGUEN JUNTOS CONTRA LA CIUDAD O MONSTRUO CONTRA MONSTRUO (VS).', 'SI TE MANDARON UN CÓDIGO, ENTRA CON UNIRME CON CÓDIGO.'])
+    for (const s of ['CREA UNA SALA Y MANDA EL LINK.', 'O ENTRA CON EL CÓDIGO DE TU AMIGO.'])
       for (const l of wrap5(s, w - 12)) { text5(g, l, x + 6, yy, COL.white); yy += 9; }
     return;
   }
@@ -471,7 +471,7 @@ function drawNetRight(g, x, y, w, h) {
     text5(g, 'J' + (i + 1) + (mine ? ' · TÚ' : ' · TU AMIGO'), cx + 2, my + ph + 5, PCOL[i]);
     text5(g, k && MON[k] ? MON[k].tag : 'ESPERANDO…', cx + 2, my + ph + 15, k ? COL.white : COL.gray);
   }
-  text5(g, NET_MODE_NAME[NET.mode] + (NET.mode === 'vs' ? ': GANA QUIEN GANE 2 RONDAS' : ': DERRIBEN LA CIUDAD JUNTOS'), x + w / 2, y + h - 12, COL.gray, { align: 'center' });
+  text5(g, NET.mode === 'vs' ? 'GANA QUIEN GANE 2 RONDAS' : 'JUNTOS CONTRA LA CIUDAD', x + w / 2, y + h - 12, COL.gray, { align: 'center' });
 }
 // typing a room's code (or pasting the whole link): a small form over the picture
 function netAskCode() {

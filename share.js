@@ -19,7 +19,7 @@ function shareItem() {
 function shareBusy() { if (SHARE.el && !document.body.contains(SHARE.el)) SHARE.el = null; return !!SHARE.el; }
 
 // ---- the words ---------------------------------------------------------------------------------------------------
-function shareCity() { const T = THEMES[themeOf(cityNum)]; return T && T.label ? t(T.label[0], T.label[1]) : t('la ciudad ', 'city ') + cityNum; }
+function shareCity() { const T = THEMES[themeOf(cityNum)]; return T && T.label ? t(T.label[0], T.label[1]) : t('la bahía', 'the bay'); }
 function shareMon(k) { return desc(MON[k].name); }
 function shareNum(n) { return Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX'); }
 function shareFacts() {

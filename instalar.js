@@ -49,7 +49,7 @@ function instHtml() {
   else h += '<div class="sub">' + t('Cómo hacerlo aquí', 'How to do it here') + '</div>' + steps.map((s, i) => '<div class="row"><span class="end" style="margin:0 4px 0 0">' + (i + 1) + '</span><div><b style="font-size:18px">' + s + '</b></div></div>').join('');
   h += '<div class="sub">' + t('Sin internet', 'Offline') + '</div>';
   const ok = INST.ready, line = ok ? t('Listo: ya se juega sin internet en este aparato.', 'Ready: it already plays offline on this device.') : ok === false ? t('Se prepara al abrirlo con internet; la próxima vez ya funciona sin conexión.', 'It gets ready while you play online; next time it works with no connection.') : t('Revisando…', 'Checking…');
-  h += '<div class="row' + (ok ? ' on' : '') + '">' + dico(ok ? 'dl' : 'clock') + '<div><b>' + line + '</b><small>' + t('La campaña, los modos de un jugador y 2 jugadores en esta pantalla no necesitan internet. En línea, Tele + celulares y los récords mundiales sí.', 'The campaign, the one-player modes and 2 players on this screen need no internet. Online, TV + phones and the world records do.') + '</small></div></div>';
+  h += '<div class="row' + (ok ? ' on' : '') + '">' + dico(ok ? 'dl' : 'clock') + '<div><b>' + line + '</b><small>' + t('Con amigos y los récords mundiales sí necesitan internet.', 'Playing with friends and the world records need internet.') + '</small></div></div>';
   h += '<div class="sub">' + t('Al publicar una versión nueva, se carga sola la próxima vez que abras el juego con internet.', 'When a new version comes out, it loads by itself the next time you open the game online.') + '</div>';
   return h + '</div></div>';
 }

@@ -1,5 +1,5 @@
 'use strict';
-// TELE + CELULARES: the game on a TV (or the computer plugged into it) and each player's phone as the controller.
+// CELULAR COMO CONTROL: the game on a TV (or the computer plugged into it) and each player's phone as the controller.
 // The TV shows a room code and a QR code; a phone scans it and opens c/ (the controller page). Up to two phones play
 // (J1 and J2); a third waits its turn. The TV runs the game as it does with controllers: each phone is one more pad
 // in PADS (pads.js), holding and pressing the same keys a keyboard does. The phone shows a remote in the menus (arrows,
@@ -148,9 +148,10 @@ function teleItems(L, row, y) {
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'J' + (i + 1), MON[PL.kinds[i]].tag, () => cyclePlayer(i, 1), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => cycleMonster(1), d => cycleMonster(d));
   const asking = uiT - TV.askT < 3;   // two presses: a phone's OK by mistake doesn't close the room on everyone
-  y = row(L, y + 4, 'leave', asking ? '¿SEGURO? OTRA VEZ' : 'SALIR DE MODO TELE', '', () => {
-    if (uiT - TV.askT < 3) { TV.askT = -9; teleClose(); goBack(); } else { TV.askT = uiT; sfx('ui_ok'); }
-  }, null, { warn: asking });
+  if (!n && document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'UNIRME CON CÓDIGO', '', () => { location.href = 'c/'; }, null, { more: true });   // this phone is the controller: another screen shows the code
+  y = row(L, y + 4, 'leave', !n ? 'VOLVER' : asking ? '¿SEGURO? OTRA VEZ' : 'SALIR DE MODO TELE', '', () => {
+    if (!n || uiT - TV.askT < 3) { TV.askT = -9; teleClose(); goBack(); } else { TV.askT = uiT; sfx('ui_ok'); }
+  }, null, { warn: !!n && asking });
   const wait = [...TV.phones.values()].filter(p => p.slot < 0 && !p.gone).length;
   if (wait) L.push({ t: 'text', label: wait + (wait > 1 ? ' CELULARES ESPERAN' : ' CELULAR ESPERA') + ' TURNO', x: LX, y: y + 4, w: LW, h: 10 });
   return L;
@@ -163,7 +164,7 @@ function teleQr() {
   return TV.qr;
 }
 function drawTeleRight(g, x, y, w, h) {
-  textFx(g, 'TELE + CELULARES', x + 6, y + 4, FX.gold, { scale: 2 });
+  textFx(g, 'CELULAR COMO CONTROL', x + 6, y + 4, FX.gold, {});
   // the QR code, black on white with its quiet margin, always the same size whatever the link's length
   const q = teleQr(), qy = y + 22, qs = 66;
   if (q) {
@@ -174,8 +175,8 @@ function drawTeleRight(g, x, y, w, h) {
   }
   const tx = x + 14 + qs, tw = w - qs - 18;
   let yy = qy + 2;
-  for (const s of wrap5('1. ESCANEA EL CÓDIGO CON TU CELULAR', tw)) { text5(g, s, tx, yy, COL.white); yy += 9; }
-  text5(g, '2. O ENTRA CON', tx, qy + 34, COL.white);
+  for (const s of wrap5('ESCANEA CON TU CELULAR', tw)) { text5(g, s, tx, yy, COL.white); yy += 9; }
+  text5(g, 'O USA EL CÓDIGO', tx, qy + 34, COL.white);
   textFx(g, TV.code, tx, qy + 45, FX.gold, { scale: 2 });
   const u = teleUrl().replace(/^https?:\/\//, '').toUpperCase(), cut = u.indexOf('/'), two = cut > 0 && u.length > 24;
   text5(g, 'EN:', x + 6, qy + qs + 4, COL.gray);
@@ -191,7 +192,6 @@ function drawTeleRight(g, x, y, w, h) {
     else text5(g, p && p.gone ? '…' : '?', cx + cw / 2, cy + ph / 2 - 3, COL.gray, { align: 'center' });
     text5(g, 'J' + (i + 1) + (p ? (p.gone ? ' · SE DESCONECTÓ' : ' · CONECTADO') : ' · ESPERANDO'), cx + 2, cy + ph + 4, PCOL[i]);
     if (p && !p.gone && k) text5(g, MON[k].tag, cx + 2, cy + ph + 13, COL.white);
-    else if (i === 1 && !p) text5(g, 'PARA JUGAR DE 2', cx + 2, cy + ph + 13, COL.gray);
   }
 }
 // the hints in play (game.js) for a phone in hand

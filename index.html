@@ -283,15 +283,18 @@ const MANUAL = params.get('manual') === '1';
 // A few numbers are secret (cities.js): only typing them, or ?seed=, opens their city; chance never lands on them.
 function luckyNum() { let n; do n = 2 + Math.floor(Math.random() * 9998); while (secretCity(n)); return n; }
 let cityNum = Math.floor(Number(params.get('seed'))) || (MANUAL ? CONFIG.seed : luckyNum());
-function newCityNum() { return MANUAL ? cityNum % 9999 + 1 : luckyNum(); }
+function newCityNum() { // another city: never the one on screen, as the menus only show its name
+  if (MANUAL) return cityNum % 9999 + 1;
+  let n; do n = luckyNum(); while (themeOf(n) === themeOf(cityNum)); return n;
+}
 // Modes: against the clock (4 minutes), free (no clock: the army keeps coming) and the daily challenge
 // (against the clock, on the same city for everyone that day, picked from the date).
 // The campaign (campaign.js): five cities in a row, each ending with a boss, with a power to pick after each one.
 // Two players on a split screen (players.js): together against the clock, or monster against monster.
-const MODES = ['campaign', 'time', 'free', 'daily', 'coop', 'vs'];
+const MODES = ['campaign', 'time', 'free', 'daily', 'coop', 'vs'], SOLO_MODES = MODES.slice(0, 4);   // coop and vs are picked in a room (net.js) or with the phones (tele.js)
 const MODE_NAME = { campaign: 'CAMPAÑA', time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO', coop: '2 JUGADORES', vs: 'VS' };
 const MODE_KEY = 'aplasta-ciudad-mode';
-function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'campaign'; } catch (e) { return 'campaign'; } }
+function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return SOLO_MODES.includes(m) ? m : 'campaign'; } catch (e) { return 'campaign'; } }
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 'time' : savedMode();
 function timed() { return mode !== 'free'; }
 // The monster (↑ ↓ in the menu) and the sky (T: start at night). ?monster= and ?night=1 pick them for tests.
@@ -331,10 +334,10 @@ function setMode(m) {
   mode = m;
   if (was2 && !twoP()) monKind = savedMonster();
   if (mode === 'daily') cityNum = dailyNum(today());
-  try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* no storage */ }
+  try { if (SOLO_MODES.includes(mode)) localStorage.setItem(MODE_KEY, mode); } catch (e) { /* no storage */ }
   reset();
 }
-function cycleMode(d) { setMode(MODES[(MODES.indexOf(mode) + d + MODES.length) % MODES.length]); sfx('ui_change'); }
+function cycleMode(d) { const L = SOLO_MODES; setMode(L[(Math.max(0, L.indexOf(mode)) + d + L.length) % L.length]); sfx('ui_change'); }
 function reset(fresh) { // fresh: a new city; otherwise the same one again (the daily city stays the daily city)
   if (mode === 'daily') cityNum = dailyNum(today());
   else if (mode === 'campaign') { cityNum = LV().city; if (!params.has('night')) nightStart = LV().night; }
