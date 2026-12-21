@@ -102,6 +102,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **El look de acuarela** (`style.js`): luz por píxel con sombras del sol pintadas en azul y violeta, colores que varían como pigmento, y una última pasada sobre toda la imagen que ondula un poco los bordes, junta el color en el borde de cada mancha, deja ver el papel y traza líneas a lápiz. Se dibuja a la resolución de la pantalla (hasta 1920×1080) y, si el aparato no alcanza, baja sola la resolución para seguir fluido.
 - **Menús y textos pintados** (`paint-ui.js`): papel con bordes de tinta y letra a mano, también a resolución completa.
 - **El look PS1 original** sigue disponible con `?style=ps1`: vértices pegados a una rejilla de 384×216, texturas afines, 24 niveles de color con tramado 4×4 y fuente de píxeles. Hay más estilos de prueba en `style.js` (`?style=toon`, `voxel`, `lowpoly`, `cine`, `toy`, `comic`, `synth`, `film`, `pastel`).
+- **Fluido en el celular** (`city.js`, `props.js`): el mapa se parte en cuadros y cada cuadro dibuja sus bloques y las piezas de sus techos por separado, así el GPU se salta los que la cámara no ve. En cada cuadro solo se dibujan los bloques con una cara al aire (los de adentro de un edificio esperan a que caiga un vecino), y cada cambio manda al GPU solo la parte que cambió. Los detalles finos de las fachadas no se dibujan lejos de la cámara ni en el mapa de sombras, y un aparato lento redibuja las sombras cada dos cuadros. `?perf=1` muestra en una esquina los cuadros por segundo, lo que tarda cada uno, las llamadas de dibujo y los triángulos.
 - **Efectos:** fuego, explosiones, humo, polvo, chispas y agua son sprites de un atlas que se dibuja en código al arrancar. Hasta ocho luces (incendios, el aliento, explosiones) iluminan la ciudad.
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
@@ -124,6 +125,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `map-rio.js` | Río de Janeiro: Copacabana, la playa, la avenida Atlántica y el morro con la favela |
 | `map-cairo.js` | El Cairo: la meseta de Guiza, sus pirámides, la Esfinge y el pueblo al pie |
 | `map-nyc.js` | Nueva York: Midtown sobre la cuadrícula de Manhattan, sus rascacielos y monumentos en sus coordenadas, y de dónde salen esos datos |
+| `detalle.js` | el detalle de las ciudades reales: torres escalonadas, escaparates, cornisas, escaleras de incendio, letreros, balcones y lo que hay en los techos |
+| `perf.js` | `?perf=1`: la línea de rendimiento para medir en un celular |
 | `street.js` | la calle: árboles, coches, semáforos, hidrantes, paradas, bancas, la fuente y el horizonte lejano |
 | `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |

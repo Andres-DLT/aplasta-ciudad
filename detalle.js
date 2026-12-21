@@ -206,7 +206,7 @@ function dtRoof(b, city, glass, h, h2, h3) {
   const y = maxY * BS + BS;
   const bigEnough = core.length >= 4;
   if (city === 'paris') {   // over the zinc of the mansard only the chimney pots of the party walls, and an old aerial
-    for (let k = 0; k < Math.min(3, Math.ceil(core.length / 3)); k++) { const t = pick(20 + k); for (let j = 0; j < 3; j++) dtTrim(t, t.x - 0.35 + j * 0.35, y + 1.3, t.z + (phash(b.id, 30 + k) - 0.5), 0.22, 0.45, 0.22, [0.78, 0.46, 0.36]); }
+    for (let k = 0; k < Math.min(2, Math.ceil(core.length / 4)); k++) { const t = pick(20 + k); dtTrim(t, t.x, y + 1.3, t.z + (phash(b.id, 30 + k) - 0.5), 0.95, 0.45, 0.24, [0.78, 0.46, 0.36]); }   // a row of pots on a stack
     if (h2 < 0.3) { const t = pick(9); dtTrim(t, t.x, y + 1.3, t.z, 0.06, 1.8, 0.06, DT_IRON); }
     return;
   }
