@@ -142,7 +142,7 @@ function cityGround() {
   const T = CITY.T;
   if (CITY.plaza) CITY.plaza.visible = !(T && T.paint);
   if (CITY.pier) for (const o of CITY.pier) o.visible = !(T && T.paint);   // the bay's pier belongs to the bay
-  SHARED.uMapZ.value = (T && T.mapZ) || 64;
+  SHARED.uMapZ.value = T && T.paint ? T.mapZ || 78 : 64;   // a real map covers the ground to its edge
   if (!T || !T.paint) { SHARED.uMapOn.value = 0; return; }
   if (!T.mapTex) {
     const c = document.createElement('canvas'); c.width = 400 * MAP_PX; c.height = 280 * MAP_PX;
