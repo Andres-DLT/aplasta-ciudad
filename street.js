@@ -138,7 +138,8 @@ function resetStreet() {
     else { parts.push(part(false, 0, h, 0, 2.4 * k, 1.8 * k, 2.4 * k, c)); parts.push(part(false, 0, h + 1.8 * k, 0, 1.5 * k, 0.9 * k, 1.5 * k, [c[0] * 1.15, c[1] * 1.15, c[2] * 1.1])); }
     return addItem('tree', x, z, r() * 6.28, 1.2, parts);
   };
-  if (CITY.T && CITY.T.street) {   // a real map (cities.js) lays out its own street life
+  if (CITY.T && CITY.T.street) {   // a real map (cities.js) lays out its own street life, without the bay's plaza fountain
+    if (ST.fountain) ST.fountain.visible = false;
     CITY.T.street({ r, free, tree, car, bench, hydrant, busStop, trafficLight, addItem, part });
     for (const it of ST.items) writeItem(it);
     ST.box.count = ST.nb; ST.cone.count = ST.nc;

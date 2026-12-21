@@ -151,6 +151,7 @@ function buildCity(key) {
     if (b.main) CITY.tower = b;
   });
   CITY.total = CITY.blocks.length;
+  CITY.wtotal = CITY.buildings.reduce((a, b) => a + b.total * b.weight, 0);   // what the goal counts: terrain weighs less
   for (let m = 1; m <= 3; m++) if (CITY.meshes[m]) CITY.meshes[m].count = CITY.count[m];
 }
 
@@ -674,4 +675,4 @@ function puddleLights(out) {
   for (let i = PUD.length - 1; i >= 0 && n < 2; i--, n++) { const p = PUD[i], k = Math.min(1, p.life / 1.5); out.push([p.x, 1.5, p.z, 9 + p.r * 2, 1.0 * k, 0.35 * k, 0.06 * k]); }
 }
 // what "the city" counts for the goal: all of it, or for a big real map (cities.js) about the old city's size
-function goalTotal() { return Math.min(CITY.total, (CITY.T && CITY.T.goalBlocks) || CITY.total); }
+function goalTotal() { const all = CITY.wtotal || CITY.total; return Math.min(all, (CITY.T && CITY.T.goalBlocks) || all); }
