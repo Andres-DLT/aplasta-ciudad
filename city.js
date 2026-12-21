@@ -103,19 +103,14 @@ function itemCount(items) {
 }
 
 function buildCityOnce(scene) {
-  const cap = [0, 0, 0, 0];
-  for (const k in THEMES) { const n = itemCount(layoutItems(THEMES[k])); for (let m = 1; m <= 3; m++) cap[m] = Math.max(cap[m], n[m]); }
   FUEL_AT.forEach(f => { CITY.fuel.push({ x: f[0], z: f[1], hp: 3, alive: 1, boomT: -1, heat: 0, mesh: null }); });
-  // one instanced mesh per material, each with its own tint and burn attributes
-  const defs = [null,
-    { mat: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true }) },
-    { mat: ps1Mat({ mat: 2, base: [0.80, 0.32, 0.25], texel: 8, tintAttr: true, burnAttr: true }) },
-    { mat: ps1Mat({ mat: 3, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true }) }];
-  for (let m = 1; m <= 3; m++) {
-    const mesh = makeInstanced(makeBox(BS, BS, BS, 2), defs[m].mat, Math.max(1, cap[m]), { tint: true, burn: true });
-    mesh.count = 0;
-    scene.add(mesh); CITY.meshes[m] = mesh;
-  }
+  // one material for each of wood, brick and glass; the blocks are drawn in pieces of the map (chunkBlocks)
+  CITY.scene = scene;
+  CITY.mats = [null,
+    ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true }),
+    ps1Mat({ mat: 2, base: [0.80, 0.32, 0.25], texel: 8, tintAttr: true, burnAttr: true }),
+    ps1Mat({ mat: 3, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true })];
+  CITY.boxGeo = makeBoxIdx(BS, BS, BS, 2);
   buildCity(themeOf(typeof cityNum === 'number' ? cityNum : 1));
   buildGround(scene);
   initDebris(scene);
@@ -127,7 +122,6 @@ function buildCity(key) {
   const T = THEMES[key] || THEMES.bahia;
   CITY.theme = T.key; CITY.T = T; CITY.num = -1;
   CITY.blocks.length = 0; CITY.buildings.length = 0; CITY.count = [0, 0, 0, 0]; CITY.tower = null;
-  for (let m = 1; m <= 3; m++) if (CITY.meshes[m]) CITY.meshes[m].instanceMatrix.array.fill(0);
   layoutItems(T).forEach((it, id) => {
     const a = it.a;
     const b = { id, key: a.key, name: a.name, main: !!a.main, mon: !!a.mon, nx: a.nx, ny: a.ny, nz: a.nz, mat: a.mat, blocks: [], grid: new Array(a.nx * a.ny * a.nz).fill(null),
@@ -140,7 +134,7 @@ function buildCity(key) {
       const bl = { x: x0 + ix * BS + 1, y: iy * BS + 1, z: z0 + iz * BS + 1, mat, ix, iy, iz, b, hp: MAT_HP[mat], alive: 1, burn: 0, heat: 0, seed: 0, tr: 1, tg: 1, tb: 1, shade: 1, slot: 0, col: 0,
         paint: a.paint ? a.paint(ix, iy, iz) : null };
       bl.col = colIndex(bl.x, bl.z);
-      bl.slot = CITY.count[mat]++;
+      CITY.count[mat]++;
       b.blocks.push(bl); b.grid[(iy * a.nz + iz) * a.nx + ix] = bl; CITY.blocks.push(bl);
     }
     // an arch or a deck: blocks whose column does not reach the ground hang from the rest, and fall when half the legs are gone
@@ -152,7 +146,7 @@ function buildCity(key) {
   });
   CITY.total = CITY.blocks.length;
   CITY.wtotal = CITY.buildings.reduce((a, b) => a + b.total * b.weight, 0);   // what the goal counts: terrain weighs less
-  for (let m = 1; m <= 3; m++) if (CITY.meshes[m]) CITY.meshes[m].count = CITY.count[m];
+  CITY.chunkKey = '';
 }
 
 function buildGround(scene) {
@@ -222,6 +216,7 @@ function resetCity() {
   const n = typeof cityNum === 'number' ? cityNum : 1;
   if (themeOf(n) !== CITY.theme) buildCity(themeOf(n));
   placeCity(n);
+  chunkBlocks();
   if (typeof cityGround === 'function') cityGround();   // cities.js: the real map's streets on the ground
   CITY.colH.fill(0);
   burning.length = 0; settleList.length = 0;
@@ -244,13 +239,13 @@ function resetCity() {
       if (bl.paint) bl.seed = bl.paint[3] ? -(0.05 + 0.4 * bl.seed) : -(0.55 + 0.4 * bl.seed);
       else if (own && own.plain && bl.mat === b.mat) bl.seed = -(0.05 + 0.4 * bl.seed);
       CITY.colH[bl.col]++;
-      writeBlock(bl);
     }
   }
+  occRebuild();
+  for (const bl of CITY.blocks) writeBlock(bl);
   const FA = CITY.T.fuel || FUEL_AT;   // a real map puts its fuel tanks where it has room for them
   CITY.fuel.forEach((f, i) => { const p = FA[i] || FUEL_AT[i]; f.x = p[0]; f.z = p[1]; if (f.mesh) { f.mesh.position.x = f.x; f.mesh.position.z = f.z; } });
   for (const f of CITY.fuel) { f.hp = 3; f.alive = 1; f.boomT = -1; f.heat = 0; f.mesh.visible = true; fuelCells(f, 1); }
-  for (let m = 1; m <= 3; m++) { CITY.meshes[m].instanceMatrix.needsUpdate = true; CITY.meshes[m].geometry.attributes.aTint.needsUpdate = true; CITY.meshes[m].geometry.attributes.aBurn.needsUpdate = true; }
   clearDebris(); clearParticles();
 }
 function fuelCells(f, d) { // a tank blocks the ground under it like a one-block building
@@ -259,19 +254,93 @@ function fuelCells(f, d) { // a tank blocks the ground under it like a one-block
     CITY.colH[i] = Math.max(0, Math.min(250, CITY.colH[i] + d));
   }
 }
-function writeBlock(bl) {
-  const mesh = CITY.meshes[bl.mat], a = mesh.instanceMatrix.array, o = bl.slot * 16;
-  if (bl.alive) { a[o] = 1; a[o + 5] = 1; a[o + 10] = 1; a[o + 12] = bl.x; a[o + 13] = bl.y; a[o + 14] = bl.z; }
-  else { a[o] = 0; a[o + 5] = 0; a[o + 10] = 0; }
-  a[o + 15] = 1;
-  const t = mesh.geometry.attributes.aTint.array, k = bl.slot * 4;
+// ---- drawing the blocks ---------------------------------------------------------------------------------------
+// The map is cut in squares of CH units, and each square draws its wood, its brick and its glass as one instanced
+// mesh, so the GPU skips the squares the camera can't see. Inside a square only the blocks that can be seen are drawn:
+// alive, and with at least one face open to the air (a block walled in on all sides is skipped until a neighbour
+// goes). The drawn ones sit at the front of the square's list and the mesh draws that many; a change sends the GPU
+// only the part of the list that changed. None of this touches the game's numbers: it is the drawing alone.
+const CH = 25, CHN = Math.ceil(2 * GOFF / CH), OH = 64;
+const OCC = new Uint8Array(GRID * GRID * OH);   // 1 where a living block stands: x, z by the block grid, y by floors
+function occAt(gx, gy, gz) { return gx < 0 || gz < 0 || gx >= GRID || gz >= GRID || gy >= OH ? 0 : OCC[(gy * GRID + gz) * GRID + gx]; }
+function occIdx(bl) { return (((bl.y - 1) / BS) * GRID + (bl.z - 1 + GOFF) / BS) * GRID + (bl.x - 1 + GOFF) / BS; }
+function occRebuild() {
+  OCC.fill(0);
+  for (const bl of CITY.blocks) if (bl.alive && bl.y < OH * BS) OCC[occIdx(bl)] = 1;
+}
+function buried(bl) {
+  const gx = (bl.x - 1 + GOFF) / BS, gz = (bl.z - 1 + GOFF) / BS, gy = (bl.y - 1) / BS;
+  return occAt(gx + 1, gy, gz) && occAt(gx - 1, gy, gz) && occAt(gx, gy, gz + 1) && occAt(gx, gy, gz - 1) && occAt(gx, gy + 1, gz) && (gy === 0 || occAt(gx, gy - 1, gz));
+}
+// a block is gone: it no longer walls in its neighbours, so the ones beside it may now show
+function occFree(bl) {
+  if (bl.y >= OH * BS) return;
+  OCC[occIdx(bl)] = 0;
+  const gx = (bl.x - 1 + GOFF) / BS, gz = (bl.z - 1 + GOFF) / BS, gy = (bl.y - 1) / BS;
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+    if (!occAt(gx + d[0], gy + d[1], gz + d[2])) continue;
+    const n = OCC_BL.get(((gy + d[1]) * GRID + gz + d[2]) * GRID + gx + d[0]);
+    if (n && n.alive && n.ch && n.slot >= n.ch.n) touchBlock(n);
+  }
+}
+const OCC_BL = new Map();   // the block at each place of the grid, to find a neighbour
+function chunkBlocks() {
+  const key = CITY.theme + ':' + (CITY.T.items ? '' : CITY.num);
+  if (CITY.chunkKey === key || !CITY.mats) return;
+  CITY.chunkKey = key;
+  for (const ch of CITY.chunks || []) { CITY.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh.dispose(); }
+  CITY.chunks = [];
+  OCC_BL.clear();
+  const byKey = new Map();
+  for (const bl of CITY.blocks) {
+    if (bl.y < OH * BS) OCC_BL.set(occIdx(bl), bl);
+    const cx = Math.max(0, Math.min(CHN - 1, Math.floor((bl.x + GOFF) / CH))), cz = Math.max(0, Math.min(CHN - 1, Math.floor((bl.z + GOFF) / CH)));
+    const k = (bl.mat * CHN + cz) * CHN + cx;
+    let ch = byKey.get(k);
+    if (!ch) { ch = { mat: bl.mat, list: [], n: 0, lo: 1e9, hi: -1, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9], mesh: null }; byKey.set(k, ch); CITY.chunks.push(ch); }
+    bl.ch = ch; bl.slot = ch.list.length; ch.list.push(bl);
+    const p = [bl.x, bl.y, bl.z];
+    for (let i = 0; i < 3; i++) { ch.min[i] = Math.min(ch.min[i], p[i] - 1.5); ch.max[i] = Math.max(ch.max[i], p[i] + 1.5); }
+  }
+  for (const ch of CITY.chunks) {
+    const mesh = makeInstanced(CITY.boxGeo.clone(), CITY.mats[ch.mat], ch.list.length, { tint: true, burn: true });
+    const box = new THREE.Box3(new THREE.Vector3(ch.min[0], ch.min[1], ch.min[2]), new THREE.Vector3(ch.max[0], ch.max[1], ch.max[2]));
+    mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    mesh.boundingBox = box;
+    mesh.frustumCulled = true;
+    mesh.count = 0; mesh.visible = false;
+    ch.mesh = mesh;
+    CITY.scene.add(mesh);
+  }
+}
+function chPut(ch, bl, j) { ch.list[j] = bl; bl.slot = j; }
+function chWrite(ch, bl) {
+  const mesh = ch.mesh, i = bl.slot, a = mesh.instanceMatrix.array, o = i * 16;
+  a[o] = 1; a[o + 5] = 1; a[o + 10] = 1; a[o + 12] = bl.x; a[o + 13] = bl.y; a[o + 14] = bl.z; a[o + 15] = 1;
+  const t = mesh.geometry.attributes.aTint.array, k = i * 4;
   t[k] = bl.tr; t[k + 1] = bl.tg; t[k + 2] = bl.tb; t[k + 3] = bl.seed;
   // aBurn: 1 burning; below zero the building's power is failing (-0.5, the windows flicker) or gone (-1, dark)
   const pw = bl.b.power;
-  mesh.geometry.attributes.aBurn.array[bl.slot] = bl.burn > 0 ? 1 : pw === 0 ? -1 : pw === 1 ? -0.5 : 0;
+  mesh.geometry.attributes.aBurn.array[i] = bl.burn > 0 ? 1 : pw === 0 ? -1 : pw === 1 ? -0.5 : 0;
+  if (i < ch.lo) ch.lo = i;
+  if (i > ch.hi) ch.hi = i;
 }
-const dirtyMat = [false, false, false, false];
-function touchBlock(bl) { writeBlock(bl); dirtyMat[bl.mat] = true; }
+function writeBlock(bl) {
+  const ch = bl.ch;
+  if (!ch) return;
+  const want = bl.alive && !buried(bl), shown = bl.slot < ch.n;
+  if (want && !shown) {   // to the end of the drawn part
+    const j = ch.n, other = ch.list[j];
+    chPut(ch, other, bl.slot); chPut(ch, bl, j); ch.n++;
+  } else if (!want && shown) {   // the last drawn one takes its place
+    const j = ch.n - 1, other = ch.list[j];
+    chPut(ch, other, bl.slot); chPut(ch, bl, j); ch.n--;
+    if (other !== bl) chWrite(ch, other);
+  }
+  if (want) chWrite(ch, bl);
+  ch.cnt = true;
+}
+function touchBlock(bl) { writeBlock(bl); }
 
 // ---- breaking blocks ---------------------------------------------------------------------------------
 function blockPoints(bl) { return bl.mat === 2 ? tune.pointsBrick : bl.mat === 3 ? tune.pointsGlass : tune.pointsWood; }
@@ -284,6 +353,7 @@ function killBlock(bl, cause, dx, dz, sp, hold) {
   b.alive--; b.lastCause = cause === 'fall' ? G.curCause : cause;
   CITY.colH[bl.col]--;
   touchBlock(bl);
+  occFree(bl);
   G.destroyed += b.weight;   // terrain (a real map's hill) counts for less than a building
   const c = cause === 'fall' ? G.curCause : cause;
   if (PLAYER_CAUSES[c]) {
@@ -498,12 +568,14 @@ function syncDebris() {
 
 // ---- the blocks' buffers, once per drawing -----------------------------------------------------------------------------
 function syncBlocks() {
-  for (let m = 1; m <= 3; m++) {
-    if (!dirtyMat[m]) continue;
-    const mesh = CITY.meshes[m];
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.geometry.attributes.aTint.needsUpdate = true; mesh.geometry.attributes.aBurn.needsUpdate = true;
-    dirtyMat[m] = false;
+  for (const ch of CITY.chunks || []) {
+    const mesh = ch.mesh;
+    if (ch.hi >= ch.lo) {
+      const n = ch.hi - ch.lo + 1, ats = [[mesh.instanceMatrix, 16], [mesh.geometry.attributes.aTint, 4], [mesh.geometry.attributes.aBurn, 1]];
+      for (const [at, w] of ats) { at.clearUpdateRanges(); at.addUpdateRange(ch.lo * w, n * w); at.needsUpdate = true; }
+      ch.lo = 1e9; ch.hi = -1;
+    }
+    if (ch.cnt) { mesh.count = ch.n; mesh.visible = ch.n > 0; ch.cnt = false; }
   }
 }
 

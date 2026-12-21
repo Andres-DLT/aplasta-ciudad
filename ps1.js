@@ -848,6 +848,21 @@ function makeBox(w, h, d, uvUnit) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   return g;
 }
+// the same box with shared corners: 24 corners and 36 indices, so a GPU shades each corner once, not 36 times
+function makeBoxIdx(w, h, d, uvUnit) {
+  const src = makeBox(w, h, d, uvUnit), P = src.attributes.position.array, N = src.attributes.normal.array, U = src.attributes.uv.array;
+  const p = [], n = [], u = [], idx = [];
+  for (let f = 0; f < 6; f++) {
+    for (const k of [0, 1, 2, 5]) { const v = f * 6 + k; p.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); n.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]); u.push(U[v * 2], U[v * 2 + 1]); }
+    const o = f * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+  g.setIndex(idx);
+  return g;
+}
 // triangles [[x,y,z],[x,y,z],[x,y,z]]; normals point away from `center`, whatever the order given
 function geoFromTris(tris, center) {
   const P = [], N = [], U = [];
