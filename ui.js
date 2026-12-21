@@ -6,7 +6,8 @@
 // still draw on the picture (menu.js). Every way of playing works here: a finger or the mouse on the buttons, and
 // the arrows, Enter and Escape or a controller's d-pad, A and B (the same keys the old menus read).
 
-const DUI = { el: null, scr: null, html: '', acts: [], focus: null, monI: -1, det: false, hintOff: false, blob: null, lastScene: '' };
+const DUI = { el: null, scr: null, html: '', acts: [], focus: null, monI: -1, det: false, hintOff: false, blob: null, lastScene: '',
+  shown: null, depth: 0, mem: {}, restore: null };   // what the page holds now, and where each list was left (sliding, below)
 try { DUI.hintOff = localStorage.getItem('aplasta-ciudad-pista-jugar') === '1'; } catch (e) { /* no storage */ }
 const DUI_CSS = `
 #dui { position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--ink); font: 18px/1.25 "Patrick Hand", "Comic Sans MS", cursive; -webkit-user-select: none; user-select: none; }
@@ -49,9 +50,22 @@ const DUI_CSS = `
 #dui .paper { position: absolute; background: rgba(var(--papr),0.94); border-left: 2px solid rgba(var(--inkr),0.5); pointer-events: none; }
 /* sheets and lists */
 #dui .shade { position: absolute; inset: 0; background: rgba(var(--inkr),0.28); pointer-events: auto; }
-#dui .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pap); border-top: 2px solid var(--ink); border-radius: 26px 22px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(var(--inkr),0.25); max-height: 86%; overflow: auto; pointer-events: auto; touch-action: pan-y; }
-#dui .sheet.right { left: auto; top: 0; width: min(440px, 62%); border-top: 0; border-left: 2px solid var(--ink); border-radius: 26px 0 0 26px; max-height: none; padding-right: max(16px, env(safe-area-inset-right)); }
+#dui .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pap); border-top: 2px solid var(--ink); border-radius: 26px 22px 0 0; box-shadow: 0 -10px 30px rgba(var(--inkr),0.25); max-height: 86%; display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; transition: transform 0.2s ease-out; }
+#dui .sheet.right { left: auto; top: 0; width: min(440px, 62%); border-top: 0; border-left: 2px solid var(--ink); border-radius: 26px 0 0 26px; max-height: none; }
+#dui .sheet.drag { transition: none; }
+/* the sheet's top edge stays put and drags it away (down, or to the right beside the picture); the list under it scrolls */
+#dui .sheet .hd { flex: none; padding: 10px 16px 0; cursor: grab; touch-action: none; }
+#dui .sheet .scr { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-y; }
+#dui .sheet.right .hd, #dui .sheet.right .scr { padding-right: max(16px, env(safe-area-inset-right)); }
 #dui .grab { width: 52px; height: 5px; border-radius: 3px; background: rgba(var(--inkr),0.35); margin: 0 auto 8px; }
+#dui .sheet.right .grab { display: none; }
+/* every list that scrolls: it never drags the page, the item in focus keeps clear of its edges, and a soft edge
+   shows where it goes on */
+#dui .sheet .scr, #dui .page .body, #dui .over .card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-padding: 30px 0; }
+#dui .fd { -webkit-mask-image: linear-gradient(#000 calc(100% - 38px), transparent); mask-image: linear-gradient(#000 calc(100% - 38px), transparent); }
+#dui .fu { -webkit-mask-image: linear-gradient(transparent, #000 28px); mask-image: linear-gradient(transparent, #000 28px); }
+#dui .fu.fd { -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 38px), transparent); mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 38px), transparent); }
+#dui [data-blob] { touch-action: none; }
 #dui h3 { font: 25px/1.1 "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); margin: 2px 4px 8px; font-weight: 400; }
 #dui .row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1.5px solid rgba(var(--inkr),0.4); background: rgba(var(--papr),0.6); border-radius: 16px 12px 16px 11px; padding: 8px 12px; margin: 0 0 8px; min-height: 54px; }
 #dui .row .ico { width: 32px; height: 32px; color: var(--acc); }
@@ -197,7 +211,7 @@ function homeHtml(sheet) {
   h += '</div>';
   if (sheet) {
     const row = (m, name, line) => btn('row' + (m === mode ? ' on' : ''), dico(MODE_ICO[m]) + '<div><b>' + dEsc(name) + '</b><small>' + dEsc(line) + '</small></div>' + (m === mode ? '<span class="end">✓</span>' : ''), () => { setMode(m); goBack(); UI.want = 'play'; }, m === mode ? ' data-first="1"' : '');
-    h += '<div class="shade" data-a="' + act(goBack) + '"></div><div class="sheet' + (duiTall() ? '' : ' right') + '"><div class="grab"></div><h3>' + t('¿Cómo quieres jugar?', 'How do you want to play?') + '</h3>';
+    h += '<div class="shade" data-a="' + act(goBack) + '"></div><div class="sheet' + (duiTall() ? '' : ' right') + '"><div class="hd"><div class="grab"></div><h3>' + t('¿Cómo quieres jugar?', 'How do you want to play?') + '</h3></div><div class="scr">';
     for (const m of ['campaign', 'time', 'free', 'daily']) h += row(m, desc(MODE_NAME[m]), modeLine(m));
     h += '<div class="sub">' + t('Con alguien más', 'With someone else') + '</div>';
     h += row('coop', t('2 jugadores juntos', '2 players together'), t('Pantalla partida, contra la ciudad', 'Split screen, against the city'));
@@ -217,7 +231,7 @@ function homeHtml(sheet) {
         h += btn('row', '<span class="end" style="margin:0 6px 0 2px">#</span><div><b>' + t('Escribir un número', 'Type a number') + '</b><small>' + t('Cada número es una ciudad.', 'Every number is a city.') + '</small></div>', () => askCityNum());
       }
     }
-    h += '</div>';
+    h += '</div></div>';   // the list, then the sheet
   }
   return h;
 }
@@ -311,7 +325,7 @@ function endHtml() {
   const st = state, win = scene === 'results';
   const head = win ? (inCamp() ? (HX.campDone ? '¡CAMPAÑA COMPLETA!' : '¡NIVEL ' + (camp.lvl + 1) + ' SUPERADO!') : '¡CIUDAD ARRASADA!') : HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!';
   let h = '<div class="over"><div class="card"><div class="stamp' + (win ? ' win' : '') + '">' + dEsc(desc(head)) + '</div>';
-  h += '<div class="score">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
+  h += '<div class="score" data-live="1">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
   if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
   h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div>';
   const pl = typeof postEndLine === 'function' ? postEndLine() : '';   // postales.js: the postcards this round
@@ -378,6 +392,7 @@ function duiSync() {
     const st = document.createElement('style'); st.textContent = DUI_CSS; document.head.appendChild(st);
     DUI.el = document.createElement('div'); DUI.el.id = 'dui'; DUI.el.hidden = true; document.body.appendChild(DUI.el);
     DUI.el.addEventListener('click', e => {
+      if (performance.now() - SW.done < 350) return;   // the lift at the end of a swipe or a drag is not a tap
       const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
       if (typeof startAudio === 'function') startAudio();
       const f = DUI.acts[Number(b.dataset.a)]; if (!f) return;
@@ -389,9 +404,23 @@ function duiSync() {
       for (const x of DUI.el.querySelectorAll('.f')) x.classList.remove('f');
       DUI.kb = false;
     });
-    addEventListener('resize', () => { if (DUI.scr) setTimeout(duiLayout, 60); });
+    DUI.el.addEventListener('pointerdown', swDown);
+    DUI.el.addEventListener('pointermove', swMove);
+    DUI.el.addEventListener('pointerup', swUp);
+    DUI.el.addEventListener('pointercancel', swUp);
+    DUI.el.addEventListener('scroll', e => { if (e.target.nodeType === 1) duiFade(e.target); }, true);   // scroll doesn't bubble: caught on the way down
+    addEventListener('resize', () => { if (DUI.scr) setTimeout(() => { duiLayout(); duiFades(); }, 60); });
   }
-  if (scr !== DUI.scr) { DUI.scr = scr; DUI.det = false; DUI.fi = null; if (scr !== 'mon') DUI.monI = -1; }
+  if (scr !== DUI.scr) {
+    // a list left for one opened on top of it (AJUSTES → MODS) is where it was on the way back; going back from it, it forgets
+    const d = UI.from.length;
+    if (DUI.scr) { if (d > DUI.depth) DUI.mem[DUI.scr] = { d: DUI.depth, tops: duiTops() }; else delete DUI.mem[DUI.scr]; }
+    const m = scr && DUI.mem[scr];
+    DUI.restore = m && m.d === d ? m.tops : null;
+    if (scr) delete DUI.mem[scr];
+    DUI.depth = d;
+    DUI.scr = scr; DUI.det = false; DUI.fi = null; if (scr !== 'mon') DUI.monI = -1;
+  }
   DUI.el.hidden = !scr;
   document.body.classList.toggle('dui', !!scr);
   if (scr) duiRender(false);
@@ -401,19 +430,81 @@ function duiRender(force) {
   const s = DUI.scr;
   const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'mods' ? modsHtml() : s === 'post' ? postHtml() : s === 'inst' ? instHtml() : s === 'pause' ? pauseHtml() : endHtml();
   const html = '<div class="box ' + s + (duiTall() ? ' tall' : ' wide') + '">' + (s === 'home' || s === 'mode' || s === 'mon' ? (duiTall() ? '' : '<div class="paper"></div>') : '') + inner + '</div>';
-  // the same screen keeps its elements (and the focus): only redraw when what it says has changed
-  const key = html.replace(/data-a="\d+"/g, '');
-  if (!force && key === DUI.html && DUI.el.firstChild) { relink(html); return; }
+  // the same screen keeps its elements (and the focus): only redraw when what it says has changed; a number that
+  // counts (data-live) changes in place, so the buttons under a finger stay the same buttons
+  const key = html.replace(/data-a="\d+"/g, '').replace(/(data-live="1"[^>]*>)[^<]*/g, '$1');
+  if (!force && key === DUI.html && DUI.el.firstChild && DUI.shown === s) { relink(html); return; }
   DUI.html = key;
-  DUI.el.innerHTML = html;
+  duiPaint(html);
+}
+function duiPaint(html) { // new elements, with every list where it was (or where it was left, coming back to it)
+  const tops = DUI.shown === DUI.scr ? duiTops() : DUI.restore;
+  DUI.el.innerHTML = html; DUI.shown = DUI.scr; DUI.restore = null;
   duiLayout();
+  duiSetTops(tops);
+  duiFades();
   duiFocusPaint();
 }
 function relink(html) { // the handlers changed but not the words: keep the elements, refresh their numbers
   const tmp = document.createElement('div'); tmp.innerHTML = html;
   const a = [...tmp.querySelectorAll('[data-a]')], b = [...DUI.el.querySelectorAll('[data-a]')];
-  if (a.length !== b.length) { DUI.el.innerHTML = html; duiLayout(); duiFocusPaint(); return; }
+  if (a.length !== b.length) { duiPaint(html); return; }
   a.forEach((n, i) => { b[i].dataset.a = n.dataset.a; });
+  const la = tmp.querySelectorAll('[data-live]'), lb = DUI.el.querySelectorAll('[data-live]');
+  la.forEach((n, i) => { if (lb[i] && lb[i].textContent !== n.textContent) lb[i].textContent = n.textContent; });
+  if (DUI.restore) { duiSetTops(DUI.restore); DUI.restore = null; duiFades(); }   // shown again after a screen drawn on the picture
+}
+
+// ---- sliding: lists keep their place and show where they go on; the monster changes with a swipe; the sheet drags away
+const DUI_SCROLL = '.sheet .scr, .page .body, .over .card';
+function duiScrollers() { return DUI.el ? [...DUI.el.querySelectorAll(DUI_SCROLL)] : []; }
+function duiTops() { return duiScrollers().map(n => n.scrollTop); }
+function duiSetTops(tops) { if (tops) duiScrollers().forEach((n, i) => { if (tops[i]) n.scrollTop = tops[i]; }); }
+function duiFade(n) { // a soft edge at the top or the bottom where the list goes on (the card keeps its own border)
+  if (!n.matches || !n.matches('.scr, .page .body')) return;
+  const more = n.scrollHeight - n.clientHeight;
+  n.classList.toggle('fu', more > 1 && n.scrollTop > 2);
+  n.classList.toggle('fd', more > 1 && n.scrollTop < more - 2);
+}
+function duiFades() { duiScrollers().forEach(duiFade); }
+// one finger or the mouse at a time: sideways over the monster's window shows the next one (the arrows do the same);
+// the sheet's top edge follows the finger, and far enough, or flicked, the sheet closes
+const SW = { id: null, kind: '', el: null, x: 0, y: 0, dx: 0, dy: 0, t: 0, done: -1e9 };
+function swDown(e) {
+  if (SW.id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const blob = e.target.closest('[data-blob]'), hd = e.target.closest('.sheet .hd');
+  if (!blob && !hd) return;
+  Object.assign(SW, { id: e.pointerId, kind: blob ? 'mon' : 'sheet', el: blob || hd.parentNode, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now() });
+  try { SW.el.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+}
+function swMove(e) {
+  if (e.pointerId !== SW.id) return;
+  SW.dx = e.clientX - SW.x; SW.dy = e.clientY - SW.y;
+  if (SW.kind !== 'sheet') return;
+  const right = SW.el.classList.contains('right'), d = Math.max(0, right ? SW.dx : SW.dy);
+  SW.el.classList.add('drag');
+  SW.el.style.transform = d ? (right ? 'translateX(' : 'translateY(') + d.toFixed(0) + 'px)' : '';
+}
+function swUp(e) {
+  if (e.pointerId !== SW.id) return;
+  const { kind, el, dx, dy } = SW, dt = Math.max(1, performance.now() - SW.t);
+  SW.id = null;
+  if (kind === 'mon') {
+    if (e.type === 'pointercancel' || Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+    SW.done = performance.now();
+    const d = dx < 0 ? 1 : -1;   // a finger going left brings the next one, as on a phone's photos
+    if (DUI.scr === 'mon') { DUI.monI = (DUI.monI + d + MON_ORDER.length) % MON_ORDER.length; sfx('ui_change'); }
+    else if (DUI.scr === 'home') monSwap(d);
+    duiRender(true);
+    return;
+  }
+  const right = el.classList.contains('right'), d = right ? dx : dy, size = right ? el.offsetWidth : el.offsetHeight;
+  el.classList.remove('drag');
+  if (e.type !== 'pointercancel' && (d > Math.min(120, size * 0.3) || (d > 30 && d / dt > 0.5))) {
+    SW.done = performance.now();
+    el.style.transform = right ? 'translateX(100%)' : 'translateY(100%)';
+    setTimeout(() => { if (DUI.scr === 'mode' && UI.scr === 'pick') { goBack(); duiRender(true); } }, 170);
+  } else el.style.transform = '';
 }
 function duiFocusables() { return [...DUI.el.querySelectorAll('button[data-a], [data-blob][data-a]')].filter(n => !n.disabled && n.offsetParent !== null && !n.closest('.shade')); }
 function duiFocusPaint() {
@@ -443,7 +534,7 @@ function duiMove(dx, dy) { // the nearest button that way
 function duiKeys() {
   if (uiT < UI.lockT) return;
   const pad = inputMode === 'pad';
-  const up = pressed('ArrowUp') || pressed('KeyW'), dn = pressed('ArrowDown') || pressed('KeyS');
+  const up = navRep(NAV_UP), dn = navRep(NAV_DN);   // menu.js: held, they go on down a long list
   const lt = pressed('ArrowLeft') || pressed('KeyA'), rt = pressed('ArrowRight') || pressed('KeyD');
   const ok = pressed('Enter') || pressed('KeyJ') || pressed('NumpadEnter') || (!pad && pressed('Space'));
   const back = pressed('Escape') || pressed('Backspace') || (pad && pressed('Space'));

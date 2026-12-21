@@ -279,7 +279,7 @@ const WR_CSS = `
 #wr { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(10,4,16,0.6);
   padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   font: 700 14px/1.25 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.03em; color: #fff; outline: none; }
-#wr .card { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: #1a0c28; border: 2px solid #05020a; border-radius: 12px;
+#wr .card { width: min(460px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; background: #1a0c28; border: 2px solid #05020a; border-radius: 12px;
   box-shadow: inset 0 2px 0 rgba(255,170,90,0.5), 0 6px 30px rgba(0,0,0,0.5); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 #wr .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #wr .top b { color: #ffd34a; font-size: 17px; }

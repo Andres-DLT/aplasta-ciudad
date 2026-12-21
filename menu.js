@@ -240,9 +240,21 @@ addEventListener('pointerup', e => onMenuPtr('up', e));
 
 // ---- one step of a menu: the keys, then the focus kept on something that can take it ---------------------------------
 function selectable(i) { const it = UI.items[i]; return it && it.t !== 'text'; }
-function moveSel(d, quiet) {
+function moveSel(d, quiet, stay) { // stay: a held key stops at the end of the list instead of going round
   const n = UI.items.length;
-  for (let k = 1; k <= n; k++) { const i = (UI.sel + d * k + n * 4) % n; if (selectable(i)) { UI.sel = i; if (!quiet) sfx('ui_move'); return; } }
+  for (let k = 1; k <= n; k++) {
+    const j = UI.sel + d * k;
+    if (stay && (j < 0 || j >= n)) return;
+    const i = (j + n * 4) % n; if (selectable(i)) { UI.sel = i; if (!quiet) sfx('ui_move'); return; }
+  }
+}
+// up and down, held: one step at once, then on their own after a moment, so a long list doesn't take a press per row
+// (1: pressed now, 2: held and repeating; the keyboard's own repeat is ignored, a controller has none)
+const NAV_UP = ['ArrowUp', 'KeyW'], NAV_DN = ['ArrowDown', 'KeyS'], NAV = { code: '', t: 0 };
+function navRep(codes) {
+  for (const c of codes) if (pressed(c)) { NAV.code = c; NAV.t = uiT + 0.38; return 1; }
+  if (codes.includes(NAV.code) && down.has(NAV.code) && uiT >= NAV.t) { NAV.t = uiT + 0.085; return 2; }
+  return 0;
 }
 function menuStep() {
   UI.items = buildItems();
@@ -267,12 +279,12 @@ function menuStep() {
   if (typeof duiActive === 'function' && duiActive()) { duiKeys(); return; }   // ui.js: this screen is drawn in HTML
   if (uiT < UI.lockT) return;
   const pad = inputMode === 'pad';
-  const up = pressed('ArrowUp') || pressed('KeyW'), dn = pressed('ArrowDown') || pressed('KeyS');
+  const up = navRep(NAV_UP), dn = navRep(NAV_DN);
   const lt = pressed('ArrowLeft') || pressed('KeyA'), rt = pressed('ArrowRight') || pressed('KeyD');
   const ok = pressed('Enter') || pressed('KeyJ') || pressed('NumpadEnter') || (!pad && pressed('Space'));
   const back = pressed('Escape') || pressed('Backspace') || (pad && pressed('Space'));
-  if (up) { moveSel(-1); return; }
-  if (dn) { moveSel(1); return; }
+  if (up) { moveSel(-1, false, up === 2); return; }
+  if (dn) { moveSel(1, false, dn === 2); return; }
   if (lt || rt) {
     if (it && it.chg) { it.chg(rt ? 1 : -1); sfx('ui_change'); }
     else if (it && it.t === 'card') { const n = UI.items.filter(x => x.t === 'card').length; UI.sel = (UI.sel + (rt ? 1 : n - 1)) % n; HX.psel = UI.sel; sfx('ui_move'); }
@@ -441,7 +453,7 @@ function drawSettingsInfo(g, id, x, y, w, h) {
 // ---- a phone held upright: the picture is too small to tap, so the same menu also shows as big buttons under it ----
 const TLIST_CSS = `
 #tlist { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 8px; overflow-y: auto; touch-action: pan-y; z-index: 6; font: 700 15px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+  display: flex; flex-direction: column; gap: 8px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; z-index: 6; font: 700 15px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 #tlist .h { color: #ff8a1e; font-size: 12px; padding: 4px 4px 0; }
 #tlist .r { display: flex; gap: 6px; flex: 0 0 auto; }
 #tlist .r button { flex: 1; }
