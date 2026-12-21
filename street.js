@@ -14,7 +14,7 @@ const LEAF = [[0.24, 0.52, 0.22], [0.30, 0.58, 0.25], [0.20, 0.44, 0.24], [0.42,
 
 function initStreet(scene) {
   const mat = () => ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true });
-  const geo = makeBox(1, 1, 1, 1); geo.translate(0, 0.5, 0);   // standing on y = 0
+  const geo = makeBoxIdx(1, 1, 1, 1); geo.translate(0, 0.5, 0);   // standing on y = 0
   ST.box = makeInstanced(geo, mat(), ST_MAX.box, { tint: true }); ST.box.count = 0; scene.add(ST.box);
   ST.cone = makeInstanced(makePyramid(1, 1, 1), mat(), ST_MAX.cone, { tint: true }); ST.cone.count = 0; scene.add(ST.cone);
   buildSkyline(scene);

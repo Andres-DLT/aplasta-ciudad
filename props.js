@@ -4,9 +4,9 @@
 // a block of the roof; when that block goes, the piece falls apart into debris with it.
 // Three instanced meshes draw them all: boxes, gabled roofs and tanks, each piece with its own size and tint.
 
-const PROPS = { list: [], box: null, roof: null, tank: null, spire: null, n: { box: 0, roof: 0, tank: 0, spire: 0 }, ready: false };
-const PROP_KINDS = ['box', 'roof', 'tank', 'spire'];
-const PROP_MAX = { box: 14000, roof: 1400, tank: 1600, spire: 600 };
+const PROPS = { list: [], n: { box: 0, roof: 0, tank: 0, spire: 0, trim: 0 }, ready: false };
+const PROP_KINDS = ['box', 'roof', 'tank', 'spire', 'trim'];   // trim: the small boxes of a front (ledges, signs, balconies), drawn without a shadow
+const PROP_MAX = { box: 14000, roof: 1400, tank: 1600, spire: 600, trim: 16000 };
 
 // a gabled roof one unit wide, high and deep, standing on y = 0, the ridge along x
 function makeGable() {
@@ -17,8 +17,9 @@ function makeGable() {
 // so the GPU skips the squares out of view; a piece that falls sends the GPU only its own place in the list.
 function initProps(scene) {
   const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1); cyl.translate(0, 0.5, 0);
-  PROPS.geo = { box: makeBoxIdx(1, 1, 1, 1), roof: makeGable(), tank: cyl, spire: makePyramid(1, 1, 1) };
-  PROPS.mat = { box: ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }), roof: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }),
+  PROPS.geo = { box: makeBoxIdx(1, 1, 1, 1), roof: makeGable(), tank: cyl, spire: makePyramid(1, 1, 1), trim: makeBoxIdx(1, 1, 1, 1) };
+  const boxMat = ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true });
+  PROPS.mat = { box: boxMat, trim: boxMat, roof: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }),
     tank: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }), spire: ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }) };
   PROPS.scene = scene; PROPS.chunks = []; PROPS.key = '';
   PROPS.ready = true;
@@ -44,6 +45,7 @@ function chunkProps() {
     const m = makeInstanced(PROPS.geo[ch.kind].clone(), PROPS.mat[ch.kind], ch.list.length, { tint: true });
     m.count = ch.list.length;
     m.boundingSphere = ch.box.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true;
+    if (ch.kind === 'trim') m.userData.noShadow = true;
     ch.mesh = m; PROPS.scene.add(m);
   }
   PROPS.placed = PROPS.list.map(p => ({ ch: p.ch, slot: p.slot }));
@@ -104,6 +106,7 @@ function resetProps() {
     const all = []; for (let iz = 0; iz < b.nz; iz++) for (let ix = 0; ix < b.nx; ix++) all.push(topBlock(b, ix, iz));
     const f = frontOf(b);
     // a city's own buildings and monuments dress themselves (cities.js); a city can also dress the common ones its way
+    if (typeof dtDress === 'function' && CITY.T && CITY.T.items) dtDress(b, { top, x0, z0, bx, bz, f, h1, h2, h3 });   // detalle.js: the fronts and roofs of a real city
     if (ARCH[b.key] && ARCH[b.key].deco) { ARCH[b.key].deco(b, { top, x0, z0, bx, bz, corner, all, f, h1, h2, h3 }); continue; }
     if (CITY.T && CITY.T.deco && CITY.T.deco(b, { top, x0, z0, bx, bz, corner, all, f, h1, h2, h3 })) continue;
     if (b.key === 'H3') { // a house: a pitched roof over the whole top, a chimney, and now and then an awning over the door
@@ -205,7 +208,7 @@ function writeProp(p) {
   const m = p.ch.mesh;
   if (p.alive) {
     _pe.set(0, p.ry, 0); _pq.setFromEuler(_pe);
-    _pp.set(p.x, p.y + (p.kind === 'box' ? p.sy / 2 : 0), p.z); _ps.set(p.sx, p.sy, p.sz);
+    _pp.set(p.x, p.y + (p.kind === 'box' || p.kind === 'trim' ? p.sy / 2 : 0), p.z); _ps.set(p.sx, p.sy, p.sz);
     _pm.compose(_pp, _pq, _ps);
   } else _pm.makeScale(0, 0, 0);
   m.setMatrixAt(p.slot, _pm);
@@ -223,14 +226,20 @@ function breakProps() {
     for (const s of p.sup) if (!s || !s.alive) { ok = false; break; }
     if (ok) continue;
     p.alive = false; writeProp(p);
-    const n = p.kind === 'roof' ? 6 : p.kind === 'tank' ? 4 : 1;
+    const n = p.kind === 'roof' ? 6 : p.kind === 'tank' ? 4 : p.kind === 'trim' ? (p.sx * p.sy * p.sz > 0.3 ? 1 : 0) : 1;   // a thin ledge breaks up into nothing worth throwing
     for (let i = 0; i < n; i++) spawnPiece(p.x + vspread(p.sx / 3), p.y + 0.6, p.z + vspread(p.sz / 3), vspread(6), vrand(4, 10), vspread(6), vrand(0.5, 1.1) * Math.min(1.6, Math.max(0.5, p.sx / 2)), p.tint[0], p.tint[1], p.tint[2], 0);
     if (p.neon) fxSparks(p.x, p.y + 1, p.z, 8, 10);
   }
 }
-// once per drawing: masts blink, neon signs glow at night
+// once per drawing: masts blink, neon signs glow at night; the trim of the fronts far from the camera is not drawn
+// (a ledge or a sign a hundred units away is a pixel, and the fog is thick there)
+const _pc = new THREE.Vector3();
 function syncProps() {
   if (!PROPS.ready) return;
+  if (typeof camera !== 'undefined' && camera) for (const ch of PROPS.chunks) if (ch.kind === 'trim') {
+    const s = ch.mesh.boundingSphere;
+    ch.mesh.visible = (typeof PL !== 'undefined' && PL.n > 1) || camera.position.distanceTo(s.center) - s.radius < 105;   // two cameras on one screen: all of it
+  }
   if (!(typeof NET !== 'undefined' && NET.lock)) breakProps();
   const night = SHARED.uNight.value, blinkOn = Math.floor(uiT * 1.6) % 2 === 0;
   for (const p of PROPS.list) {
