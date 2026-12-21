@@ -31,7 +31,7 @@ Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega
 - **Escarabajo Titán:** blindado y lento; su cuerno lanza bloques por el aire y su especial es una embestida que atraviesa manzanas enteras en línea recta.
 - **Gorila Glaciar:** pesado, de puños enormes que golpean el suelo; su aliento congela edificios y tropas, y lo congelado se rompe de un solo golpe.
 
-**Mods (Ajustes › Mods):** apagados de inicio. Al activarlos se suman seis personajes de parodia, sin relación con las personas reales, como caricaturas gigantes con el mismo trato para todos: Claudia Sheinbaum (energía solar), AMLO (batazo y carrera al home), Enrique Peña Nieto (lluvia de reformas), Donald Trump (tiro de golf), Vladímir Putin (llave de judo e invierno ruso) y Elon Musk (propulsor de cohete). Funcionan en todos los modos; sus partidas no entran a los récords mundiales.
+**Mods (Ajustes › Mods):** apagados de inicio. Al activarlos se suman seis personajes de parodia, sin relación con las personas reales, como caricaturas gigantes con el mismo trato para todos y un atuendo propio cada uno: Claudia Sheinbaum (energía solar), AMLO (batazo y carrera al home), Enrique Peña Nieto (lluvia de reformas), Donald Trump (tiro de golf), Vladímir Putin (llave de judo e invierno ruso) y Elon Musk (propulsor de cohete). Funcionan en todos los modos; sus partidas no entran a los récords mundiales.
 
 Los modos:
 
