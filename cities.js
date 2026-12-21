@@ -72,8 +72,46 @@ function cityBackdrop() {
   for (const k in BACKDROP) BACKDROP[k].visible = false;
   const T = CITY.T;
   if (!T || !T.backdrop || typeof worldScene === 'undefined' || !worldScene) return;
-  if (!BACKDROP[T.key]) { const g = new THREE.Group(); T.backdrop(g); worldScene.add(g); BACKDROP[T.key] = g; }
+  if (!BACKDROP[T.key]) { const g = new THREE.Group(); T.backdrop(g); farPieces(g); worldScene.add(g); BACKDROP[T.key] = g; }
   BACKDROP[T.key].visible = true;
+}
+// The skyline beyond the map is thousands of boxes: each instanced mesh of it is cut into slices around the city, so
+// the GPU draws only the slices in front of the camera, and none of it is drawn into the sun's shadow map.
+function farPieces(g) {
+  const SL = 12, _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+  for (const o of g.children.slice()) {
+    if (!o.isInstancedMesh || o.count < 48) continue;
+    const tint = o.geometry.attributes.aTint, geo = boxToIdx(o.geometry);
+    geo.computeBoundingSphere();
+    const r0 = geo.boundingSphere ? geo.boundingSphere.radius : 1;
+    const parts = [];
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, _m); _m.decompose(_p, _q, _s);
+      const k = Math.floor(((Math.atan2(_p.z - 10, _p.x) / (2 * Math.PI)) + 1) * SL) % SL;
+      (parts[k] = parts[k] || []).push(i);
+    }
+    for (const list of parts) {
+      if (!list) continue;
+      const pg = geo.clone();
+      for (const n in pg.attributes) if (pg.attributes[n].isInstancedBufferAttribute) pg.deleteAttribute(n);
+      const m = makeInstanced(pg, o.material, list.length, { tint: !!tint });
+      const box = new THREE.Box3();
+      list.forEach((i, j) => {
+        o.getMatrixAt(i, _m); m.setMatrixAt(j, _m);
+        _m.decompose(_p, _q, _s);
+        const r = r0 * Math.max(_s.x, _s.y, _s.z);
+        box.expandByPoint(_p.clone().addScalar(-r)); box.expandByPoint(_p.clone().addScalar(r));
+        if (tint) for (let c = 0; c < 4; c++) m.geometry.attributes.aTint.array[j * 4 + c] = tint.array[i * 4 + c];
+      });
+      m.count = list.length; m.instanceMatrix.needsUpdate = true;
+      if (tint) m.geometry.attributes.aTint.needsUpdate = true;
+      m.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true;
+      m.position.copy(o.position); m.updateMatrix();
+      g.add(m);
+    }
+    g.remove(o); o.geometry.dispose();
+  }
+  g.traverse(o => { o.userData.noShadow = true; });
 }
 function farCone(g, x, z, r, h, tint, snow, seg) {
   const m = ps1Mat({ mat: 0, base: tint, texel: 8, fogMax: 0.6 });

@@ -115,6 +115,10 @@ const _shHide = [];
 function renderShadows(scene, focus) {
   if (!STYLE.shadow || !renderer) return;
   shadowSetup();
+  // a device that can't keep up (the picture already shrank) redraws the sun's map every other frame: the city's
+  // shadows barely move, and the monster's lags a thirtieth of a second
+  SHADOW.tick = (SHADOW.tick || 0) + 1;
+  if (QUALITY < 0.9 && SHADOW.tick % 2 && SHARED.uShadowOn.value) return;
   const c = SHADOW.cam, R = SHADOW.radius, L = SHARED.uLightDir.value;
   // the camera stands up the light from the middle of the view; it snaps to whole texels so the edges don't crawl
   const texel = (2 * R) / SHADOW.size;
@@ -129,7 +133,7 @@ function renderShadows(scene, focus) {
   scene.traverse(o => {
     if (!o.visible || !o.material) return;
     const m = o.material;
-    if (m.transparent || m.side === THREE.BackSide || (m.uniforms && (m.uniforms.uAtlas || m.uniforms.uBeam)) || (m.uniforms && m.uniforms.uAlpha && m.uniforms.uAlpha.value < 0.99)) { o.visible = false; _shHide.push(o); }
+    if (o.userData.noShadow || m.transparent || m.side === THREE.BackSide || (m.uniforms && (m.uniforms.uAtlas || m.uniforms.uBeam)) || (m.uniforms && m.uniforms.uAlpha && m.uniforms.uAlpha.value < 0.99)) { o.visible = false; _shHide.push(o); }
   });
   const prevT = renderer.getRenderTarget(), prevO = scene.overrideMaterial;
   scene.overrideMaterial = SHADOW.mat;

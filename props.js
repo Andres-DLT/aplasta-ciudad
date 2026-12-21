@@ -6,21 +6,56 @@
 
 const PROPS = { list: [], box: null, roof: null, tank: null, spire: null, n: { box: 0, roof: 0, tank: 0, spire: 0 }, ready: false };
 const PROP_KINDS = ['box', 'roof', 'tank', 'spire'];
-const PROP_MAX = { box: 2600, roof: 200, tank: 240, spire: 80 };
+const PROP_MAX = { box: 14000, roof: 1400, tank: 1600, spire: 600 };
 
 // a gabled roof one unit wide, high and deep, standing on y = 0, the ridge along x
 function makeGable() {
   const A = [-0.5, 0, -0.5], B = [0.5, 0, -0.5], C = [0.5, 0, 0.5], D = [-0.5, 0, 0.5], E = [-0.5, 1, 0], F = [0.5, 1, 0];
   return geoFromTris([[D, C, F], [D, F, E], [B, A, E], [B, E, F], [A, D, E], [C, B, F], [A, B, C], [A, C, D]], [0, 0.3, 0]);
 }
+// Like the blocks (city.js), the pieces are drawn in squares of the map, one instanced mesh for each kind in each square,
+// so the GPU skips the squares out of view; a piece that falls sends the GPU only its own place in the list.
 function initProps(scene) {
-  const mk = (geo, mat, n) => { const m = makeInstanced(geo, mat, n, { tint: true }); m.count = 0; scene.add(m); return m; };
-  PROPS.box = mk(makeBox(1, 1, 1, 1), ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }), PROP_MAX.box);
-  PROPS.roof = mk(makeGable(), ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }), PROP_MAX.roof);
   const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1); cyl.translate(0, 0.5, 0);
-  PROPS.tank = mk(cyl, ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }), PROP_MAX.tank);
-  PROPS.spire = mk(makePyramid(1, 1, 1), ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }), PROP_MAX.spire);
+  PROPS.geo = { box: makeBoxIdx(1, 1, 1, 1), roof: makeGable(), tank: cyl, spire: makePyramid(1, 1, 1) };
+  PROPS.mat = { box: ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }), roof: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }),
+    tank: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }), spire: ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }) };
+  PROPS.scene = scene; PROPS.chunks = []; PROPS.key = '';
   PROPS.ready = true;
+}
+// the pieces of this city, sorted into their squares; made again only when the city changes
+function chunkProps() {
+  const key = CITY.theme + ':' + CITY.num + ':' + PROPS.list.length;
+  if (PROPS.key === key) { PROPS.list.forEach((p, i) => { const q = PROPS.placed[i]; p.ch = q.ch; p.slot = q.slot; }); return; }
+  PROPS.key = key;
+  for (const ch of PROPS.chunks) { PROPS.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh.dispose(); }
+  PROPS.chunks = [];
+  const by = new Map();
+  for (const p of PROPS.list) {
+    const cx = Math.max(0, Math.min(3, Math.floor((p.x + GOFF) / 50))), cz = Math.max(0, Math.min(3, Math.floor((p.z + GOFF) / 50)));   // bigger squares than the blocks': fewer pieces, fewer meshes
+    const k = p.kind + ':' + cx + ':' + cz;
+    let ch = by.get(k);
+    if (!ch) { ch = { kind: p.kind, list: [], lo: 1e9, hi: -1, box: new THREE.Box3(), mesh: null }; by.set(k, ch); PROPS.chunks.push(ch); }
+    p.ch = ch; p.slot = ch.list.length; ch.list.push(p);
+    const r = Math.max(p.sx, p.sz) * 0.75 + 0.5;
+    ch.box.expandByPoint(new THREE.Vector3(p.x - r, p.y - 0.5, p.z - r)); ch.box.expandByPoint(new THREE.Vector3(p.x + r, p.y + p.sy + 0.5, p.z + r));
+  }
+  for (const ch of PROPS.chunks) {
+    const m = makeInstanced(PROPS.geo[ch.kind].clone(), PROPS.mat[ch.kind], ch.list.length, { tint: true });
+    m.count = ch.list.length;
+    m.boundingSphere = ch.box.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true;
+    ch.mesh = m; PROPS.scene.add(m);
+  }
+  PROPS.placed = PROPS.list.map(p => ({ ch: p.ch, slot: p.slot }));
+}
+function propsDirty(p) { const ch = p.ch; if (!ch) return; if (p.slot < ch.lo) ch.lo = p.slot; if (p.slot > ch.hi) ch.hi = p.slot; }
+function propsUpload() {
+  for (const ch of PROPS.chunks) {
+    if (ch.hi < ch.lo) continue;
+    const n = ch.hi - ch.lo + 1;
+    for (const [at, w] of [[ch.mesh.instanceMatrix, 16], [ch.mesh.geometry.attributes.aTint, 4]]) { at.clearUpdateRanges(); at.addUpdateRange(ch.lo * w, n * w); at.needsUpdate = true; }
+    ch.lo = 1e9; ch.hi = -1;
+  }
 }
 // a number from a building and a salt, the same every time, so a city's roofs never change between runs
 function phash(a, b) { let h = Math.imul(a + 1, 2654435761) ^ Math.imul(b + 7, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
@@ -160,12 +195,14 @@ function resetProps() {
     }
   }
   if (typeof resetStreet === 'function') resetStreet();
+  chunkProps();
   for (const p of PROPS.list) writeProp(p);
-  for (const k of PROP_KINDS) { const m = PROPS[k]; m.count = PROPS.n[k]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aTint.needsUpdate = true; }
+  propsUpload();
 }
 const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pp = new THREE.Vector3(), _ps = new THREE.Vector3(), _pe = new THREE.Euler();
 function writeProp(p) {
-  const m = PROPS[p.kind];
+  if (!p.ch) return;
+  const m = p.ch.mesh;
   if (p.alive) {
     _pe.set(0, p.ry, 0); _pq.setFromEuler(_pe);
     _pp.set(p.x, p.y + (p.kind === 'box' ? p.sy / 2 : 0), p.z); _ps.set(p.sx, p.sy, p.sz);
@@ -174,6 +211,7 @@ function writeProp(p) {
   m.setMatrixAt(p.slot, _pm);
   const t = m.geometry.attributes.aTint.array, k = p.slot * 4;
   t[k] = p.tint[0]; t[k + 1] = p.tint[1]; t[k + 2] = p.tint[2]; t[k + 3] = 0.5;
+  propsDirty(p);
 }
 // a piece whose block has gone breaks up: once per drawing, or online once per step (net.js), where the debris it
 // throws must come out the same on both phones
@@ -184,7 +222,7 @@ function breakProps() {
     let ok = true;
     for (const s of p.sup) if (!s || !s.alive) { ok = false; break; }
     if (ok) continue;
-    p.alive = false; writeProp(p); PROPS[p.kind].instanceMatrix.needsUpdate = true;
+    p.alive = false; writeProp(p);
     const n = p.kind === 'roof' ? 6 : p.kind === 'tank' ? 4 : 1;
     for (let i = 0; i < n; i++) spawnPiece(p.x + vspread(p.sx / 3), p.y + 0.6, p.z + vspread(p.sz / 3), vspread(6), vrand(4, 10), vspread(6), vrand(0.5, 1.1) * Math.min(1.6, Math.max(0.5, p.sx / 2)), p.tint[0], p.tint[1], p.tint[2], 0);
     if (p.neon) fxSparks(p.x, p.y + 1, p.z, 8, 10);
@@ -194,7 +232,6 @@ function breakProps() {
 function syncProps() {
   if (!PROPS.ready) return;
   if (!(typeof NET !== 'undefined' && NET.lock)) breakProps();
-  const dirty = { box: false, roof: false, tank: false, spire: false };
   const night = SHARED.uNight.value, blinkOn = Math.floor(uiT * 1.6) % 2 === 0;
   for (const p of PROPS.list) {
     if (!p.alive) continue;
@@ -204,5 +241,5 @@ function syncProps() {
       fxNow('glow', p.x, p.y + p.sy * 0.5, p.z, 2.4 * k * f, p.tint[0], p.tint[1], p.tint[2], 0.8, 0.5 * k);
     }
   }
-  for (const k in dirty) if (dirty[k]) PROPS[k].instanceMatrix.needsUpdate = true;
+  propsUpload();
 }

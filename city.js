@@ -260,7 +260,7 @@ function fuelCells(f, d) { // a tank blocks the ground under it like a one-block
 // alive, and with at least one face open to the air (a block walled in on all sides is skipped until a neighbour
 // goes). The drawn ones sit at the front of the square's list and the mesh draws that many; a change sends the GPU
 // only the part of the list that changed. None of this touches the game's numbers: it is the drawing alone.
-const CH = 25, CHN = Math.ceil(2 * GOFF / CH), OH = 64;
+const CH = 34, CHN = Math.ceil(2 * GOFF / CH), OH = 64;
 const OCC = new Uint8Array(GRID * GRID * OH);   // 1 where a living block stands: x, z by the block grid, y by floors
 function occAt(gx, gy, gz) { return gx < 0 || gz < 0 || gx >= GRID || gz >= GRID || gy >= OH ? 0 : OCC[(gy * GRID + gz) * GRID + gx]; }
 function occIdx(bl) { return (((bl.y - 1) / BS) * GRID + (bl.z - 1 + GOFF) / BS) * GRID + (bl.x - 1 + GOFF) / BS; }

@@ -849,8 +849,11 @@ function makeBox(w, h, d, uvUnit) {
   return g;
 }
 // the same box with shared corners: 24 corners and 36 indices, so a GPU shades each corner once, not 36 times
-function makeBoxIdx(w, h, d, uvUnit) {
-  const src = makeBox(w, h, d, uvUnit), P = src.attributes.position.array, N = src.attributes.normal.array, U = src.attributes.uv.array;
+function makeBoxIdx(w, h, d, uvUnit) { return boxToIdx(makeBox(w, h, d, uvUnit)); }
+// a box made by makeBox (moved or not) with its corners shared; anything else comes back as it was
+function boxToIdx(src) {
+  if (src.index || !src.attributes.position || src.attributes.position.count !== 36 || !src.attributes.uv) return src;
+  const P = src.attributes.position.array, N = src.attributes.normal.array, U = src.attributes.uv.array;
   const p = [], n = [], u = [], idx = [];
   for (let f = 0; f < 6; f++) {
     for (const k of [0, 1, 2, 5]) { const v = f * 6 + k; p.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); n.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]); u.push(U[v * 2], U[v * 2 + 1]); }
