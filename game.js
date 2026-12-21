@@ -752,9 +752,11 @@ function poseMonster() {
 function placeCamera() {
   const a = ALPHA;
   camera.position.set(lerp(cam.prev[0], cam.pos[0], a) + cam.shx, lerp(cam.prev[1], cam.pos[1], a) + cam.shy, lerp(cam.prev[2], cam.pos[2], a) + cam.shz);
-  camera.lookAt(lerp(cam.lprev[0], cam.look[0], a), lerp(cam.lprev[1], cam.look[1], a), lerp(cam.lprev[2], cam.look[2], a));
+  const lk = slowLook([lerp(cam.lprev[0], cam.look[0], a), lerp(cam.lprev[1], cam.look[1], a), lerp(cam.lprev[2], cam.look[2], a)]);   // slowmo.js: toward a big collapse
+  camera.lookAt(lk[0], lk[1], lk[2]);
   if (cam.roll) camera.rotateZ(cam.roll);
-  if (cam.fov !== tune.camFov) { cam.fov = tune.camFov; camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+  const fv = tune.camFov * (1 - slowZoom());   // slowmo.js: narrower while time is slow
+  if (cam.fov !== fv) { cam.fov = fv; camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld(true);
 }
 function titleCamera() { // a slow look over the city from the sea, before the monster rises

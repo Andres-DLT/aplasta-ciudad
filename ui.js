@@ -112,6 +112,7 @@ const DUI_CSS = `
 #dui .btns .pb { font-size: 20px; flex: 1 1 40%; }
 #dui .btns .pb.main { flex-basis: 100%; font-size: 24px; }
 #dui .btns .pb[disabled] { opacity: 0.5; }
+#dui .btns .pb.shr { display: flex; align-items: center; justify-content: center; gap: 8px; }
 #dui .more { font-size: 15px; color: var(--ink2); margin-top: 10px; text-decoration: underline; border: 0; background: none; padding: 6px; }
 #dui .det { font-size: 15px; color: var(--ink2); margin-top: 6px; border-top: 1.5px dashed rgba(var(--inkr),0.35); padding-top: 6px; }
 @media (prefers-reduced-motion: reduce) { #dui .play { animation: none; } }
@@ -139,6 +140,7 @@ const DICO = {
   city: '<path d="M3 21V10h5V4h7v7h6v10z"/><path d="M11 8h1M11 12h1M11 16h1M17 15h1"/>',
   lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M13 9h5M13 12h5M13 15h3"/><rect x="5.5" y="8" width="5" height="6" rx=".5"/>',
+  slow: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
 };
 const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
@@ -245,6 +247,7 @@ function setHtml() {
   h += lvl(t('Efectos', 'Effects'), 'fx', pct(SND.sfx), SND.sfx > 0, toggleSfx, stepSfx);
   h += '<div class="sub">' + t('Juego', 'Game') + '</div>';
   h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Tiembla menos y no vibra', 'Shakes less, no vibration') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
+  h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('Cuando caen muchos edificios a la vez', 'When many buildings fall at once') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
   if (typeof isStandalone === 'function' && !isStandalone()) {
     if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
@@ -294,7 +297,7 @@ function endHtml() {
   if (wl) h += '<div class="line wr' + (wl[2] ? ' hot' : '') + '">' + dEsc(desc(wl[0])) + '</div>';
   h += '<div class="btns">';
   const locked = uiT < UI.lockT;
-  UI.items.filter(it => it.t === 'btn').forEach((it, j) => { h += btn('pb' + (j === 0 ? ' main' : ''), dEsc(desc(it.label)), () => { if (uiT >= UI.lockT && it.act) it.act(); }, (j === 0 ? ' data-first="1"' : '') + (locked ? ' disabled' : '')); });
+  UI.items.filter(it => it.t === 'btn').forEach((it, j) => { h += btn('pb' + (j === 0 ? ' main' : '') + (it.id === 'share' ? ' shr' : ''), (it.id === 'share' && DICO.share ? dico('share') + ' ' : '') + dEsc(desc(it.label)), () => { if (uiT >= UI.lockT && it.act) it.act(); }, (j === 0 ? ' data-first="1"' : '') + (locked ? ' disabled' : '')); });
   h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });
   if (DUI.det) {
     const top = readTop(), best = Math.max(top[0] ? top[0].s : 0, st.score);

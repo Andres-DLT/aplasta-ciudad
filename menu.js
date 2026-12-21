@@ -87,6 +87,7 @@ function titleItems() {
     L.push({ t: 'text', label: 'AJUSTES', x: LX, y, w: LW, h: 10 }); y += 12;
     y = soundRows(L, y);
     y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
+    y = row(L, y, 'slow', 'CÁMARA LENTA', SLOW.on ? 'SÍ' : 'NO', () => setSlowOn(!SLOW.on), () => setSlowOn(!SLOW.on));
     y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
     y = fullRow(L, y, row, false);   // pads.js
@@ -164,8 +165,16 @@ function btnRow(labels, y) { // buttons side by side, centred
   let x = Math.floor((RW - tot) / 2);
   return labels.map((b, i) => { const it = { id: b[0], t: 'btn', label: b[1], x, y, w: ws[i], h: 20, act: b[2] }; x += ws[i] + gap; return it; });
 }
-function endItems() {
+function endItems() { // share.js: COMPARTIR joins the row when it fits, else sits under it
   if (NET.on && PL.n > 1) return netEndItems();
+  const L = endRow(), sh = typeof shareItem === 'function' ? shareItem() : null;
+  if (!sh || !L.length) return L;
+  const all = btnRow(L.map(it => [it.id, it.label, it.act]).concat([sh]), L[0].y), z = all[all.length - 1];
+  if (all[0].x >= 4 && z.x + z.w <= RW - 4) return all;
+  const b = btnRow([sh], L[0].y + 22); b[0].h = 16;   // under the row, at the foot of the picture
+  return L.concat(b);
+}
+function endRow() {
   const wb = typeof wrEndButton === 'function' ? wrEndButton() : null, W = a => wb ? a.concat([wb]) : a;   // records.js: the world table
   const again = () => { reset(); scene = 'play'; }, fresh = () => { reset(true); scene = 'play'; };
   if (inCamp()) {
@@ -237,6 +246,7 @@ function moveSel(d, quiet) {
 function menuStep() {
   UI.items = buildItems();
   if (typeof wrBusy === 'function' && wrBusy()) { wrKeys(); return; }   // records.js: its sheet is open over the menu
+  if (typeof shareBusy === 'function' && shareBusy()) { shareKeys(); return; }   // share.js: its sheet is open over the end screen
   const key = scene + '|' + UI.scr + '|' + (UI.pick ? UI.pick.what : '');
   if (UI.scene !== scene) { // a new scene: a moment before a key counts (a held punch or stomp must not choose), then the first item
     UI.scene = scene; UI.pdown = null;
@@ -419,6 +429,7 @@ function drawSettingsInfo(g, id, x, y, w, h) {
   else if (id === 'sound') say('SONIDO', 'TODO EL SONIDO, LA MÚSICA Y LOS EFECTOS. EN CUALQUIER MOMENTO LO CAMBIAS CON LA TECLA M.');
   else if (id === 'music') say('MÚSICA', 'EL VOLUMEN DE LA MÚSICA. CON < > LO SUBES O BAJAS; ENTER O UN CLIC LA APAGA PARA JUGAR SOLO CON LOS EFECTOS.');
   else if (id === 'sfx') say('EFECTOS', 'EL VOLUMEN DE LOS GOLPES, PISADAS, DERRUMBES Y EXPLOSIONES. CON < > LO SUBES O BAJAS; ENTER O UN CLIC LOS APAGA.');
+  else if (id === 'slow') say('CÁMARA LENTA', 'CUANDO CAEN MUCHOS EDIFICIOS A LA VEZ O UN MONUMENTO, EL TIEMPO VA MÁS LENTO UN MOMENTO. SIGUES CONTROLANDO A TU MONSTRUO.');
   else if (id === 'calm') say('CÁMARA', 'TRANQUILA: LA PANTALLA TIEMBLA MENOS CON LOS GOLPES Y LOS DERRUMBES, Y EL CONTROL O EL TELÉFONO NO VIBRAN. TECLA V.');
   else if (id === 'install') say('INSTALAR', 'AGREGA APLASTA CIUDAD A TU PANTALLA DE INICIO: ABRE COMO UNA APP Y SE JUEGA SIN CONEXIÓN.');
   else if (id === 'zero') say('CAMPAÑA DE CERO', 'BORRA EL AVANCE (NIVEL ' + (camp.lvl + 1) + ', ' + camp.perks.length + ' PODERES) Y EMPIEZA EN EL NIVEL 1. PULSA DOS VECES PARA CONFIRMAR.');
