@@ -320,7 +320,7 @@ function modeLines(m) {
   const mins = Math.round(tune.roundTime / 60) + ' MINUTOS';
   if (m === 'campaign') return [{ s: 'NIVEL ' + (camp.lvl + 1) + ' DE ' + CAMP_LEVELS.length + ': ' + LV().name, c: COL.yellow },
     { s: 'DERRIBA EL ' + LV().goal + '% Y VENCE AL JEFE ' + BOSS_KINDS[LV().boss].name + '.' },
-    { s: camp.perks.length ? 'PODERES GANADOS: ' + camp.perks.length : 'CINCO CIUDADES CON SU JEFE.', c: COL.gray }];
+    { s: camp.perks.length ? 'PODERES GANADOS: ' + camp.perks.length : 'SEIS CIUDADES CON SU JEFE.', c: COL.gray }];
   if (m === 'time') return [{ s: 'UN JUGADOR · ' + mins, c: COL.yellow }, { s: 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO.' }];
   if (m === 'free') return [{ s: 'UN JUGADOR · SIN RELOJ', c: COL.yellow }, { s: 'DERRIBA EL ' + tune.winPercent + '% ANTES DE QUE EL EJÉRCITO TE DERRIBE.' }];
   if (m === 'daily') return [{ s: 'RETO DEL ' + dayLabel() + ' · ' + mins, c: COL.yellow }, { s: 'LA MISMA CIUDAD PARA TODOS HOY. DERRIBA EL ' + tune.winPercent + '%.' }];

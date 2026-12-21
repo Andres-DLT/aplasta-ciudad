@@ -12,7 +12,7 @@
 const SECRET_CITIES = { 1810: 'cdmx' };
 // every other number is one of these, picked by a hash of the number; city 1, the made-up bay of the first
 // version, is kept for the automated tests (?manual=1) and for whoever types 1
-const PUBLIC_CITIES = [];   // filled as each city's map is drawn (map-*.js)
+const PUBLIC_CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];   // every number but 1 is one of the real cities (map-*.js)
 function secretCity(n) { return !!SECRET_CITIES[n]; }
 // the cities of the selector in MODO, in their order: each opens on its own number (the CDMX on 1810)
 const REAL_CITIES = [{ key: 'cdmx', num: 1810 }];
@@ -25,7 +25,7 @@ function cityTheme(n) {
   if (SECRET_CITIES[n]) return SECRET_CITIES[n];
   if (n === 1 || !PUBLIC_CITIES.length) return null;
   let h = Math.imul(n | 0, 2654435761) >>> 0; h ^= h >>> 13; h = Math.imul(h, 1597334677) >>> 0; h ^= h >>> 16;
-  return PUBLIC_CITIES[h % PUBLIC_CITIES.length];
+  return PUBLIC_CITIES[(h >>> 0) % PUBLIC_CITIES.length];
 }
 // the HTML menus write in sentence case; the names of cities and monuments keep their capitals
 function properNames(s) {

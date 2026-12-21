@@ -4,15 +4,16 @@
 // Everything here runs on the fixed step and draws from rng() like the rest of the game, so a city with the
 // same inputs plays out the same way.
 
-// ---- the campaign: five cities, each harder, each ending with a boss ---------------------------------------------
+// ---- the campaign: six real cities, each harder, each ending with a boss ---------------------------------------------
 // goal: % of the city to bring down before the boss comes · pace, dmg: how fast the army comes and how hard it hits
 // alert: the alert level the army starts at · boss: which machine waits at the end (see BOSS_KINDS)
-const CAMP_LEVELS = [
-  { name: 'BAHÍA TRANQUILA', city: 101, goal: 60, pace: 0.85, dmg: 0.85, alert: 1, night: false, boss: 0 },
-  { name: 'PUERTO INDUSTRIAL', city: 212, goal: 70, pace: 1.0, dmg: 1.0, alert: 1, night: false, boss: 1 },
-  { name: 'LA CIUDAD DE NOCHE', city: 337, goal: 75, pace: 1.12, dmg: 1.1, alert: 2, night: true, boss: 2 },
-  { name: 'ZONA MILITAR', city: 448, goal: 80, pace: 1.25, dmg: 1.2, alert: 2, night: false, boss: 3 },
-  { name: 'LA CAPITAL', city: 563, goal: 85, pace: 1.4, dmg: 1.3, alert: 3, night: true, boss: 4 },
+const CAMP_LEVELS = [   // each level is one of the real cities (cities.js), on its own number
+  { name: 'COPACABANA', city: 1565, goal: 60, pace: 0.85, dmg: 0.85, alert: 1, night: false, boss: 0 },
+  { name: 'LA TORRE EIFFEL', city: 1889, goal: 65, pace: 0.95, dmg: 0.95, alert: 1, night: false, boss: 1 },
+  { name: 'LAS PIRÁMIDES', city: 2560, goal: 70, pace: 1.05, dmg: 1.05, alert: 1, night: false, boss: 1 },
+  { name: 'TOKIO DE NOCHE', city: 1964, goal: 75, pace: 1.12, dmg: 1.1, alert: 2, night: true, boss: 2 },
+  { name: 'NUEVA YORK', city: 1776, goal: 80, pace: 1.25, dmg: 1.2, alert: 2, night: false, boss: 3 },
+  { name: 'LA CAPITAL', city: 1810, goal: 85, pace: 1.4, dmg: 1.3, alert: 3, night: true, boss: 4 },
 ];
 // the bosses: original machines built from boxes, each one bigger and with more tricks
 const BOSS_KINDS = [
