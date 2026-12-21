@@ -213,10 +213,8 @@ function homeHtml(sheet) {
     const row = (m, name, line) => btn('row' + (m === mode ? ' on' : ''), dico(MODE_ICO[m]) + '<div><b>' + dEsc(name) + '</b><small>' + dEsc(line) + '</small></div>' + (m === mode ? '<span class="end">✓</span>' : ''), () => { setMode(m); goBack(); UI.want = 'play'; }, m === mode ? ' data-first="1"' : '');
     h += '<div class="shade" data-a="' + act(goBack) + '"></div><div class="sheet' + (duiTall() ? '' : ' right') + '"><div class="hd"><div class="grab"></div><h3>' + t('¿Cómo quieres jugar?', 'How do you want to play?') + '</h3></div><div class="scr">';
     for (const m of ['campaign', 'time', 'free', 'daily']) h += row(m, desc(MODE_NAME[m]), modeLine(m));
-    h += '<div class="sub">' + t('Con alguien más', 'With someone else') + '</div>';
-    h += row('coop', t('2 jugadores juntos', '2 players together'), t('Pantalla partida, contra la ciudad', 'Split screen, against the city'));
-    h += row('vs', 'VS', t('Monstruo contra monstruo, a 2 rondas', 'Monster against monster, best of 3'));
-    h += btn('row', dico('friends') + '<div><b>' + t('En línea o en la tele', 'Online or on the TV') + '</b><small>' + t('Cada quien en su celular', 'Each on their own phone') + '</small></div><span class="end">›</span>', () => { UI.from.pop(); openScr('friends'); });
+    h += '<div class="sub">' + t('Con alguien más', 'With someone else') + '</div>';   // one door for every two-player way: CON AMIGOS
+    h += btn('row', dico('friends') + '<div><b>' + t('Con amigos', 'With friends') + '</b><small>' + t('En esta pantalla, en línea o en la tele', 'On this screen, online or on the TV') + '</small></div><span class="end">›</span>', () => { UI.from.pop(); openScr('friends'); });
     if (!inCamp()) {
       h += '<div class="sub">' + t('La ciudad', 'The city') + '</div><div class="twin">' +
         btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('Atardecer', 'Sunset'), () => { if (nightStart) toggleNight(); }) +

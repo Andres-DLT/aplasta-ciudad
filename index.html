@@ -296,8 +296,8 @@ let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 't
 function timed() { return mode !== 'free'; }
 // The monster (↑ ↓ in the menu) and the sky (T: start at night). ?monster= and ?night=1 pick them for tests.
 monKind = MON[params.get('monster')] ? params.get('monster') : MANUAL ? 'reptil' : savedMonster();
-const NIGHT_KEY = 'aplasta-ciudad-noche';
-function savedNight() { try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch (e) { return false; } }
+// the sky starts at night, every time (the sunset can still be chosen during the game; the campaign sets its own)
+function savedNight() { return true; }
 let nightStart = params.has('night') ? params.get('night') === '1' : MANUAL ? false : savedNight();
 if (params.has('level')) { camp.lvl = Math.max(0, Math.min(CAMP_LEVELS.length - 1, Number(params.get('level')) - 1)); camp.perks = (params.get('perks') || '').split(',').filter(p => PERKS.some(q => q.id === p)); } // tests
 if (MANUAL && !params.has('level')) { camp.lvl = 0; camp.perks = []; }
@@ -310,7 +310,6 @@ function cycleMonster(d) {
 function toggleNight() {
   if (mode === 'campaign') { showBanner('EN LA CAMPAÑA CADA NIVEL TRAE SU CIELO', 1.6, '#ffd34a'); return; }
   nightStart = !nightStart;
-  try { localStorage.setItem(NIGHT_KEY, nightStart ? '1' : '0'); } catch (e) { /* no storage */ }
   reset(); sfx('ui_change');
 }
 function today() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }

@@ -58,7 +58,7 @@ function soundRows(L, y) {
 }
 
 // ---- the lists ----------------------------------------------------------------------------------------------
-const MODE_GROUPS = [['UN JUGADOR', ['campaign', 'time', 'free', 'daily']], ['DOS JUGADORES', ['coop', 'vs']]];
+const MODE_GROUPS = [['UN JUGADOR', ['campaign', 'time', 'free', 'daily']]];   // the two-player modes live in CON AMIGOS
 function row(list, y, id, label, val, act, chg, more) {
   list.push(Object.assign({ id, t: 'row', label, val, x: LX, y, w: LW, h: 16, act, chg }, more || {}));
   return y + 17;
@@ -128,7 +128,8 @@ function titleItems() {
 const FRIENDS = {
   tele: ['TELE + CELULARES', 'ABRE EL JUEGO EN LA TELE (O EN LA COMPU CONECTADA A ELLA). CADA QUIEN ESCANEA EL CÓDIGO CON SU CELULAR Y LO USA DE CONTROL. SIN COMPRAR CONTROLES.'],
   net: ['EN LÍNEA', 'CADA QUIEN JUEGA EN SU PROPIO CELULAR O COMPU, AUNQUE ESTÉN LEJOS. CREA UNA SALA Y MANDA EL LINK.'],
-  same: ['EN ESTA PANTALLA', 'DOS EN EL MISMO TECLADO O CON DOS CONTROLES, CON LA PANTALLA PARTIDA A LA MITAD.'],
+  same: ['JUNTOS EN ESTA PANTALLA', 'DOS EN EL MISMO TECLADO O CON DOS CONTROLES, JUNTOS CONTRA LA CIUDAD, CON LA PANTALLA PARTIDA A LA MITAD.'],
+  vs: ['VS EN ESTA PANTALLA', 'DOS MONSTRUOS EN LA MISMA PANTALLA, CARA A CARA: GANA QUIEN GANE 2 RONDAS.'],
   ctl: ['SOY EL CONTROL', 'SI LA TELE YA MUESTRA UN CÓDIGO, ESTE CELULAR SE VUELVE TU CONTROL.'],
 };
 function friendsItems(L, y) {
@@ -136,7 +137,8 @@ function friendsItems(L, y) {
   y = row(L, y, 'tele', 'TELE + CELULARES', '', () => { if (typeof needsNet === 'function' && needsNet()) return; teleOpen(); openScr('tele'); }, null, { more: true });   // instalar.js: offline, it says so
   if (document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'SOY EL CONTROL', '', () => { location.href = 'c/'; }, null, { more: true });   // a phone: the TV already shows a code
   y = row(L, y, 'net', 'EN LÍNEA', '', () => { if (typeof needsNet === 'function' && needsNet()) return; openScr('net'); }, null, { more: true });
-  y = row(L, y, 'same', 'EN ESTA PANTALLA', '', () => { if (!twoP()) setMode('coop'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
+  y = row(L, y, 'same', 'JUNTOS EN ESTA PANTALLA', '', () => { setMode('coop'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
+  y = row(L, y, 'vs', 'VS EN ESTA PANTALLA', '', () => { setMode('vs'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
   row(L, y + 2, 'back', 'VOLVER', '', goBack);
   return L;
 }
