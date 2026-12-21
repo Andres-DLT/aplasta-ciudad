@@ -127,7 +127,7 @@ const POST_CSS = `
 #dui .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 #dui .pc { position: relative; padding: 6px 6px 8px; background: #fbf7ee; color: #33261c; border: 1.5px solid rgba(var(--inkr),0.5); border-radius: 4px; box-shadow: 0 3px 8px rgba(var(--inkr),0.22); text-align: left; transform: rotate(var(--r, 0deg)); font-size: 15px; line-height: 1.15; min-height: 0; }
 #dui .pc .ph { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 2px; background: linear-gradient(160deg, #f3c28a, #e07a4f 55%, #7d4e6e); background-size: cover; background-position: center; position: relative; overflow: hidden; }
-#dui .pc .ph i { position: absolute; right: 5px; top: 5px; width: 30px; height: 36px; border: 2px dashed rgba(51,38,28,0.6); border-radius: 3px; background: rgba(251,247,238,0.85); display: grid; place-items: center; font: 9px/1 "Permanent Marker", cursive; font-style: normal; color: #c2411c; transform: rotate(6deg); overflow: hidden; }
+#dui .pc .ph i { position: absolute; right: 5px; top: 5px; width: 38px; height: 36px; border: 2px dashed rgba(51,38,28,0.6); border-radius: 3px; background: rgba(251,247,238,0.85); display: grid; place-items: center; font: 9px/1 "Permanent Marker", cursive; font-style: normal; color: #c2411c; transform: rotate(6deg); overflow: hidden; }
 #dui .pc b { display: block; margin-top: 5px; font-weight: 400; font-size: 16px; }
 #dui .pc small { color: #7a6650; font-size: 13px; }
 #dui .pc.no { background: rgba(var(--papr),0.5); box-shadow: none; border-style: dashed; color: var(--ink2); }
