@@ -183,7 +183,13 @@ function dtParis(b, f, h, h2) {
 }
 // Rio: on the beach front the balconies run the whole width of every floor, with a glass rail
 function dtRioBalconies(b, f, glass) {
-  for (let iy = 1; iy < b.ny; iy++) { const row = frontRow(b, iy, f); dtRun(f, row, 0, iy * BS, 0.14, 0.75, DT_WHITE); dtRun(f, row, 0.7, iy * BS + 0.14, 0.5, 0.05, [0.62, 0.8, 0.86]); }
+  for (let iy = 1; iy < b.ny; iy++) {
+    const row = frontRow(b, iy, f);
+    dtRun(f, row, 0, iy * BS + 0.5, 1.0, 0.04, DT_GLASS, 0.3);   // the windows and doors behind the balcony
+    dtRun(f, row, 0, iy * BS, 0.14, 0.75, DT_WHITE); dtRun(f, row, 0.7, iy * BS + 0.14, 0.5, 0.05, [0.62, 0.8, 0.86]);
+    // on the sides that look onto a street, a row of windows on every floor
+    for (const g of f.ax === 'x' ? [{ ax: 'z', s: 1 }, { ax: 'z', s: -1 }] : [{ ax: 'x', s: 1 }, { ax: 'x', s: -1 }]) dtRun(g, frontRow(b, iy, g), 0, iy * BS + 0.55, 0.85, 0.04, DT_GLASS, 0.6);
+  }
 }
 // a small iron balcony in front of each window, on every floor but the ground
 function dtBalconies(b, f, tint, every) {

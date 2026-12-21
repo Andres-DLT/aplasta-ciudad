@@ -54,11 +54,12 @@ function rjItems() {
   };
   hill('RJ_MORRO_A', -620, -140, 430, 600, 5);
   hill('RJ_MORRO_B', -60, 600, 430, 600, 6);
-  // the blocks of flats of Copacabana: ten to twelve floors on the avenida Atlântica, fewer behind
+  // the blocks of flats of Copacabana: a wall of twelve to twenty floors on the avenida Atlântica, ten to sixteen behind it,
+  // and eight to twelve on the streets up to the hill (a block of the game is about four floors)
   let k = 0;
   fillLots(F, add, () => 'RJL' + (k++), { u0: -620, u1: 620, v0: 0, v1: 400, streets: RJ_ST, reserved: rjReserved, maxA: 3, maxB: 3,
     zone: (u, v, h) => {
-      const front = v < 60, floors = front ? 3 + Math.floor(h * 1.8) : v < 260 ? 2 + Math.floor(h * 2) : 1 + Math.floor(h * 2);
+      const front = v < 60, floors = front ? 3 + Math.floor(h * 2.6) : v < 260 ? 3 + Math.floor(h * 1.8) : 2 + Math.floor(h * 2);
       return { floors, mat: 2, col: RJ_COLS[Math.floor(h * 43) % RJ_COLS.length], plain: true, flats: true };
     } });
   return out;
