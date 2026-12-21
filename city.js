@@ -131,7 +131,7 @@ function buildCity(key) {
   layoutItems(T).forEach((it, id) => {
     const a = it.a;
     const b = { id, key: a.key, name: a.name, main: !!a.main, mon: !!a.mon, nx: a.nx, ny: a.ny, nz: a.nz, mat: a.mat, blocks: [], grid: new Array(a.nx * a.ny * a.nz).fill(null),
-      alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1], pi: it.pi, ox0: it.ox, oz0: it.oz, hang: [], legs: 0, hangFell: false };
+      alive: 0, total: 0, done: false, crumble: -1, lastCause: 'punch', cx: 0, cz: 0, tint: [1, 1, 1], pi: it.pi, ox0: it.ox, oz0: it.oz, hang: [], legs: 0, hangFell: false, weight: a.weight === undefined ? 1 : a.weight };
     const x0 = it.px - 8 + it.ox * BS, z0 = it.pz - 8 + it.oz * BS;
     b.cx = x0 + a.nx; b.cz = z0 + a.nz;
     for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) {
@@ -173,10 +173,10 @@ function buildGround(scene) {
   // the pier: planks on posts, left of where the monster rises
   const pierMat = ps1Mat({ mat: 0, base: [0.46, 0.33, 0.23], texel: 8 });
   const pier = new THREE.Mesh(makeBox(7, 0.7, 26, 2), pierMat);
-  pier.position.set(-17, -0.2, 84); scene.add(pier);
+  pier.position.set(-17, -0.2, 84); scene.add(pier); CITY.pier = [pier];
   for (let k = 0; k < 5; k++) for (const sx of [-1, 1]) {
     const post = new THREE.Mesh(makeBox(0.7, 4, 0.7, 2), pierMat);
-    post.position.set(-17 + sx * 3.1, -2.2, 74 + k * 5.5); scene.add(post);
+    post.position.set(-17 + sx * 3.1, -2.2, 74 + k * 5.5); scene.add(post); CITY.pier.push(post);
   }
   // fuel tanks
   CITY.fuel.forEach(f => {
@@ -283,7 +283,7 @@ function killBlock(bl, cause, dx, dz, sp, hold) {
   b.alive--; b.lastCause = cause === 'fall' ? G.curCause : cause;
   CITY.colH[bl.col]--;
   touchBlock(bl);
-  G.destroyed++;
+  G.destroyed += b.weight;   // terrain (a real map's hill) counts for less than a building
   const c = cause === 'fall' ? G.curCause : cause;
   if (PLAYER_CAUSES[c]) {
     G.accBlocks++; G.accPts += blockPoints(bl);

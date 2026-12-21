@@ -141,6 +141,8 @@ const MAP_PX = 5;
 function cityGround() {
   const T = CITY.T;
   if (CITY.plaza) CITY.plaza.visible = !(T && T.paint);
+  if (CITY.pier) for (const o of CITY.pier) o.visible = !(T && T.paint);   // the bay's pier belongs to the bay
+  SHARED.uMapZ.value = (T && T.mapZ) || 64;
   if (!T || !T.paint) { SHARED.uMapOn.value = 0; return; }
   if (!T.mapTex) {
     const c = document.createElement('canvas'); c.width = 400 * MAP_PX; c.height = 280 * MAP_PX;
