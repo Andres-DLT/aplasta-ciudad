@@ -179,6 +179,7 @@ function wrCap(s) { s = String(s).toLowerCase(); return s.charAt(0).toUpperCase(
 function wrEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function wrOpen(view) {
   if (!wrOn()) return;
+  if (typeof needsNet === 'function' && needsNet()) return;   // instalar.js: offline, it says so
   if (!WR.el) {
     if (!document.getElementById('wrcss')) { const st = document.createElement('style'); st.id = 'wrcss'; st.textContent = WR_CSS; document.head.appendChild(st); }
     const el = WR.el = document.createElement('div'); el.id = 'wr'; el.tabIndex = -1;

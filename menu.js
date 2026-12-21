@@ -131,9 +131,9 @@ const FRIENDS = {
 };
 function friendsItems(L, y) {
   L.push({ t: 'text', label: 'JUEGA CON ALGUIEN MÁS', x: LX, y, w: LW, h: 10 }); y += 12;
-  y = row(L, y, 'tele', 'TELE + CELULARES', '', () => { teleOpen(); openScr('tele'); }, null, { more: true });
+  y = row(L, y, 'tele', 'TELE + CELULARES', '', () => { if (typeof needsNet === 'function' && needsNet()) return; teleOpen(); openScr('tele'); }, null, { more: true });   // instalar.js: offline, it says so
   if (document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'SOY EL CONTROL', '', () => { location.href = 'c/'; }, null, { more: true });   // a phone: the TV already shows a code
-  y = row(L, y, 'net', 'EN LÍNEA', '', () => openScr('net'), null, { more: true });
+  y = row(L, y, 'net', 'EN LÍNEA', '', () => { if (typeof needsNet === 'function' && needsNet()) return; openScr('net'); }, null, { more: true });
   y = row(L, y, 'same', 'EN ESTA PANTALLA', '', () => { if (!twoP()) setMode('coop'); goBack(); UI.want = 'play'; sfx('ui_ok'); });
   row(L, y + 2, 'back', 'VOLVER', '', goBack);
   return L;
@@ -150,6 +150,7 @@ function pauseItems() {
   L.push({ id: 'go', t: 'big', label: 'SEGUIR', x: LX, y: PY + 2, w: LW, h: 26, act: () => { scene = 'play'; } });
   let y = PY + 33;
   y = row(L, y, 'again', inCamp() ? 'REINTENTAR NIVEL' : 'REINICIAR CIUDAD', '', () => { reset(); scene = 'play'; });
+  if (typeof tutOn === 'function' && tutOn()) y = row(L, y, 'skiptut', 'SALTAR EL TUTORIAL', '', () => { scene = 'play'; tutSkip(); });   // tutorial.js
   y = soundRows(L, y);
   y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
   if (inputMode === 'touch') y = fullRow(L, y, row, true);   // pads.js

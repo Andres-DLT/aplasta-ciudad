@@ -38,8 +38,8 @@ function cityLine(n) {   // the HTML menus: "Ciudad 1810 · Ciudad de México"
   return t('Ciudad ', 'City ') + n + (T && T.label ? ' · ' + t(T.label[0], T.label[1]) : '');
 }
 // the English for what the city says on the HUD: its name as a round starts, and the banners when a monument falls
-const CITY_EN = {};
-function cityWords(es, en) { CITY_EN[es.toUpperCase()] = en.toUpperCase(); }
+const CITY_EN = {}, CITY_EN_CASE = {};   // CITY_EN_CASE: the same English with its capitals, for the HTML menus (postales.js)
+function cityWords(es, en) { CITY_EN[es.toUpperCase()] = en.toUpperCase(); CITY_EN_CASE[es.toUpperCase()] = en; }
 cityWords('la torre del puerto', 'the harbor tower');
 addEventListener('DOMContentLoaded', () => {   // i18n.js loads after this file
   if (typeof TR_RULES === 'undefined') return;

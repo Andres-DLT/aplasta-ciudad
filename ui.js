@@ -38,7 +38,9 @@ const DUI_CSS = `
 #dui .goal { font-size: 15px; color: var(--ink2); margin-top: -4px; max-width: 320px; }
 #dui .icons { display: flex; gap: 22px; }
 #dui .icons button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 15px; color: var(--ink2); min-width: 60px; padding: 2px; }
-#dui .icons span { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(var(--inkr),0.55); display: grid; place-items: center; background: rgba(var(--papr),0.92); color: var(--ink); }
+#dui .icons span .dot { position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--acc); border: 2px solid var(--pap); }
+#dui .hint.inst::before { display: none; }
+#dui .icons span { position: relative; width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(var(--inkr),0.55); display: grid; place-items: center; background: rgba(var(--papr),0.92); color: var(--ink); }
 #dui .p2 { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 #dui .hint { position: relative; margin-top: -2px; background: var(--card); border: 2px solid var(--ink); border-radius: 14px 10px 14px 12px; padding: 6px 10px; font-size: 16px; box-shadow: 0 3px 0 rgba(var(--inkr),0.3); max-width: 240px; pointer-events: auto; }
 #dui .hint::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -6px; width: 12px; height: 12px; background: var(--card); border: 2px solid var(--ink); border-width: 2px 0 0 2px; transform: rotate(45deg); }
@@ -136,6 +138,7 @@ const DICO = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   city: '<path d="M3 21V10h5V4h7v7h6v10z"/><path d="M11 8h1M11 12h1M11 16h1M17 15h1"/>',
   lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M13 9h5M13 12h5M13 15h3"/><rect x="5.5" y="8" width="5" height="6" rx=".5"/>',
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
 };
 const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
@@ -150,6 +153,8 @@ function duiScreen() {
     if (UI.scr === 'main') return 'home';
     if (UI.scr === 'pick') return UI.pick && UI.pick.what === 'mode' ? 'mode' : 'mon';
     if (UI.scr === 'set') return 'set';
+    if (UI.scr === 'postales' && typeof postHtml === 'function') return 'post';   // postales.js
+    if (UI.scr === 'install' && typeof instHtml === 'function') return 'inst';   // instalar.js
     return null;
   }
   if (scene === 'pause' && !NET.lock) return 'pause';
@@ -180,7 +185,10 @@ function homeHtml(sheet) {
   else h += '<div class="goal">' + dEsc(modeLine(md)) + '</div>';
   h += '<div class="icons">' + btn('', '<span>' + dico('friends') + '</span>' + t('Amigos', 'Friends'), () => openScr('friends')) +
     btn('', '<span>' + dico('trophy') + '</span>' + t('Récords', 'Records'), () => { if (typeof wrOn === 'function' && wrOn()) wrOpen('list'); else openScr('records'); }) +
+    (typeof postCount === 'function' && postCount() ? btn('', '<span>' + dico('card') + (postUnseen() ? '<em class="dot"></em>' : '') + '</span>' + t('Postales', 'Postcards'), () => openScr('postales')) : '') +   // postales.js
     btn('', '<span>' + dico('gear') + '</span>' + t('Ajustes', 'Settings'), () => openScr('set')) + '</div>';
+  if (!sheet && typeof instNudge === 'function' && instNudge() && DUI.hintOff) h += '<div class="hint inst">' + t('<b>Instálalo</b> como app y juega sin internet.', '<b>Install it</b> as an app and play offline.') + btn('', t('Cómo', 'How'), instOpen) + btn('', t('Ahora no', 'Not now'), instNudgeOff) + '</div>';   // instalar.js, once
+  if (!sheet && typeof isOffline === 'function' && isOffline()) h += '<div class="goal">' + t('Sin internet: se juega igual, menos en línea y en la tele.', 'Offline: it still plays, except online and on the TV.') + '</div>';
   h += '</div>';
   if (sheet) {
     const row = (m, name, line) => btn('row' + (m === mode ? ' on' : ''), dico(MODE_ICO[m]) + '<div><b>' + dEsc(name) + '</b><small>' + dEsc(line) + '</small></div>' + (m === mode ? '<span class="end">✓</span>' : ''), () => { setMode(m); goBack(); UI.want = 'play'; }, m === mode ? ' data-first="1"' : '');
@@ -242,7 +250,13 @@ function setHtml() {
     if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
     else if (isIOS()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b><small>' + t('Cómo hacerlo en iPhone', 'How to on iPhone') + '</small></div><span class="end">›</span>', () => openScr('home'));
   }
-  if (canInstall()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Abre como app y juega sin internet', 'Opens like an app, plays offline') + '</small></div>', installGame);
+  if (typeof instOpen === 'function' && !isStandalone()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Abre como app y juega sin internet', 'Opens like an app, plays offline') + '</small></div><span class="end">›</span>', instOpen);   // instalar.js
+  else if (canInstall()) h += btn('row', dico('dl') + '<div><b>' + t('Instalar el juego', 'Install the game') + '</b><small>' + t('Abre como app y juega sin internet', 'Opens like an app, plays offline') + '</small></div>', installGame);
+  if (typeof tutReplay === 'function') h += btn('row', dico('book') + '<div><b>' + t('Repetir el tutorial', 'Play the tutorial again') + '</b><small>' + t('El primer minuto guiado, con un jugador', 'The guided first minute, one player') + '</small></div><span class="end">›</span>', () => {   // tutorial.js
+    tutReplay();
+    if (twoP()) setMode('time');
+    UI.from = []; UI.scr = 'main'; UI.pick = null; startPlay();
+  });
   if (campProgress()) {
     const asking = uiT - UI.askT < 3;
     h += btn('row', dico('book') + '<div><b>' + (asking ? t('¿Seguro? Toca otra vez', 'Sure? Tap again') : t('Campaña de cero', 'Restart campaign')) + '</b><small>' + t('Borra el avance: nivel ', 'Erases progress: level ') + (camp.lvl + 1) + '</small></div>', () => {
@@ -256,6 +270,7 @@ function pauseHtml() {
   let h = '<div class="over"><div class="card"><h3 style="text-align:center">' + t('Pausa', 'Paused') + '</h3><div class="col">';
   h += btn('pb main', t('Seguir', 'Resume'), () => { scene = 'play'; }, ' data-first="1"');
   h += btn('pb', inCamp() ? t('Reintentar nivel', 'Retry level') : t('Reiniciar ciudad', 'Restart city'), () => { reset(); scene = 'play'; });
+  if (typeof tutOn === 'function' && tutOn()) h += btn('pb', t('Saltar el tutorial', 'Skip the tutorial'), () => { scene = 'play'; tutSkip(); });   // tutorial.js
   h += btn('pb', t('Menú principal', 'Main menu'), toTitle) + '</div><div class="tgs">';
   h += btn('tg' + (SND.music > 0 && !muted ? '' : ' off'), dico('music') + t('Música', 'Music'), () => { if (muted) setMuted(false); toggleMusic(); });
   h += btn('tg' + (SND.sfx > 0 && !muted ? '' : ' off'), dico('fx') + t('Efectos', 'Effects'), () => { if (muted) setMuted(false); toggleSfx(); });
@@ -273,6 +288,8 @@ function endHtml() {
   h += '<div class="score">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
   if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
   h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div>';
+  const pl = typeof postEndLine === 'function' ? postEndLine() : '';   // postales.js: the postcards this round
+  if (pl) h += '<div class="line wr">' + dEsc(pl) + '</div>';
   const wl = typeof wrEndLine === 'function' ? wrEndLine() : null;   // records.js: the world table
   if (wl) h += '<div class="line wr' + (wl[2] ? ' hot' : '') + '">' + dEsc(desc(wl[0])) + '</div>';
   h += '<div class="btns">';
@@ -356,7 +373,7 @@ function duiSync() {
 function duiRender(force) {
   DUI.acts = [];
   const s = DUI.scr;
-  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'pause' ? pauseHtml() : endHtml();
+  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'post' ? postHtml() : s === 'inst' ? instHtml() : s === 'pause' ? pauseHtml() : endHtml();
   const html = '<div class="box ' + s + (duiTall() ? ' tall' : ' wide') + '">' + (s === 'home' || s === 'mode' || s === 'mon' ? (duiTall() ? '' : '<div class="paper"></div>') : '') + inner + '</div>';
   // the same screen keeps its elements (and the focus): only redraw when what it says has changed
   const key = html.replace(/data-a="\d+"/g, '');
@@ -413,7 +430,8 @@ function duiKeys() {
   else if (ok && cur) { cur.click(); return; }
   else if (back) {
     if (scene === 'pause') { scene = 'play'; sfx('ui_back'); }
-    else if (scene === 'title' && DUI.scr !== 'home') goBack();
+    else if (DUI.scr === 'post' && PCARD.view) PCARD.view = null;   // postales.js: a postcard in big first
+    else if (scene === 'title' && DUI.scr !== 'home') { if (DUI.scr === 'post') postSeen(); goBack(); }
     duiRender(true); return;
   }
   duiFocusPaint();
@@ -421,7 +439,7 @@ function duiKeys() {
 // the title's picture under the HTML: the city, and the monster turning in the window the menu left for it
 function duiDrawTitle(g) {
   const s = DUI.scr;
-  if (s === 'set') { dimAll(0.9); return; }
+  if (s === 'set' || s === 'post' || s === 'inst') { dimAll(0.9); return; }
   g.fillStyle = veil(duiTall() ? 0.08 : 0.12); g.fillRect(-SAFE_L, 0, VIEWW, RH);
   const b = DUI.blob; if (!b) return;
   let kind = monKind;

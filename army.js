@@ -419,7 +419,7 @@ function updateWaves() {
     if (ARMY.helis.length < tune.heliMax + extra + (w.final ? 1 : 0)) { spawnHeli(); if (!w.heliSeen) { w.heliSeen = true; showBanner('¡HELICÓPTEROS! ¡SÓLO EL FUEGO LOS BAJA!', 3.2, '#ff5a4a'); } }
     w.heliNext = t + tune.heliEvery * fin;
   }
-  if (!w.final && !inCamp() && t >= tune.finalWave) {
+  if (!w.final && !inCamp() && clockT() >= tune.finalWave) {   // the clock, not the round: the tutorial's minute (tutorial.js) does not count
     w.final = true; showBanner('¡OLA FINAL!', 3, '#ff3a3a');
     spawnSoldiers(Math.min(10, SMAX - ARMY.soldiers.length));
     spawnTank(); spawnTank(); spawnHeli(); spawnHeli();

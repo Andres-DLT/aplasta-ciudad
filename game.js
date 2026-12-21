@@ -416,6 +416,7 @@ function updateBuildings(dt) {
     if (b.mon && !b.main && !b.said && b.crown.every(bl => !bl.alive)) {   // a monument of a real city (cities.js): down once its top is
       b.said = true; G.shake = Math.max(G.shake, 0.8);
       showBanner('¡DERRIBASTE ' + b.name.toUpperCase() + '!', 3.0, '#ffd34a');
+      if (typeof postalDown === 'function') postalDown(b.name);   // postales.js: its postcard
       sfx('boom', 0.8); rumble(0.8, 200);
     }
     if (b.done) continue;
@@ -557,6 +558,7 @@ function updatePlay(dt) {
   state.t += dt;
   playerStep(dt);
   worldStep(dt);
+  if (typeof tutStep === 'function') tutStep(dt);   // tutorial.js: the guided first minute
 }
 // ---- one player's part of a step: what was pressed, the moves, the special, the camera -----------------------------------
 function playerPre() {
@@ -910,6 +912,7 @@ function drawPlayHud() {
   if (scene === 'play' && st.t > tipEnd && !tipCounted) { tipCounted = true; tipRounds++; try { localStorage.setItem(TIPS_KEY, String(tipRounds)); } catch (e) { /* no storage */ } }
   if (st.t < 0.5) tipCounted = false;
   if (scene !== 'play') { /* a menu is open over the game: it lists the keys itself */ }
+  else if (typeof tutOn === 'function' && tutOn()) { /* tutorial.js: its own card says one thing at a time */ }
   else if (st.t < tipEnd && !BOSS.on) {
     const T = firstTips(), k = tipRounds < 3 ? Math.min(T.length - 1, Math.floor(st.t / 6)) : 0, tt = st.t - k * 6;
     g.globalAlpha = clamp(Math.min(tt / 0.3, (tipEnd - st.t) / 0.6, k < T.length - 1 && tipRounds < 3 ? (6 - tt) / 0.4 : 9), 0, 1);
