@@ -89,9 +89,12 @@
   body.paint #tbar #soundbtn { display: none; }
   body.paint #tbar #pausebtn { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 50%; font-weight: 700; letter-spacing: 1px; }
   body.dui #touch [data-scenes] { visibility: hidden; }
+  /* the first seconds: hidden while the picture settles to its size, then it fades in (bootCheck, below) */
+  #stage, #dui, #touch, #tlist { transition: opacity 0.3s ease-out; }
+  body.booting #stage, body.booting #dui, body.booting #touch, body.booting #tlist { opacity: 0; }
 </style>
 </head>
-<body>
+<body class="booting">
 <div id="stage"><canvas id="game"></canvas><canvas id="hud"></canvas></div>
 <script src="vendor/three.js"></script>
 <script src="detmath.js"></script>
@@ -146,6 +149,7 @@
 
 // ---- Built to be checked ----------------------------------------------------------------
 const params = new URLSearchParams(location.search);
+if (params.get('manual') === '1') document.body.classList.remove('booting');   // tests draw by hand: shown at once
 const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.walkSpeed is CONFIG.walkSpeed.value
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const PIXEL = true;             // whole-number scale, no smoothing
@@ -434,7 +438,17 @@ function drawFrame() { // online the drawing must not touch the game's random nu
   const s0 = seed, v0 = vseed;
   try { scenes[scene].draw(); } finally { seed = s0; vseed = v0; }
 }
-function frame() { tick(); requestAnimationFrame(frame); }
+// The first seconds: the picture may still settle to its size (the first fit, the browser's own bars), so the page
+// stays hidden (body.booting) until its size and place hold still for a moment, then fades in. Never longer than BOOT_MAX.
+const BOOT = { t0: -1, since: 0, n: 0, sig: '' }, BOOT_MAX = 5, BOOT_STILL = 0.4;
+function bootCheck() {
+  const now = clock.now(), sig = VW + '|' + VH + '|' + stage.style.cssText;
+  if (BOOT.t0 < 0) { BOOT.t0 = now; BOOT.since = now; }
+  BOOT.n++;
+  if (sig !== BOOT.sig) { BOOT.sig = sig; BOOT.since = now; }
+  if ((BOOT.n >= 3 && now - BOOT.since >= BOOT_STILL) || now - BOOT.t0 >= BOOT_MAX) document.body.classList.remove('booting');
+}
+function frame() { tick(); if (document.body.classList.contains('booting')) bootCheck(); requestAnimationFrame(frame); }
 // A headless browser on a time budget runs timers but almost no animation frames: a timer
 // ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
