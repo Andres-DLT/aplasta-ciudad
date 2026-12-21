@@ -93,11 +93,11 @@ function zap(bl) { // a strike on one block: glass bursts, the rest cracks, the 
   fxSparks(bl.x, bl.y, bl.z, 4, 10);
   fxLight(bl.x, bl.y, bl.z, 12, 0.7, 0.85, 1.4, 0.12);
 }
-function arc(a, b) { // a jagged line of light between two points
-  const n = Math.max(3, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.6));
+function arc(a, b) { // a jagged line of light between two points (mods.js: a golf ball's white trail)
+  const c = MK().arcRgb || [0.75, 0.85, 1.0], n = Math.max(3, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.6));
   for (let i = 0; i <= n; i++) {
     const u = i / n, j = i === 0 || i === n ? 0 : 1;
-    fxNow('glow', lerp(a[0], b[0], u) + vspread(0.9) * j, lerp(a[1], b[1], u) + vspread(0.9) * j, lerp(a[2], b[2], u) + vspread(0.9) * j, 0.7, 0.75, 0.85, 1.0, 1, 1.5);
+    fxNow('glow', lerp(a[0], b[0], u) + vspread(0.9) * j, lerp(a[1], b[1], u) + vspread(0.9) * j, lerp(a[2], b[2], u) + vspread(0.9) * j, 0.7, c[0], c[1], c[2], 1, 1.5);
     if (vrng() < 0.3) fx('flash', lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u), 0, 0, 0, 0.08, 1.0, 0.2, 0.8, 0.9, 1.0);
   }
 }

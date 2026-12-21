@@ -57,6 +57,7 @@ const DUI_CSS = `
 #dui .row .ico { width: 32px; height: 32px; color: var(--acc); }
 #dui .row b { display: block; font-size: 20px; line-height: 1.05; font-weight: 400; }
 #dui .row small { display: block; color: var(--ink2); font-size: 15px; line-height: 1.15; }
+#dui .row.off { opacity: 0.55; }
 #dui .row.on { border-color: var(--gold); border-width: 2.5px; background: var(--sel); }
 #dui .row .end { margin-left: auto; color: var(--gold); font-size: 20px; white-space: nowrap; }
 #dui .sub { font-size: 15px; color: var(--ink2); margin: 10px 4px 6px; }
@@ -142,9 +143,10 @@ const DICO = {
   card: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M13 9h5M13 12h5M13 15h3"/><rect x="5.5" y="8" width="5" height="6" rx=".5"/>',
   slow: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+  star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/>',
 };
 const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
-const desc = s => { s = String(tr(s)).toLowerCase(); s = s.replace(/(^|[.:!?¡¿]\s+|^[¡¿])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); return typeof properNames === 'function' ? properNames(s) : s; };   // cities.js: city and monument names keep their capitals   // the game's capitals, in sentence case
+const desc = s => { s = String(tr(s)).toLowerCase(); s = s.replace(/(^|[.:!?¡¿]\s+|^[¡¿])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); s = typeof properNames === 'function' ? properNames(s) : s; return typeof modsProper === 'function' ? modsProper(s) : s; };   // cities.js: city and monument names keep their capitals   // the game's capitals, in sentence case
 const descName = s => desc(s).replace(/\bmk-ii\b/i, 'MK-II');
 const dEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MODE_ICO = { campaign: 'map', time: 'clock', free: 'free', daily: 'flag', coop: 'two', vs: 'vs' };
@@ -157,6 +159,7 @@ function duiScreen() {
     if (UI.scr === 'set') return 'set';
     if (UI.scr === 'postales' && typeof postHtml === 'function') return 'post';   // postales.js
     if (UI.scr === 'install' && typeof instHtml === 'function') return 'inst';   // instalar.js
+    if (UI.scr === 'mods') return 'mods';   // mods.js
     return null;
   }
   if (scene === 'pause' && !NET.lock) return 'pause';
@@ -179,7 +182,7 @@ function homeHtml(sheet) {
   h += '<div class="blob" data-blob="1" data-a="' + act(() => openScr('pick', { what: twoP() ? 'p0' : 'mon' })) + '" data-lr="mon" aria-label="' + t('Cambiar monstruo', 'Change monster') + '"></div>';
   h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
   h += '<div class="side">';
-  h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small></div>';
+  h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small></div>';
   h += btn('pb main play', t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
   if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b>. Lo demás puede esperar.', 'Tap <b>PLAY</b>. The rest can wait.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
   h += btn('chip', dEsc(desc(MODE_NAME[md])) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
@@ -227,6 +230,7 @@ function monHtml() {
   h += btn('arw al', '‹', () => { DUI.monI = (DUI.monI + MON_ORDER.length - 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"') + btn('arw ar', '›', () => { DUI.monI = (DUI.monI + 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"');
   h += '<div class="side mon"><div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + dEsc(desc(K.line.split(' · ')[0])) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small></div>';
   h += '<div class="dim" style="font-size:16px;max-width:320px">' + dEsc(desc(K.line.split(' · ')[1] || '')) + '</div>' + bars(K);
+  if (K.parody) h += '<div class="dim" style="font-size:14px;max-width:320px">' + PARODY_NOTE() + '</div>';   // mods.js
   h += '<div class="dots">' + MON_ORDER.map((x, j) => '<i class="' + (j === DUI.monI ? 'on' : '') + '"></i>').join('') + '</div>';
   h += btn('pb main', k === now ? t('Elegido', 'Picked') : t('Elegir este', 'Pick this one'), () => { if (i < 0) setMonster(k); else setPlayerKind(i, k); DUI.monI = -1; goBack(); }, ' data-first="1" data-lr="pick" style="font-size:24px;padding:6px 34px"') + '</div>';
   return h;
@@ -249,6 +253,7 @@ function setHtml() {
   h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Tiembla menos y no vibra', 'Shakes less, no vibration') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
   h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('Cuando caen muchos edificios a la vez', 'When many buildings fall at once') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
+  h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + (MODS.on ? t('Personajes de parodia activados', 'Parody characters on') : t('Personajes especiales de parodia', 'Special parody characters')) + '</small></div><span class="end">›</span>', () => openScr('mods'));
   if (typeof isStandalone === 'function' && !isStandalone()) {
     if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
     else if (isIOS()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b><small>' + t('Cómo hacerlo en iPhone', 'How to on iPhone') + '</small></div><span class="end">›</span>', () => openScr('home'));
@@ -267,6 +272,24 @@ function setHtml() {
       else { UI.askT = uiT; }
     });
   }
+  return h + '</div></div>';
+}
+// MODS (mods.js): switch the six parody characters on or off, and see each one with its special
+const PARODY_NOTE = () => t('Personajes de parodia, sin relación con las personas reales.', 'Parody characters, with no relation to the real people.');
+function modsHtml() {
+  let h = '<div class="page full"><header>' + btn('back', '‹', goBack, ' aria-label="' + t('Volver', 'Back') + '"') + '<b>' + t('Mods', 'Mods') + '</b></header><div class="body">';
+  h += '<div class="dim" style="margin:6px 2px 10px">' + PARODY_NOTE() + '</div>';
+  h += btn('row' + (MODS.on ? ' on' : ''), dico('star') + '<div><b>' + t('Personajes de parodia', 'Parody characters') + '</b><small>' + t('Aparecen junto a los monstruos, en todos los modos', 'They join the monsters, in every mode') + '</small></div><span class="end">' + tog(MODS.on) + '</span>', () => setMods(!MODS.on), ' data-first="1"');
+  h += '<div class="sub">' + t('Quiénes son', 'Who they are') + '</div>';
+  for (const k of PARODY_ORDER) {
+    const K = MON[k], on = MODS.on && (twoP() ? PL.kinds[0] === k : monKind === k);
+    h += btn('row' + (on ? ' on' : '') + (MODS.on ? '' : ' off'), '<div><b>' + dEsc(descName(K.name)) + '</b><small>' + dEsc(desc(K.spLong)) + ' · ' + dEsc(desc(K.line.split(' · ')[1] || '')) + '</small></div>' + (MODS.on ? '<span class="end">' + (on ? '✓' : t('Jugar', 'Play')) + '</span>' : ''), () => {
+      if (!MODS.on) { showBanner('ACTIVA LOS PERSONAJES DE PARODIA PRIMERO', 1.6, '#ffd34a'); return; }
+      if (twoP()) setPlayerKind(0, k); else setMonster(k);
+      UI.from.length = 0; UI.scr = 'main'; UI.pick = null;
+    });
+  }
+  h += '<div class="dim" style="margin:10px 2px 0;font-size:15px">' + t('Con ellos tus partidas no entran a los récords mundiales.', 'Rounds with them do not go into the world records.') + '</div>';
   return h + '</div></div>';
 }
 function pauseHtml() {
@@ -376,7 +399,7 @@ function duiSync() {
 function duiRender(force) {
   DUI.acts = [];
   const s = DUI.scr;
-  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'post' ? postHtml() : s === 'inst' ? instHtml() : s === 'pause' ? pauseHtml() : endHtml();
+  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'mods' ? modsHtml() : s === 'post' ? postHtml() : s === 'inst' ? instHtml() : s === 'pause' ? pauseHtml() : endHtml();
   const html = '<div class="box ' + s + (duiTall() ? ' tall' : ' wide') + '">' + (s === 'home' || s === 'mode' || s === 'mon' ? (duiTall() ? '' : '<div class="paper"></div>') : '') + inner + '</div>';
   // the same screen keeps its elements (and the focus): only redraw when what it says has changed
   const key = html.replace(/data-a="\d+"/g, '');
@@ -442,7 +465,7 @@ function duiKeys() {
 // the title's picture under the HTML: the city, and the monster turning in the window the menu left for it
 function duiDrawTitle(g) {
   const s = DUI.scr;
-  if (s === 'set' || s === 'post' || s === 'inst') { dimAll(0.9); return; }
+  if (s === 'set' || s === 'post' || s === 'inst' || s === 'mods') { dimAll(0.9); return; }
   g.fillStyle = veil(duiTall() ? 0.08 : 0.12); g.fillRect(-SAFE_L, 0, VIEWW, RH);
   const b = DUI.blob; if (!b) return;
   let kind = monKind;

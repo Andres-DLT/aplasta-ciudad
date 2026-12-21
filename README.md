@@ -31,6 +31,8 @@ Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega
 - **Escarabajo Titán:** blindado y lento; su cuerno lanza bloques por el aire y su especial es una embestida que atraviesa manzanas enteras en línea recta.
 - **Gorila Glaciar:** pesado, de puños enormes que golpean el suelo; su aliento congela edificios y tropas, y lo congelado se rompe de un solo golpe.
 
+**Mods (Ajustes › Mods):** apagados de inicio. Al activarlos se suman seis personajes de parodia, sin relación con las personas reales, como caricaturas gigantes con el mismo trato para todos: Claudia Sheinbaum (energía solar), AMLO (batazo y carrera al home), Enrique Peña Nieto (lluvia de reformas), Donald Trump (tiro de golf), Vladímir Putin (llave de judo e invierno ruso) y Elon Musk (propulsor de cohete). Funcionan en todos los modos; sus partidas no entran a los récords mundiales.
+
 Los modos:
 
 - **Campaña:** seis ciudades reales seguidas, cada una más difícil: Copacabana, la Torre Eiffel, las pirámides, Tokio de noche, Nueva York y, al final, la Ciudad de México de noche. En cada nivel derribas una parte de la ciudad (del 60 % al 85 %) y entonces cae del cielo un robot gigante, el jefe del nivel: tienes que vencerlo para pasar. Al superar un nivel eliges uno de tres poderes, que te acompañan el resto de la campaña. Si pierdes, repites el mismo nivel con tus poderes; tu avance se guarda en el navegador.
@@ -142,6 +144,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `fx.js` | atlas de sprites, partículas, luces de los incendios y efectos |
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |
 | `monsters.js` | los siete monstruos jugables: modelos, valores y animaciones propias |
+| `mods.js` | los mods: seis personajes de parodia que se activan en Ajustes, con su figura y su especial |
 | `audio.js` | todo el sonido: efectos, voces de los monstruos, ambiente, eco, volumen de música y efectos |
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |

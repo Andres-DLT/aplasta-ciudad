@@ -526,7 +526,7 @@ function renderNet() {
     monster.root.visible = true;
     poseMonster(); drawBeam();
     if (p.idx !== NET.me) { const c = p.idx ? [0.4, 0.9, 1.0] : [1.0, 0.85, 0.3], bob = Math.sin(uiT * 4) * 0.4; fxNow('glow', M.x, M.y + 21 + bob, M.z, 1.6, c[0], c[1], c[2], 1, 1.3); fxNow('glow', M.x, M.y + 19.6 + bob, M.z, 0.8, c[0], c[1], c[2], 1, 1.1); }
-    if (M.breathing && !M.charging) { const q = M.mouth, c = MK().special === 'fire' || MK().special === 'lava' ? [1.6, 0.78, 0.25] : MK().beam.map(v => v * 1.4); given.push([q[0], q[1], q[2], 15, c[0], c[1], c[2]]); }
+    if (M.breathing && !M.charging) { const q = M.mouth, c = modsLight(MK()); given.push([q[0], q[1], q[2], 15, c[0], c[1], c[2]]); }
     swapOut(p);
   }
   drawPuddles(); drawLamps();

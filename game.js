@@ -310,7 +310,8 @@ function breath(dt, ctl) {
     }
     m.aim += (pitch - m.aim) * Math.min(1, dt * (chase ? 12 : 5));
     const cp = Math.cos(m.aim), dx = cp * fwx, dy = Math.sin(m.aim), dz = cp * fwz;
-    if (sp === 'fire') fxFlameJet(mx, my, mz, dx, dy, dz, range);
+    if (K.jet) modsJet(K, m, mx, my, mz, dx, dy, dz, range);   // mods.js: the parody characters' own look
+    else if (sp === 'fire') fxFlameJet(mx, my, mz, dx, dy, dz, range);
     else if (sp === 'steam') fxSteamJet(mx, my, mz, dx, dy, dz, range);
     else if (sp === 'lava') fxLavaJet(mx, my, mz, dx, dy, dz, range);
     else if (sp === 'ice') fxIceJet(mx, my, mz, dx, dy, dz, range);
@@ -342,7 +343,7 @@ function breath(dt, ctl) {
         }
       } else if (bl.heat > 0) bl.heat = Math.max(0, bl.heat - dt * 0.8);
     }
-    if (sp === 'lava') { // where the lava lands it pools on the street
+    if (sp === 'lava' && !K.noPuddle) { // where the lava lands it pools on the street
       m.lavaT = (m.lavaT || 0) - dt;
       if (m.lavaT <= 0) {
         m.lavaT = 0.3;
@@ -775,7 +776,7 @@ function renderWorld(showMonster) {
   // the lights of this drawing: the breath (at the mouth and down the flame), burning wrecks, then fx.js's own
   const given = [];
   if (showMonster && M.breathing && !M.charging) {   // the special lights the street in its own colour
-    const p = M.mouth, d = M.fdir, r = tune.breathRange * 0.5, sp = MK().special, c = sp === 'fire' || sp === 'lava' ? [1.6, 0.78, 0.25] : MK().beam.map(v => v * 1.4);
+    const p = M.mouth, d = M.fdir, r = tune.breathRange * 0.5, sp = MK().special, c = modsLight(MK());
     given.push([p[0], p[1], p[2], 15, c[0] * 0.95, c[1], c[2]], [p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r, 22, c[0], c[1] * 0.95, c[2] * 0.9]);
   }
   armyLights(given); bossLights(given);
