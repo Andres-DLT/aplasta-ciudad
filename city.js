@@ -567,12 +567,19 @@ function syncDebris() {
 }
 
 // ---- the blocks' buffers, once per drawing -----------------------------------------------------------------------------
+// a part of a buffer to send the GPU. A mesh out of view sends nothing, so its parts pile up until it is drawn
+// (three.js sends them then, merged); past a few, the whole buffer goes instead.
+function addRange(at, start, count) {
+  if (at.updateRanges.length > 24) { at.clearUpdateRanges(); at.addUpdateRange(0, at.array.length); }
+  else at.addUpdateRange(start, count);
+  at.needsUpdate = true;
+}
 function syncBlocks() {
   for (const ch of CITY.chunks || []) {
     const mesh = ch.mesh;
     if (ch.hi >= ch.lo) {
       const n = ch.hi - ch.lo + 1, ats = [[mesh.instanceMatrix, 16], [mesh.geometry.attributes.aTint, 4], [mesh.geometry.attributes.aBurn, 1]];
-      for (const [at, w] of ats) { at.clearUpdateRanges(); at.addUpdateRange(ch.lo * w, n * w); at.needsUpdate = true; }
+      for (const [at, w] of ats) addRange(at, ch.lo * w, n * w);
       ch.lo = 1e9; ch.hi = -1;
     }
     if (ch.cnt) { mesh.count = ch.n; mesh.visible = ch.n > 0; ch.cnt = false; }

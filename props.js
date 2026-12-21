@@ -55,7 +55,7 @@ function propsUpload() {
   for (const ch of PROPS.chunks) {
     if (ch.hi < ch.lo) continue;
     const n = ch.hi - ch.lo + 1;
-    for (const [at, w] of [[ch.mesh.instanceMatrix, 16], [ch.mesh.geometry.attributes.aTint, 4]]) { at.clearUpdateRanges(); at.addUpdateRange(ch.lo * w, n * w); at.needsUpdate = true; }
+    for (const [at, w] of [[ch.mesh.instanceMatrix, 16], [ch.mesh.geometry.attributes.aTint, 4]]) addRange(at, ch.lo * w, n * w);
     ch.lo = 1e9; ch.hi = -1;
   }
 }
