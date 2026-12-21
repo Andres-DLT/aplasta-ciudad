@@ -787,7 +787,9 @@ function renderWorld(showMonster) {
   placeCamera();
   renderShadows(worldScene, cam.look);
   styleBegin();
+  if (typeof cityCut === 'function') cityCut(showMonster && scene !== 'title', M);
   renderer.render(worldScene, camera);
+  if (typeof cityCut === 'function') cityCut(false);
   styleEnd(camera);
 }
 function project(x, y, z) {

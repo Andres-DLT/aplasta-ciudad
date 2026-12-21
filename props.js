@@ -18,9 +18,9 @@ function makeGable() {
 function initProps(scene) {
   const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1); cyl.translate(0, 0.5, 0);
   PROPS.geo = { box: makeBoxIdx(1, 1, 1, 1), roof: makeGable(), tank: cyl, spire: makePyramid(1, 1, 1), trim: makeBoxIdx(1, 1, 1, 1) };
-  const boxMat = ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true });
-  PROPS.mat = { box: boxMat, trim: boxMat, roof: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }),
-    tank: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true }), spire: ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true }) };
+  const boxMat = ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true, cut: true });
+  PROPS.mat = { box: boxMat, trim: boxMat, roof: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true, cut: true }),
+    tank: ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true, cut: true }), spire: ps1Mat({ mat: 0, base: [1, 1, 1], texel: 8, tintAttr: true, cut: true }) };
   PROPS.scene = scene; PROPS.chunks = []; PROPS.key = '';
   PROPS.ready = true;
 }

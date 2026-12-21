@@ -107,9 +107,9 @@ function buildCityOnce(scene) {
   // one material for each of wood, brick and glass; the blocks are drawn in pieces of the map (chunkBlocks)
   CITY.scene = scene;
   CITY.mats = [null,
-    ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true }),
-    ps1Mat({ mat: 2, base: [0.80, 0.32, 0.25], texel: 8, tintAttr: true, burnAttr: true }),
-    ps1Mat({ mat: 3, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true })];
+    ps1Mat({ mat: 1, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true, cut: true }),
+    ps1Mat({ mat: 2, base: [0.80, 0.32, 0.25], texel: 8, tintAttr: true, burnAttr: true, cut: true }),
+    ps1Mat({ mat: 3, base: [1, 1, 1], texel: 8, tintAttr: true, burnAttr: true, cut: true })];
   CITY.boxGeo = makeBoxIdx(BS, BS, BS, 2);
   buildCity(themeOf(typeof cityNum === 'number' ? cityNum : 1));
   buildGround(scene);
@@ -573,6 +573,15 @@ function addRange(at, start, count) {
   if (at.updateRanges.length > 24) { at.clearUpdateRanges(); at.addUpdateRange(0, at.array.length); }
   else at.addUpdateRange(start, count);
   at.needsUpdate = true;
+}
+// the cutaway: in play, the city does not hide the monster. Its walls between the camera and the monster's chest are
+// not drawn (ps1.js, CUTAWAY), so tall buildings never fill the picture when the camera passes behind them
+function cityCut(on, m) {
+  const U = SHARED.uCutR;
+  if (!on || !m || typeof camera === 'undefined' || !camera) { U.value = 0; return; }
+  SHARED.uCutA.value.copy(camera.position);
+  SHARED.uCutB.value.set(m.x, (m.y || 0) + 8, m.z);
+  U.value = 6;
 }
 function syncBlocks() {
   for (const ch of CITY.chunks || []) {

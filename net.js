@@ -539,7 +539,9 @@ function renderNet() {
   placeCamera();
   renderShadows(worldScene, cam.look);
   styleBegin();
+  if (typeof cityCut === 'function') cityCut(true, M);
   renderer.render(worldScene, camera);
+  if (typeof cityCut === 'function') cityCut(false);
   styleEnd(camera);
   swapOut(me);
   swapIn(PL.list[0]); swapOut(PL.list[0]);

@@ -24,6 +24,7 @@ const SHARED = {
   uLevels: { value: 24 },
   uBlack: { value: new THREE.Vector3(0, 0, 40) },   // x, z, radius of the zone whose windows go dark
   uBlackAmt: { value: 0 },                          // 0 none .. 1 all dark
+  uCutA: { value: new THREE.Vector3() }, uCutB: { value: new THREE.Vector3() }, uCutR: { value: 0 },   // the cutaway (city.js cityCut)
   uMapTex: { value: null },                         // a real city's streets (cities.js), painted on the ground
   uMapOn: { value: 0 },
   uMapZ: { value: 64 },
@@ -168,6 +169,9 @@ uniform sampler2D uMapTex;
 uniform float uMapOn;
 uniform float uMapZ;
 uniform vec3 uAmbient;
+uniform vec3 uCutA;
+uniform vec3 uCutB;
+uniform float uCutR;
 ${GLSL_COMMON}
 float nh(vec2 p) { return mix(0.5, hash21(p), uDetail); }   // texture noise, softened by the style
 #if STYLE != 0
@@ -190,6 +194,14 @@ float shadowAt(vec3 wp, vec3 n) {
 }
 #endif
 void main() {
+#ifdef CUTAWAY
+  // a wall between the camera and the monster is not drawn: a cone from the camera, widening towards the monster
+  if (uCutR > 0.0) {
+    vec3 ab = uCutB - uCutA;
+    float t = clamp(dot(vWorld - uCutA, ab) / max(dot(ab, ab), 1.0), 0.0, 1.0);
+    if (t < 0.84 && length(vWorld - uCutA - ab * t) < mix(2.5, uCutR, t / 0.84)) discard;
+  }
+#endif
   vec2 uv = vUvW.xy / vUvW.z;
   vec2 tx = uv * uTexel;
   vec2 q = floor(tx);
@@ -795,6 +807,7 @@ function ps1Mat(o) {
   const defines = { STYLE: STYLE.id };
   if (o.tintAttr) defines.USE_TINT_ATTR = '';
   if (o.burnAttr) defines.USE_BURN_ATTR = '';
+  if (o.cut) defines.CUTAWAY = '';
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT_STD, fragmentShader: FRAG_STD, defines, side: o.side });
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
   return m;

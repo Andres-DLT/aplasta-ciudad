@@ -280,7 +280,9 @@ function renderSplit() {
     placeCamera();
     camera.aspect = w / RH; camera.fov = tune.camFov + 10; camera.updateProjectionMatrix();
     styleViewport(i * w, 0, w, RH);
+    if (typeof cityCut === 'function') cityCut(true, M);
     renderer.render(worldScene, camera);
+    if (typeof cityCut === 'function') cityCut(false);
     swapOut(p);
   });
   styleViewportReset();
