@@ -381,7 +381,7 @@ async function main() {
       const toca = await dos(p => p.evaluate(() => scene + netPerkMine())); if (toca.join() !== (quien === 'h' ? 'perktrue,perkfalse' : 'perkfalse,perktrue')) bad.push('turno: ' + toca);
       await r[otro].evaluate(() => netPerkItems()[0].act()); await wait(500); const b = await r[otro].evaluate(() => scene + camp.lvl); if (b !== 'perk' + i) bad.push('eligió quien no debía: ' + b);
       await r[quien].evaluate(() => { netPerkItems()[1].act(); }); const sigue = await dos(p => p.waitForFunction(n => scene === 'play' && NET.lock && camp.lvl === n && camp.perks.length === n && NET.L.f > 60, i + 1, { timeout: 60000 }).then(() => true, () => false)); if (!sigue.every(Boolean)) { bad.push('no sigue al nivel ' + (i + 2) + ': ' + await lee()); break; }
-      const c = await lee(); if (c[0] !== c[1]) bad.push('empiezan distinto: ' + c.join(' y '));
+      const c = await lee(), av = await dos(p => p.evaluate(() => (HX.banner && HX.banner.text || '') === 'PODER PARA LOS DOS: ' + perkName(camp.perks[camp.perks.length - 1]))); if (c[0] !== c[1]) bad.push('empiezan distinto: ' + c.join(' y ')); if (!av.every(Boolean)) bad.push('no avisa qué poder tocó: ' + av);
     }
     const g = await dos(p => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('aplasta-ciudad-campana-2j') || '{}'); return o.lvl + ' ' + (o.perks || []).length; })); if (g.join() !== '2 2,2 2') bad.push('se guarda: ' + g); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
   });

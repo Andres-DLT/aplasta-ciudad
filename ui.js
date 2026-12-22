@@ -98,7 +98,7 @@ const DUI_CSS = `
 #dui .page header b { font: 25px "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); font-weight: 400; }
 #dui .page .body { flex: 1; overflow: auto; padding: 4px 16px calc(16px + var(--sb, env(safe-area-inset-bottom))); touch-action: pan-y; width: 100%; max-width: 760px; margin: 0 auto; }
 #dui .page.mon { background: none; pointer-events: none; }
-#dui .page.mon header { pointer-events: auto; }
+#dui .page.mon header { pointer-events: auto; } #dui .page.mon header b { text-shadow: 2px 2px 0 rgba(var(--papr),0.9), 0 0 6px rgba(var(--papr),0.6); }
 #dui .lvl .opt { width: auto; min-width: 84px; height: 40px; border-radius: 12px; font-size: 17px; color: var(--gold); }
 #dui .short .goal { display: none; }
 #dui .short .play { font-size: 28px; padding: 4px 0; min-height: 0; }

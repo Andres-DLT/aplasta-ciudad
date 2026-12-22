@@ -274,10 +274,10 @@ function netDelay() { // how many steps ahead each phone sends its keys: enough 
 // How far ahead this phone sends its keys follows the trip all through the round: farther at once, nearer little by little. The
 // other phone needs no notice: a step runs when its keys are in. D0 stays: the steps before it have no keys, on both phones
 function tuneDelay() { const L = NET.L; if (!NET.lock || !L) return; const D = netDelay(); L.D = D >= L.D ? D : L.D - Math.ceil((L.D - D) / 3); }
-function netStartGame() {
+function netStartGame(won) { // won: the power just picked in the campaign for two, to name it on both phones
   if (NET.role !== 'host' || NET.state !== 'ready') return;
   const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay() };
-  if (NET.mode === 'camp2') { const c = CAMPS.two; if (NET.lvl !== c.lvl) campZero(c); if (perkDue2()) { netShowPerks(true); return; } Object.assign(o, { lvl: c.lvl, perks: c.perks.slice(), total: c.total | 0 }); }   // both play the host's campaign
+  if (NET.mode === 'camp2') { const c = CAMPS.two; if (NET.lvl !== c.lvl) campZero(c); if (perkDue2()) { netShowPerks(true); return; } Object.assign(o, { lvl: c.lvl, perks: c.perks.slice(), total: c.total | 0, won: typeof won === 'string' ? won : '' }); }   // both play the host's campaign
   netSend(Object.assign({}, o), 'ctl');
   netBegin(o);
   NET.L.start = o; NET.L.startT = netNow();
@@ -295,6 +295,7 @@ function netBegin(o) {
   NET.rs = [seed, vseed];   // the game's random numbers belong to the steps both phones run (index.html step)
   NET.okT = netNow();
   scene = 'play'; NET.lock = true; UI.scr = 'main';
+  if (mode === 'camp2' && CAMPS.two.perks.includes(o.won)) showBanner('PODER PARA LOS DOS: ' + perkName(o.won), 2.6, '#ffd34a');
   sfx('roar', 0.5);
 }
 // before a step: the local keys that only touch this phone (pause, the calm camera), then whether both players' keys are in
@@ -624,7 +625,7 @@ function netPerkGot(o) { // the other one picked: only J1's phone acts on it, on
   if (NET.role !== 'host' || NET.lock || !NET_ROUND.includes(scene) || !perkDue2() || o.lvl !== CAMPS.two.lvl || !CAMPS.two.offer.includes(o.id)) return;
   choosePerk(o.id); netNextLevel();
 }
-function netNextLevel() { NET.mode = 'camp2'; NET.lvl = CAMPS.two.lvl; netStartGame(); showBanner('PODER PARA LOS DOS: ' + perkName(CAMPS.two.perks[CAMPS.two.perks.length - 1]), 2.6, '#ffd34a'); }
+function netNextLevel() { NET.mode = 'camp2'; NET.lvl = CAMPS.two.lvl; netStartGame(CAMPS.two.perks[CAMPS.two.perks.length - 1]); }
 function netPerkItems() { // the cards (menu.js perkItems); on the other's turn they only show
   const mine = netPerkMine() && !NET.pick, offer = HX.offer || [], cw = 112, gap = 8, x0 = Math.floor((RW - (cw * 3 + gap * 2)) / 2);
   const L = offer.map((p, i) => ({ id: 'k' + i, t: 'card', x: x0 + i * (cw + gap), y: 55, w: cw, h: 102, tapTwice: true, act: () => { HX.psel = i; if (mine) netPerkTake(p.id); } }));

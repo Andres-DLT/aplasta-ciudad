@@ -4,7 +4,7 @@
 // never half old, half new), and keeps what it gets; with no connection it answers from the copy.
 // What to keep comes from index.html itself (every script and file it names) plus the list below, so a new file
 // in the game is kept without touching this one. CACHE only needs a new name to throw the old copy away.
-const CACHE = 'aplasta-ciudad-v35';
+const CACHE = 'aplasta-ciudad-v36';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'privacidad.html', 'c/', 'fonts/PatrickHand-Regular.ttf', 'fonts/PermanentMarker-Regular.ttf',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
