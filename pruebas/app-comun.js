@@ -11,7 +11,7 @@ const results = [], DIR = path.join(__dirname, 'capturas');
 const LIMITE = 60000 * (Number(process.env.MINUTOS) || 4), only = (process.env.SOLO || '').split(/[ ,]+/).filter(Boolean);
 
 async function req(id, text, fn) {
-  if (only.length && !only.some(a => id.startsWith(a))) return;
+  if (only.length && !only.some(a => id === a || id.startsWith(a + '-'))) return;
   const t0 = Date.now(); let r;
   try { r = await Promise.race([fn(), wait(LIMITE).then(() => 'pasaron ' + LIMITE / 60000 + ' minutos')]); } catch (e) { r = 'la prueba no terminó: ' + String(e && e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 400); }
   const ok = r === true || r === undefined; results.push({ id, ok });
@@ -39,14 +39,15 @@ async function serve() {
   await new Promise(ok => server.listen(PORT, ok));
 }
 // el juego en un navegador de esta máquina: el amigo del otro lado, o la tele
-async function navegador(q = '', vp = { width: 640, height: 300 }) {
+async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.html') {
   await serve();
   if (!browser) browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const ctx = await browser.newContext({ viewport: vp, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }), p = await ctx.newPage(); p.errs = [];
-  p.on('pageerror', e => p.errs.push(String(e).slice(0, 200)));
-  await p.goto(SITIO + 'index.html?render=cheap&lang=es&' + q); await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 90000 });
+  p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = 0; p.on('websocket', w => w.on('framesent', () => { p.salen++; }));
+  await p.goto(SITIO + pag + '?render=cheap&lang=es&' + (/\brt=/.test(q) || !process.env.EXTRA ? '' : process.env.EXTRA + '&') + q); p.shut = () => ctx.close(); if (pag !== 'index.html') return p;
+  await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 90000 });
   await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; });
-  p.shut = () => ctx.close(); return p;
+  return p;
 }
 // ---- los requisitos de la app, iguales en los dos teléfonos --------------------------------------------------------------------
 // T, el teléfono: js(función, ...datos) corre adentro de la página · tocar y deslizar son toques de verdad, en puntos de la

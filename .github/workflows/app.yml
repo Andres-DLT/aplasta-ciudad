@@ -11,8 +11,20 @@ permissions:
 env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:
+  salas:   # the rooms, through the real servers
+    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Probar las salas
+        run: |
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
+          node salas.js
   android:
-    if: ${{ !contains(github.event.head_commit.message, '[solo iphone]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     steps:
@@ -63,7 +75,7 @@ jobs:
         run: |
           tail -30 "$RUNNER_TEMP/emu.log" || true; timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 2>/dev/null | grep -iE "fatal|crash|chromium|capacitor|ANR" | tail -40 || true
   iphone:
-    if: ${{ !contains(github.event.head_commit.message, '[solo android]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo iphone]') }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:

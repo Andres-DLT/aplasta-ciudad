@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node espec.js",
     "android": "node app-android.js",
-    "iphone": "node app-iphone.js"
+    "iphone": "node app-iphone.js",
+    "salas": "node salas.js"
   },
   "devDependencies": {
     "aedes": "0.51.3",
