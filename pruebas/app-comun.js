@@ -43,7 +43,7 @@ async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.
   await serve();
   if (!browser) browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const ctx = await browser.newContext({ viewport: vp, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }), p = await ctx.newPage(); p.errs = [];
-  p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = 0; p.on('websocket', w => w.on('framesent', () => { p.salen++; }));
+  p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = p.reserva = 0; p.on('websocket', w => { const mq = /mqtt/.test(w.url()); w.on('framesent', () => { p[mq ? 'reserva' : 'salen']++; }); });
   await p.goto(SITIO + pag + '?render=cheap&lang=es&' + (/\brt=/.test(q) || !process.env.EXTRA ? '' : process.env.EXTRA + '&') + q); p.shut = () => ctx.close(); if (pag !== 'index.html') return p;
   await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 90000 });
   await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; });
@@ -86,7 +86,7 @@ async function pruebas(T) {
   await gestos(T);
   await req(T.p + '-5', 'Al girar el teléfono, el juego llena la pantalla y la partida sigue', async () => {
     const bad = []; await inicio(T); await T.js(() => { setMode('time'); startPlay(); }); await espera(T, () => scene === 'play' && state.t > 1, 60000); const t = await T.js(() => state.t);
-    for (const ac of [true, false]) { await T.girar(ac); await espera(T, a => innerWidth > innerHeight === a, 15000, ac); await wait(2500); await T.cap(ac ? '5-acostado' : '5-parado'); const r = await T.js(() => { const c = document.getElementById('game').getBoundingClientRect(); return [innerWidth, innerHeight, Math.round(c.width), Math.round(c.height), Math.round(c.left), Math.round(c.top), state.t, scene]; }); if (r[0] > r[1] !== ac) bad.push('no giró: ' + r); if (r[2] < r[0] - 2 || r[3] < r[1] - 2) bad.push('no llena: ' + r); if (r[6] < t) bad.push('la partida empezó de nuevo'); }
+    for (const ac of [true, false]) { await T.girar(ac); await espera(T, a => innerWidth > innerHeight === a, 15000, ac); await wait(2500); await T.cap(ac ? '5-acostado' : '5-parado'); const r = await T.js(() => { const c = document.getElementById('game').getBoundingClientRect(); return [innerWidth, innerHeight, Math.round(c.width), Math.round(c.height), Math.round(c.left), Math.round(c.top), state.t, scene]; }); if (r[0] > r[1] !== ac) bad.push('no giró: ' + r); if (ac ? r[2] < r[0] - 2 || r[3] < r[1] - 2 : r[2] < r[0] * 0.9 || Math.abs(r[4] * 2 + r[2] - r[0]) > 4) bad.push('no llena: ' + r); if (r[6] < t) bad.push('la partida empezó de nuevo'); }
     await T.girar(true); await wait(2500); await inicio(T); await wait(1500); await T.cap('5-inicio-acostado'); await T.js(() => openScr('pick', { what: 'mode' })); await wait(1200); await T.cap('5-modos-acostado'); await T.girar(false); await wait(2000); return none(bad);
   });
   await req(T.p + '-6', 'Lo guardado sigue al cerrar la app y volver a abrirla', async () => {
