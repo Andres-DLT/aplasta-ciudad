@@ -35,8 +35,9 @@ const T = {
 };
 
 (async () => {
-  const all = JSON.parse(sim('list', 'devices', 'available', '-j')).devices, phones = [];
-  for (const rt of Object.keys(all).filter(k => /iOS/.test(k)).sort()) for (const d of all[rt]) if (/^iPhone/.test(d.name)) phones.push(Object.assign({ rt }, d));
+  const all = JSON.parse(sim('list', 'devices', 'available', '-j')).devices, phones = [], ver = k => (k.match(/iOS-(\d+-\d+)/) || [])[1];
+  const keys = Object.keys(all).filter(ver), una = k => keys.filter(q => ver(q) === ver(k) && all[q].length).length === 1;   // dos con la misma versión confunden a Appium
+  for (const rt of keys.filter(una).sort()) for (const d of all[rt]) if (/^iPhone/.test(d.name)) phones.push(Object.assign({ rt }, d));
   const pick = phones.reverse().find(d => /^iPhone \d+$/.test(d.name)) || phones[0]; if (!pick) throw new Error('esta máquina no trae ningún iPhone simulado');
   udid = pick.udid; console.log('iPhone simulado: ' + pick.name + ' · ' + pick.rt.split('.').pop());
   sim('boot', udid); sim('bootstatus', udid, '-b'); sim('install', udid, process.argv[2]);

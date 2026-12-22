@@ -447,7 +447,7 @@ function drawSettingsInfo(g, id, x, y, w, h) {
 
 // ---- a phone held upright: the picture is too small to tap, so the same menu also shows as big buttons under it ----
 const TLIST_CSS = `
-#tlist { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+#tlist { position: fixed; left: max(12px, var(--sl, env(safe-area-inset-left))); right: max(12px, var(--sr, env(safe-area-inset-right))); bottom: max(12px, var(--sb, env(safe-area-inset-bottom)));
   display: flex; flex-direction: column; gap: 8px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; z-index: 6; font: 700 15px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 #tlist .h { color: #ff8a1e; font-size: 12px; padding: 4px 4px 0; }
 #tlist .r { display: flex; gap: 6px; flex: 0 0 auto; }

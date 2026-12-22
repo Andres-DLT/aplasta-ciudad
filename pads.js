@@ -147,20 +147,20 @@ const TOUCH_CSS = `
 #touch button { font: inherit; color: #ffd34a; background: rgba(26,12,40,0.82); border: 2px solid #05020a; box-shadow: inset 0 2px 0 rgba(255,170,90,0.55), 0 3px 0 #05020a; border-radius: 10px; min-height: 44px; padding: 0 14px; }
 #touch button:active, #touch button.on { background: rgba(150,40,20,0.92); color: #fff; transform: translateY(2px); box-shadow: inset 0 2px 0 #ffd34a, 0 1px 0 #05020a; }
 #touch button:focus-visible { outline: 2px solid #ffd34a; outline-offset: 2px; }
-#stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 132px; height: 132px; border-radius: 50%;
+#stick { position: absolute; left: max(18px, var(--sl, env(safe-area-inset-left))); bottom: max(18px, var(--sb, env(safe-area-inset-bottom))); width: 132px; height: 132px; border-radius: 50%;
   background: radial-gradient(circle, rgba(26,12,40,0.55) 0 55%, rgba(26,12,40,0.8) 56% 100%); border: 2px solid #05020a; box-shadow: inset 0 0 0 2px rgba(255,170,90,0.35); }
 #knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: #3a2650; border: 2px solid #05020a; box-shadow: inset 0 3px 0 #5e4580, inset 0 -3px 0 #1c1028; }
-#acts { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 176px; height: 210px; }
+#acts { position: absolute; right: max(18px, var(--sr, env(safe-area-inset-right))); bottom: max(18px, var(--sb, env(safe-area-inset-bottom))); width: 176px; height: 210px; }
 #acts button { position: absolute; width: 76px; height: 76px; border-radius: 50%; padding: 0; font-size: 11px; }
 #acts [data-k=KeyJ] { right: 0; bottom: 46px; width: 84px; height: 84px; font-size: 13px; }
 #acts [data-k=Space] { right: 92px; bottom: 0; }
 #acts [data-k=KeyK] { right: 92px; bottom: 82px; color: #ff8a1e; font-size: 10px; }
 #acts [data-k=KeyL] { right: 4px; bottom: 140px; width: 70px; height: 70px; color: #8ae8ff; opacity: 0.5; }
 #acts [data-k=KeyL].ready { opacity: 1; color: #fff; background: rgba(40,110,160,0.9); box-shadow: inset 0 2px 0 #c8f4ff, 0 3px 0 #05020a, 0 0 18px rgba(138,232,255,0.7); }
-#tbar { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; }
+#tbar { position: absolute; right: max(12px, var(--sr, env(safe-area-inset-right))); top: max(12px, var(--st, env(safe-area-inset-top))); display: flex; gap: 8px; }
 #tbar button { min-height: 40px; font-size: 11px; color: #e6e8ff; }
 #touch [hidden] { display: none !important; }
-@media (orientation: landscape) and (max-height: 520px) { #tbar { right: auto; left: max(10px, env(safe-area-inset-left)); flex-direction: column; } #tbar button { min-height: 36px; padding-left: 8px; padding-right: 8px; } }
+@media (orientation: landscape) and (max-height: 520px) { #tbar { right: auto; left: max(10px, var(--sl, env(safe-area-inset-left))); flex-direction: column; } #tbar button { min-height: 36px; padding-left: 8px; padding-right: 8px; } }
 /* the narrowest phones, upright: a smaller stick, so it doesn't reach the buttons */
 @media (max-width: 359px) and (orientation: portrait) { #stick { width: 104px; height: 104px; left: 10px; } #knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; } #acts { right: 10px; } }
 @media (prefers-reduced-motion: reduce) { #touch button:active, #touch button.on { transform: none; } }

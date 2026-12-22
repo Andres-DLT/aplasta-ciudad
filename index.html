@@ -222,7 +222,9 @@ function fit() {
     else if (k < f * 0.85 || HIRES) k = f;   // a smooth style needs no whole-number scale
     sw = Math.floor(RW0 * k); sh = Math.floor(RH * k);
     left = Math.max(0, Math.floor((innerWidth - sw) / 2));
-    top = Math.max(0, Math.floor((innerHeight - room - sh) / 2));
+    // an upright phone with a notch: the picture starts below it, and the menus leave room for the game's name too (ui.js)
+    const under = tall ? safeInsets()[2] : 0;
+    top = Math.max(under ? Math.ceil(under) + (menu ? 50 : 6) : 0, Math.floor((innerHeight - room - sh) / 2));
   }
   stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
   stage.style.left = left + 'px'; stage.style.top = top + 'px';

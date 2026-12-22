@@ -85,6 +85,13 @@ async function main() {
     const r = await p.evaluate(() => { startPlay(); game.step(5, true); return scene; }); const e = p.errs; await p.shut(); return r === 'play' && !e.length || e[0] || r;
   });
 
+  await req('ARR-7', 'Nada queda tapado por la isla o la muesca del teléfono, parado o acostado', async () => {
+    const bad = []; for (const [w, h, safe, isla] of [[402, 874, '0,0,62,34', [[138, 11, 264, 48]]], [874, 402, '62,62,0,21', [[11, 138, 48, 264], [826, 138, 863, 264]]]]) { const p = await open('render=cheap&lang=es&safe=' + safe, { vp: { width: w, height: h }, touch: true }); await slow(p); await p.evaluate(() => { DUI.hintOff = true; TUT.done = true; tipRounds = 3; });
+      for (const s of ['main', 'mode', 'mon', 'set', 'mods', 'friends', 'play', 'pause']) { await p.evaluate(s => { if (s === 'play') { while (UI.from.length) goBack(); setMode('time'); startPlay(); } else if (s === 'pause') scene = 'pause'; else { while (UI.from.length) goBack(); if (s === 'mode' || s === 'mon') openScr('pick', { what: s }); else if (s !== 'main') openScr(s); } }, s); await wait(450);
+        bad.push(...(await p.evaluate(([isla, donde]) => [...document.querySelectorAll('#dui button, #dui .logo, #dui header b, #dui h3, #touch button, #tlist button')].filter(e => { const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden') return false; const g = document.createRange(); g.selectNodeContents(e); const q = e.matches('.logo') ? g.getBoundingClientRect() : r; return isla.some(i => q.left < i[2] && q.right > i[0] && q.top < i[3] && q.bottom > i[1]); }).map(e => donde + ': ' + (e.textContent.trim().slice(0, 20) || e.id)), [isla, s + (w > h ? ' acostado' : ' parado')]))); }
+      await p.shut(); } return none(bad);
+  });
+
   // ---- MEN: los menús
   const SCREENS = ['main', 'mode', 'mon', 'set', 'friends', 'net', 'controls', 'records', 'mods', 'install', 'postales'];
   const goto = (p, s) => p.evaluate(s => { while (UI.from.length) goBack(); if (s === 'mode' || s === 'mon') openScr('pick', { what: s }); else if (s !== 'main') openScr(s); }, s);

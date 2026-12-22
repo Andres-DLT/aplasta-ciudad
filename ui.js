@@ -55,8 +55,8 @@ const DUI_CSS = `
 #dui .sheet.drag { transition: none; }
 /* the sheet's top edge stays put and drags it away (down, or to the right beside the picture); the list under it scrolls */
 #dui .sheet .hd { flex: none; padding: 10px 16px 0; cursor: grab; touch-action: none; }
-#dui .sheet .scr { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-y; }
-#dui .sheet.right .hd, #dui .sheet.right .scr { padding-right: max(16px, env(safe-area-inset-right)); }
+#dui .sheet .scr { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 16px calc(16px + var(--sb, env(safe-area-inset-bottom))); touch-action: pan-y; }
+#dui .sheet.right .hd, #dui .sheet.right .scr { padding-right: max(16px, var(--sr, env(safe-area-inset-right))); }
 #dui .grab { width: 52px; height: 5px; border-radius: 3px; background: rgba(var(--inkr),0.35); margin: 0 auto 8px; }
 #dui .sheet.right .grab { display: none; }
 /* every list that scrolls: it never drags the page, the item in focus keeps clear of its edges, and a soft edge
@@ -90,9 +90,9 @@ const DUI_CSS = `
 #dui .lvl span { min-width: 74px; text-align: center; color: var(--gold); }
 @media (max-width: 359px) { #dui .lvl { gap: 3px; } #dui .lvl .opt { min-width: 58px !important; padding: 0 4px; } #dui .lvl button { width: 36px; } #dui .row { gap: 8px; padding: 8px; } }
 #dui .page { position: absolute; display: flex; flex-direction: column; background: var(--pap); pointer-events: auto; }
-#dui .page header { display: flex; align-items: center; gap: 6px; padding: max(12px, env(safe-area-inset-top)) 14px 0 max(10px, env(safe-area-inset-left)); }
+#dui .page header { display: flex; align-items: center; gap: 6px; padding: max(12px, var(--st, env(safe-area-inset-top))) 14px 0 max(10px, var(--sl, env(safe-area-inset-left))); }
 #dui .page header b { font: 25px "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); font-weight: 400; }
-#dui .page .body { flex: 1; overflow: auto; padding: 4px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-y; width: 100%; max-width: 760px; margin: 0 auto; }
+#dui .page .body { flex: 1; overflow: auto; padding: 4px 16px calc(16px + var(--sb, env(safe-area-inset-bottom))); touch-action: pan-y; width: 100%; max-width: 760px; margin: 0 auto; }
 #dui .page.mon { background: none; pointer-events: none; }
 #dui .page.mon header { pointer-events: auto; }
 #dui .lvl .opt { width: auto; min-width: 84px; height: 40px; border-radius: 12px; font-size: 17px; color: var(--gold); }
@@ -367,7 +367,7 @@ function duiLayout() {
     const bh = Math.min(sh * 0.86, 230), bw = bh * 0.82;
     b = { x: r.left + r.width / 2 - bw / 2, y: top + (sh - bh) / 2 + (scr === 'mon' ? 6 : 10), w: bw, h: bh };
     if (logo) put(logo, { left: '0', right: '0', textAlign: 'center', top: Math.max(8, top - 50) + 'px', fontSize: top > 56 ? '34px' : '28px' });
-    if (side) put(side, { left: '16px', right: '16px', top: (r.bottom - bx.t + (scr === 'mon' ? 14 : 18)) + 'px', bottom: 'max(14px, env(safe-area-inset-bottom))', justifyContent: scr === 'mon' ? 'flex-start' : 'space-evenly' });
+    if (side) put(side, { left: '16px', right: '16px', top: (r.bottom - bx.t + (scr === 'mon' ? 14 : 18)) + 'px', bottom: 'max(14px, var(--sb, env(safe-area-inset-bottom)))', justifyContent: scr === 'mon' ? 'flex-start' : 'space-evenly' });
     if (pg && scr === 'mon') { const hd = pg.querySelector('header'); if (hd) put(hd, { position: 'relative', zIndex: 1 }); }
   } else {
     const half = bx.w * 0.46, bh = Math.min(bx.h * 0.62, half * 1.05), bw = bh * 0.82;
