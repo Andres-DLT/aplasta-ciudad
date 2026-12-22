@@ -17,7 +17,7 @@ const DUI_CSS = `
 #dui .box { position: absolute; pointer-events: none; }
 #dui .box > * { pointer-events: auto; }
 #dui .mk { font-family: "Permanent Marker", "Patrick Hand", cursive; line-height: 1.05; font-weight: 400; }
-#dui .logo { position: absolute; z-index: 1; font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--acc); white-space: nowrap; text-shadow: 2px 2px 0 rgba(var(--papr),0.9), 3px 3px 0 rgba(var(--inkr),0.2); pointer-events: none; }
+#dui .logo { position: absolute; font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--acc); white-space: nowrap; text-shadow: 2px 2px 0 rgba(var(--papr),0.9), 3px 3px 0 rgba(var(--inkr),0.2); pointer-events: none; }
 #dui .logo span { color: var(--gold); }
 #dui .pb { border: 2px solid var(--ink); background: var(--pap); border-radius: 18px 14px 20px 13px; box-shadow: 0 3px 0 rgba(var(--inkr),0.4); padding: 8px 14px; min-height: 46px; }
 #dui .pb:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(var(--inkr),0.4); }
@@ -210,8 +210,8 @@ function monSwap(d) { cycleMonster(d); }
 
 function homeHtml(sheet) {
   const K = MK(), md = mode;
-  let h = '<div class="logo t">Aplasta <span>Ciudad</span></div>';
-  h += '<div class="blob" data-blob="1" data-a="' + act(() => openScr('pick', { what: twoP() ? 'p0' : 'mon' })) + '" data-lr="mon" aria-label="' + t('Cambiar monstruo', 'Change monster') + '"></div>';
+  let h = '<div class="blob" data-blob="1" data-a="' + act(() => openScr('pick', { what: twoP() ? 'p0' : 'mon' })) + '" data-lr="mon" aria-label="' + t('Cambiar monstruo', 'Change monster') + '"></div>';
+  h += '<div class="logo t">Aplasta <span>Ciudad</span></div>';   // after the window, whose frame reaches it on a short phone, and before the sheet, which covers it
   h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
   h += '<div class="side">';
   h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small></div>';
