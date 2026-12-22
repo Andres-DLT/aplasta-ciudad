@@ -278,4 +278,4 @@ document.documentElement.style.touchAction = 'none';
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enableTouch(); else if (touchOn && e.pointerType === 'mouse') { /* keep the buttons: a tablet with a mouse can use both */ } }, true);
 addEventListener('touchstart', () => enableTouch(), { passive: true, capture: true });
 // a phone or tablet shows the controls from the start (once the page's own script has set up the game)
-if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) addEventListener('DOMContentLoaded', enableTouch);
+if (APP || matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) addEventListener('DOMContentLoaded', enableTouch);
