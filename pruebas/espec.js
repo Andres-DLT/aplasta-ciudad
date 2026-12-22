@@ -40,8 +40,8 @@ async function open(q = '', o = {}) {
   for (const f in o.con || {}) await ctx.route('**/' + f, r => r.fulfill({ contentType: 'text/javascript', body: o.con[f](fs.readFileSync(path.join(ROOT, f), 'utf8')) }));   // con otra versión de un archivo
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', e => p.errs.push(String(e).slice(0, 200)));
-  await p.goto(URL0 + (o.page || 'index.html') + '?' + q, { waitUntil: 'load' });
-  if (!o.page) await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 60000 });
+  await p.goto(URL0 + (o.page || 'index.html') + '?' + q, { waitUntil: 'load', timeout: 120000 });
+  if (!o.page) await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 120000 });
   p.shut = () => ctx.close(); return p;
 }
 const hand = (q, o) => open('manual=1&render=cheap&' + q, o);   // el juego avanza solo cuando la prueba lo pide
@@ -289,7 +289,8 @@ async function main() {
   });
 
   // ---- LIN: sala en línea
-  const room = async (o = {}) => { const vp = { width: 560, height: 260 }, h = await open('lang=es&render=cheap&' + (o.hq || BROKER), { vp, touch: true, init: o.hinit, con: o.hcon }); if (o.espera) { await h.evaluate(() => { openScr('net'); netHost(); }); await wait(o.espera); } await h.evaluate(() => { DUI.hintOff = true; if (!NET.on) { openScr('net'); netHost(); } openScr('lobby'); }); const code = await h.evaluate(() => NET.code), g = await open('lang=es&render=cheap&sala=' + code + '&' + (o.gq || BROKER), { vp, touch: true, con: o.gcon }); if (!o.raw) await Promise.all([h, g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 60000 }))); for (const p of [h, g]) await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 40 === 0) d(); }; }); return { h, g, code, end: async () => { await h.shut(); await g.shut(); } }; };
+  const calma = p => p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 40 === 0) d(); }; });   // desde que abre: si no, el dibujo de J1 no deja cargar a J2 en una máquina sin tarjeta gráfica
+  const room = async (o = {}) => { const vp = { width: 560, height: 260 }, h = await open('lang=es&render=cheap&' + (o.hq || BROKER), { vp, touch: true, init: o.hinit, con: o.hcon }); await calma(h); if (o.espera) { await h.evaluate(() => { openScr('net'); netHost(); }); await wait(o.espera); } await h.evaluate(() => { DUI.hintOff = true; if (!NET.on) { openScr('net'); netHost(); } openScr('lobby'); }); const code = await h.evaluate(() => NET.code), g = await open('lang=es&render=cheap&sala=' + code + '&' + (o.gq || BROKER), { vp, touch: true, con: o.gcon }); await calma(g); if (!o.raw) await Promise.all([h, g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 120000 }))); return { h, g, code, end: async () => { await h.shut(); await g.shut(); } }; };
   const start = async (r, m, a, b) => { await r.g.evaluate(k => { NET.kind = k; sendLobby(); }, b); await wait(300); await r.h.evaluate(([k, m]) => { NET.kind = k; NET.mode = m; sendLobby(); netStartGame(); }, [a, m]); await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => scene === 'play' && NET.lock && NET.L.f > 200, null, { timeout: 60000 }))); };
   await req('LIN-1', 'El segundo jugador puede disparar el rayo con su botón táctil', async () => {
     const r = await room(); await start(r, 'coop', 'reptil', 'golem'); await Promise.all([r.h, r.g].map(p => p.evaluate(() => { NET.lock; }))); 
