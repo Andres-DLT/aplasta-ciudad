@@ -270,6 +270,15 @@ async function main() {
     const ok = await r.h.waitForFunction(() => scene === 'title' && UI.scr === 'lobby', null, { timeout: 30000 }).then(() => true, () => 'no vuelve a la sala'); await wait(2500); const s = await r.h.evaluate(() => [window.__n, UI.scr, NET.city === NET.city0]); await r.h.evaluate(() => hit.add('KeyJ')); await wait(500); const luego = await r.h.evaluate(() => window.__n); await r.h.shut(); return ok === true && s.join() === '0,lobby,true' && luego === 1 || ok + ' ' + s + ', después ' + luego;
   });
 
+  await req('LIN-13', 'Si un aviso se pierde al cambiar de red, la partida empieza igual, y salir de ella la termina para los dos', async () => {
+    const r = await room({ hq: BROKER + '&p2p=0', gq: BROKER + '&p2p=0' }), bad = [], corta = (p, ms) => p.evaluate(ms => { const P = NET.pipes, s = P.send; P.send = () => false; setTimeout(() => { P.send = s; }, ms); }, ms), va = p => p.waitForFunction(() => scene === 'play' && NET.lock && NET.L.f > 90, null, { timeout: 20000 }).then(() => true, () => false);
+    await corta(r.g, 2000); await r.g.evaluate(() => { NET.kind = 'pulpo'; sendLobby(); }); await wait(6500); if (await r.h.evaluate(() => NET.other) !== 'pulpo') bad.push('J1 no se entera del monstruo de J2');
+    await corta(r.h, 2500); await r.h.evaluate(() => { NET.mode = 'coop'; netStartGame(); }); const a = await Promise.all([va(r.h), va(r.g)]); if (!a.every(Boolean)) bad.push('no empieza: ' + a); else {
+      const g = await r.g.evaluate(() => [NET.g, PL.kinds.join()]); if (g[0] !== 1 || g[1] !== (await r.h.evaluate(() => PL.kinds.join()))) bad.push('empezó dos veces o distinto: ' + g);
+      await corta(r.g, 2500); await r.g.evaluate(() => { netSend({ t: 'bye_round' }, 'ctl'); netToLobby(); }); if (!(await r.h.waitForFunction(() => scene === 'title' && UI.scr === 'lobby' && NET.state === 'ready', null, { timeout: 25000 }).then(() => true, () => false))) bad.push('J1 se queda en la partida: ' + await r.h.evaluate(() => scene + ' ' + NET.state)); }
+    bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
+  });
+
   // ---- TEL: el celular como control
   const tv = async (q = '') => { const p = await open('lang=es&render=cheap&tele=1&' + q + BROKER, { vp: { width: 640, height: 360 } }); await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; }); return { p, code: await p.evaluate(() => TV.code) }; };
   const pad = (code, q = '') => open('s=' + code + '&' + q + BROKER, { page: 'c/', vp: { width: 700, height: 340 }, touch: true });

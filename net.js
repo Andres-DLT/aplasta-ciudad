@@ -20,7 +20,7 @@ const NET = {
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
   pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
   lastHeard: 0, openT: 0, dirT: -99, deafT: -99, trips: [], rtt: 0,   // rtt: the middle one of the last trips there and back, so one slow moment (the page still loading) doesn't count
-  pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
+  pingT: 0, joinT: 0, linkT: 0, lookT: 0, lobbyT: 0, away: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
@@ -178,6 +178,7 @@ function linkReady() {
   showBanner('¡CONECTADOS!', 1.6, '#58e05a'); sfx('ready');
 }
 function sendLobby() {
+  NET.lobbyT = netNow();
   const o = { t: 'lobby', kind: NET.kind };
   if (NET.role === 'host') Object.assign(o, { mode: NET.mode, city: NET.city, night: NET.night });
   netSend(o, 'ctl');
@@ -210,7 +211,7 @@ function netRecv(o, via) {
   NET.lastHeard = netNow();
   if (t === 'sdp') { onSdp(o.d); return; }
   if (t === 'ice') { onIce(o.c); return; }
-  if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); return; }
+  if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); otherRound(o.r); return; }
   if (t === 'pong') { const r = netNow() - o.ts; NET.trips.push(r); if (NET.trips.length > 7) NET.trips.shift(); NET.rtt = [...NET.trips].sort((a, b) => a - b)[(NET.trips.length - 1) >> 1]; if (NET.lock && NET.L.moved && NET.link !== 'p2p') farther(); return; }
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
@@ -219,12 +220,21 @@ function netRecv(o, via) {
     if (NET.role === 'guest' && o.mode) { NET.mode = o.mode === 'vs' ? 'vs' : 'coop'; NET.city = o.city | 0 || NET.city; NET.night = !!o.night; }
     return;
   }
-  if (t === 'start') { if (NET.role === 'guest') { if (NET.state === 'linking') linkReady(); netBegin(o); } return; }
+  if (t === 'start') { if (NET.role === 'guest' && !(NET.L && NET.L.g === o.g)) { if (NET.state === 'linking') linkReady(); netBegin(o); } return; }
   if (t === 'again') { if (NET.role === 'host' && NET.state === 'ready' && !NET.lock) netStartGame(); return; }
   if (t === 'pause') { NET.remotePause = !!o.on; return; }
   if (t === 'bye_round') { if (NET.lock || ['play', 'pause', 'over', 'results'].includes(scene)) { netToLobby(); showBanner('TU AMIGO VOLVIÓ A LA SALA', 2.2, '#6ae8ff'); } return; }
   if (t === 'in') { lockRecv(o); return; }
   if (t === 'h') { hashRecv(o); return; }
+}
+
+// A message through the server can be lost when a phone changes networks. So each ping says which round its phone is in: the
+// word to start goes out again until the other's keys come in (netPump), and when the other has left the round for the room,
+// this one goes back to it too.
+function otherRound(r) {
+  const L = NET.L;
+  if (!NET.lock || !L || r === undefined || r === L.g || L.have < L.D0) { NET.away = 0; return; }
+  if (++NET.away >= 3) { NET.away = 0; netToLobby(); showBanner('TU AMIGO VOLVIÓ A LA SALA', 2.2, '#6ae8ff'); }
 }
 
 // ---- every 50 ms: keep the meeting going, check the other is there, resend keys that may have been lost --------------------
@@ -239,7 +249,9 @@ function netPump() {
   if (NET.peerId) {
     if (NET.state === 'linking' && t - NET.linkT > (NET_P2P ? 8 : 0.5)) { NET.link = dcOpen(NET.dcR) ? 'p2p' : 'relay'; linkReady(); }
     if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; if (l === 'relay' && NET.lock) farther(); } }
-    if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t }, 'ctl'); }
+    if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t, r: NET.lock && NET.L ? NET.L.g : 0 }, 'ctl'); }
+    if (NET.state === 'ready' && !NET.lock && t - NET.lobbyT > 3) sendLobby();
+    if (NET.lock && NET.L.start && NET.L.have < NET.L.D0 && t - NET.L.startT > 1) { NET.L.startT = t; netSend(Object.assign({}, NET.L.start), 'ctl'); }
     if (t - NET.lastHeard > (NET.lock ? 10 : 14)) peerLost('lost');
   }
   if (NET.lock) lockSend(false);
@@ -261,8 +273,9 @@ function farther() { const L = NET.L; if (L) { L.moved = true; L.D = Math.max(L.
 function netStartGame() {
   if (NET.role !== 'host' || NET.state !== 'ready') return;
   const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay() };
-  netSend(o, 'ctl');
+  netSend(Object.assign({}, o), 'ctl');
   netBegin(o);
+  NET.L.start = o; NET.L.startT = netNow();
 }
 function netBegin(o) {
   NET.g = o.g;
