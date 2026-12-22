@@ -5,8 +5,8 @@
 // How two phones find each other:
 // - Both connect to the game's server (servidor.js) and talk on a channel named after the room's code. That is only to meet.
 // - Through it they set up a direct WebRTC data channel between the two phones (STUN finds each one's address).
-// - If the direct channel can't open (some mobile networks block it), the game's messages keep going through the
-//   server instead: a little slower, but it plays.
+// - If the direct channel can't open (some mobile networks block it), or goes quiet halfway (a phone that changes from
+//   Wi-Fi to mobile data), the game's messages go through the server instead: a little slower, but it plays.
 // - Both must run the same round (NET_V): with an older or newer game on the other side, each one is told who has to update.
 //
 // How the round stays the same on both phones: each phone runs the whole two-player game (players.js) itself, with
@@ -19,7 +19,7 @@ const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
   pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
-  lastHeard: 0, rtt: 0, pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
+  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, rtt: 0, pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
@@ -36,15 +36,21 @@ function netNow() { return performance.now() / 1000; }
 function serverUp() { return !!NET.pipes && NET.pipes.up(); }
 function viaServer(o) {
   if (!NET.pipes) return false;
-  o.f = NET.id; o.n = ++NET.n;
+  o.f = NET.id; if (!o.n) o.n = ++NET.n;
   return NET.pipes.send(JSON.stringify(o), o.to || (o.t === 'sdp' || o.t === 'ice' ? NET.peerId : ''));
 }
 function dcOpen(dc) { return dc && dc.readyState === 'open'; }
+// Nothing has come on the direct channel for a moment: it may say it is open and carry nothing. Then everything goes both
+// ways, the direct channel and the server, marked deaf ("I can't hear you directly") so the other side does the same; when
+// it carries again, the server rests.
+function dirQuiet() { return netNow() - NET.dirT > (NET.lock ? 1.5 : 3); }
+function linkNow() { return dcOpen(NET.dcR) && (!dirQuiet() && netNow() - NET.deafT > 3 || !serverUp()) ? 'p2p' : 'relay'; }
 function netSend(o, kind) { // kind: 'sig' (always the server), 'ctl' (reliable), 'in' (keys, may be lost)
   if (!NET.on) return;
   if (kind !== 'sig') {
-    const dc = kind === 'in' ? (dcOpen(NET.dcU) ? NET.dcU : NET.dcR) : NET.dcR;
-    if (dcOpen(dc)) { try { o.f = NET.id; dc.send(JSON.stringify(o)); return; } catch (e) { /* fall back */ } }
+    const dc = kind === 'in' ? (dcOpen(NET.dcU) ? NET.dcU : NET.dcR) : NET.dcR, both = NET.link !== 'p2p';
+    if (both && dirQuiet()) o.deaf = 1;
+    if (dcOpen(dc)) { if (both) o.n = ++NET.n; try { o.f = NET.id; dc.send(JSON.stringify(o)); if (!both) return; } catch (e) { /* fall back */ } }
   }
   if (NET.peerId && kind !== 'sig') o.to = NET.peerId;
   viaServer(o);
@@ -53,11 +59,16 @@ function onServerMsg(s, pipe) {
   const o = JSON.parse(s);
   if (!o || o.f === NET.id) return;
   if (o.f && (!o.to || o.to === NET.id)) NET.pipes.hear(o.f, pipe);
-  const k = o.f + ':' + o.n;
-  if (NET.seen.has(k)) return;
-  NET.seen.add(k); NET.seenQ.push(k); if (NET.seenQ.length > 600) NET.seen.delete(NET.seenQ.shift());
-  if (o.to && o.to !== NET.id) return;
+  if (o.deaf && o.to === NET.id && o.f === NET.peerId && netNow() - NET.openT > 3) NET.deafT = netNow();   // (one sent just before the channel opened says nothing)
+  if (seenBefore(o) || o.to && o.to !== NET.id) return;
   netRecv(o, 'server');
+}
+function seenBefore(o) { // a message can come more than one way: the first counts
+  if (!o.n) return false;
+  const k = o.f + ':' + o.n;
+  if (NET.seen.has(k)) return true;
+  NET.seen.add(k); NET.seenQ.push(k); if (NET.seenQ.length > 600) NET.seen.delete(NET.seenQ.shift());
+  return false;
 }
 function onServerState() { if (NET.on && NET.role === 'guest' && serverUp() && !NET.peerId) netJoinPing(true); }
 
@@ -93,7 +104,7 @@ function netLeave(quiet) { // out of the room: tell the other, then the game as 
 }
 function dropPeer() {
   try { if (NET.dcR) NET.dcR.close(); if (NET.dcU) NET.dcU.close(); if (NET.pc) NET.pc.close(); } catch (e) { /* gone */ }
-  NET.pc = NET.dcR = NET.dcU = null; NET.pendingIce = [];
+  NET.pc = NET.dcR = NET.dcU = null; NET.pendingIce = []; NET.dirT = NET.deafT = -99;
 }
 function netJoinPing(now) {
   const t = netNow();
@@ -125,8 +136,8 @@ function makePeer() {
     if (pc.connectionState === 'failed' || pc.connectionState === 'closed') { NET.link = 'relay'; }
   };
   const hook = dc => {
-    dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === NET.peerId) netRecv(o, 'p2p'); } catch (er) { /* not ours */ } };
-    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.link = 'p2p'; if (NET.state === 'linking') linkReady(); } };
+    dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === NET.peerId) { NET.dirT = netNow(); if (!seenBefore(o)) netRecv(o, 'p2p'); } } catch (er) { /* not ours */ } };
+    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.openT = NET.dirT = netNow(); NET.link = 'p2p'; if (NET.state === 'linking') linkReady(); } };
     dc.onclose = () => { if (NET.pc === pc && !dcOpen(NET.dcR)) NET.link = NET.peerId ? 'relay' : ''; };
   };
   pc.ondatachannel = e => { if (e.channel.label === 'r') NET.dcR = e.channel; else NET.dcU = e.channel; hook(e.channel); };
@@ -198,7 +209,7 @@ function netRecv(o, via) {
   if (t === 'sdp') { onSdp(o.d); return; }
   if (t === 'ice') { onIce(o.c); return; }
   if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); return; }
-  if (t === 'pong') { const r = netNow() - o.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; return; }
+  if (t === 'pong') { const r = netNow() - o.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; if (NET.lock && NET.L.moved && NET.link !== 'p2p') farther(); return; }
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
     if (NET.state === 'linking') linkReady();
@@ -225,6 +236,7 @@ function netPump() {
   }
   if (NET.peerId) {
     if (NET.state === 'linking' && t - NET.linkT > (NET_P2P ? 8 : 0.5)) { NET.link = dcOpen(NET.dcR) ? 'p2p' : 'relay'; linkReady(); }
+    if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; if (l === 'relay' && NET.lock) farther(); } }
     if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t }, 'ctl'); }
     if (t - NET.lastHeard > (NET.lock ? 10 : 14)) peerLost('lost');
   }
@@ -241,6 +253,9 @@ function netDelay() { // how many steps ahead each phone sends its keys: enough 
   if (NET.link !== 'p2p') D = Math.max(10, Math.ceil((one + RELAY_GAP + 0.03) / STEP) + 1);   // through the server the keys go in fewer, bigger messages
   return Math.max(3, Math.min(24, D));
 }
+// the round went on through the server halfway: from here on this phone sends its keys for a later step, as far ahead as that
+// trip needs. D0 stays: the steps before it have no keys, on both phones
+function farther() { const L = NET.L; if (L) { L.moved = true; L.D = Math.max(L.D, netDelay()); } }
 function netStartGame() {
   if (NET.role !== 'host' || NET.state !== 'ready') return;
   const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay() };
@@ -253,7 +268,7 @@ function netBegin(o) {
   PL.kinds = [MON[o.kinds[0]] ? o.kinds[0] : 'reptil', MON[o.kinds[1]] ? o.kinds[1] : 'reptil'];
   monKind = PL.kinds[0]; PL.round = null;
   const D = Math.max(1, Math.min(30, o.D | 0));
-  NET.L = { g: o.g, f: 0, D, inp: [new Map(), new Map()], gen: D - 1, have: D - 1, acked: D - 1, cur: [NO_KEYS, NO_KEYS], hash: new Map(), sendT: 0, n: 0 };
+  NET.L = { g: o.g, f: 0, D, D0: D, DO: D, inp: [new Map(), new Map()], gen: D - 1, have: D - 1, acked: D - 1, cur: [NO_KEYS, NO_KEYS], hash: new Map(), sendT: 0, n: 0 };
   NET.camAcc[0] = NET.camAcc[1] = 0; NET.remotePause = false; NET.stallT = 0; NET.desync = 0; NET.checks = 0;
   detOn(); try { reset(); } finally { detOff(); }   // the city's layout uses sin and cos too
   NET.rs = [seed, vseed];   // the game's random numbers belong to the steps both phones run (index.html step)
@@ -269,15 +284,15 @@ function netLocal() {
 }
 function netBeforeStep() {
   const L = NET.L, f = L.f, other = 1 - NET.me;
-  const theirs = f < L.D ? NO_KEYS : L.inp[other].get(f);
+  const theirs = f < L.D0 ? NO_KEYS : L.inp[other].get(f);
   if (!theirs) return false;
-  const mine = f < L.D ? NO_KEYS : L.inp[NET.me].get(f) || NO_KEYS;
+  const mine = f < L.D0 ? NO_KEYS : L.inp[NET.me].get(f) || NO_KEYS;
   // this phone's keys now, for a step D ahead
   let m = 0, h = 0;
   NET_KEYS.forEach((c, i) => { if (down.has(c)) m |= 1 << i; if (hit.has(c)) h |= 1 << i; });
   const y = Math.round(NET.camAcc[0] * 10000), p = Math.round(NET.camAcc[1] * 10000);
   NET.camAcc[0] -= y / 10000; NET.camAcc[1] -= p / 10000;
-  if (!L.inp[NET.me].has(f + L.D)) { L.inp[NET.me].set(f + L.D, [m, h, y, p]); L.gen = f + L.D; }   // once sent, a step's keys never change
+  while (L.gen < f + L.D) { L.gen++; L.inp[NET.me].set(L.gen, L.gen === f + L.D ? [m, h, y, p] : [m, 0, 0, 0]); }   // one step each time (more when D grows: held keys stay held). Once sent, a step's keys never change
   L.cur = NET.me === 0 ? [mine, theirs] : [theirs, mine];
   return true;
 }
@@ -299,7 +314,7 @@ function lockSend(force) { // the keys the other may not have yet, all in one me
   L.sendT = t;
   const s = Math.max(L.acked + 1, L.gen - 90), d = [];
   for (let k = s; k <= L.gen; k++) d.push(L.inp[NET.me].get(k) || NO_KEYS);
-  netSend({ t: 'in', g: L.g, s, d, a: L.have }, 'in');
+  netSend({ t: 'in', g: L.g, s, d, a: L.have, D: L.D }, 'in');
 }
 function lockRecv(o) {
   const L = NET.L; if (!L || o.g !== L.g) return;
@@ -307,6 +322,7 @@ function lockRecv(o) {
   for (let i = 0; i < o.d.length; i++) { const k = o.s + i; if (k > L.have && !m.has(k) && k >= L.f) m.set(k, o.d[i]); }
   while (m.has(L.have + 1) || L.have + 1 < L.f) L.have++;
   if (o.a > L.acked) L.acked = o.a;
+  if (o.D > L.DO) L.DO = o.D;
 }
 function netKeys(i) { // players.js: player i's keys for this step, as the sets the game reads
   const [m, h] = NET.L.cur[i], d = new Set(), hh = new Set();
@@ -321,7 +337,7 @@ function camNudge(dy, dp) { // index.html and pads.js: a drag turns the camera; 
   if (NET.lock) { NET.camAcc[0] += dy; NET.camAcc[1] += dp; return; }
   cam.yaw -= dy; cam.pitch = Math.max(0.12, Math.min(1.25, cam.pitch + dp));
 }
-function netBehind() { const L = NET.L; return L ? L.have - L.f - L.D : 0; }
+function netBehind() { const L = NET.L; return L ? L.have - L.f - L.DO : 0; }
 // a fingerprint of the round: both monsters, the points, the city, the random numbers
 function netHash() {
   let h = 2166136261 | 0;

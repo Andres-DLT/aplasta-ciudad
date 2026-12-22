@@ -250,6 +250,15 @@ async function main() {
     return a.every(x => x[0] === 'relay' && !x[1]) && per < 13 && a[0][2] - f0 > 200 || Math.round(per * 10) / 10 + ' por segundo, ' + (a[0][2] - f0) + ' pasos en ' + Math.round(s) + ' s, ' + JSON.stringify(a);
   });
 
+  const muda = () => { const s = RTCDataChannel.prototype.send; window.__habla = () => { RTCDataChannel.prototype.send = s; }; RTCDataChannel.prototype.send = () => {}; };   // la conexión directa dice que sigue abierta, pero ya no lleva nada
+  await req('LIN-11', 'Si la conexión directa se corta a media partida, sigue por el servidor sin separarse, y regresa cuando vuelve', async () => {
+    const bad = []; for (const [n, quien] of [['se corta', ['h', 'g']], ['se corta de un solo lado', ['g']]]) {
+      const r = await room(), lee = () => Promise.all([r.h, r.g].map(p => p.evaluate(() => [NET.link, NET.L ? NET.L.f : 0, NET.desync, scene, NET.L ? NET.L.D : 0]))); if (!(await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => NET.link === 'p2p', null, { timeout: 15000 }).then(() => true, () => false)))).every(Boolean)) { await r.end(); return 'no empezó con conexión directa'; } await start(r, 'vs', 'reptil', 'golem');
+      for (const p of [r.h, r.g]) await p.evaluate(() => { window.__b = setInterval(() => { if (scene !== 'play') return; for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space'][Math.floor(Math.random() * 2)]); }, 90); });
+      const d0 = (await lee())[0][4]; for (const q of quien) await r[q].evaluate(muda); await wait(5000); const a = await lee(); await wait(9000); const b = await lee(); if (!b.every((x, i) => x[0] === 'relay' && !x[2] && x[3] === 'play' && x[1] - a[i][1] > 180)) bad.push(n + ': ' + JSON.stringify([d0, a, b]));
+      for (const q of quien) await r[q].evaluate(() => window.__habla()); await wait(8000); const c = await lee(); if (!c.every((x, i) => x[0] === 'p2p' && !x[2] && x[1] > b[i][1] + 150)) bad.push(n + ', al volver: ' + JSON.stringify([b, c])); if (!(await r.h.evaluate(() => NET.checks)) ) bad.push(n + ': sin comprobaciones'); bad.push(...r.h.errs, ...r.g.errs); await r.end(); } return none(bad);
+  });
+
   // ---- TEL: el celular como control
   const tv = async () => { const p = await open('lang=es&render=cheap&tele=1&' + BROKER, { vp: { width: 640, height: 360 } }); await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; }); return { p, code: await p.evaluate(() => TV.code) }; };
   const pad = code => open('s=' + code + '&' + BROKER, { page: 'c/', vp: { width: 700, height: 340 }, touch: true });
@@ -275,6 +284,12 @@ async function main() {
     for (const [vw, vh] of [[320, 568], [360, 640], [402, 874], [412, 915], [768, 1024], [568, 320], [640, 360], [844, 390], [932, 430], [1180, 820]]) { await a.setViewportSize({ width: vw, height: vh }); await wait(120);
       bad.push(...await a.evaluate(() => { const c = [...document.querySelectorAll('#acts button, #stick')].map(e => { const r = e.getBoundingClientRect(); return { n: e.dataset.k || 'palanca', x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, h: r.height / 2, t: r.top }; }), out = [], z = innerWidth + 'x' + innerHeight, bar = document.querySelector('#s-play .bar').getBoundingClientRect().bottom; for (const p of c) { if (Math.abs(p.r - p.h) > 1) out.push(z + ' ' + p.n + ' no es redondo'); if (p.x - p.r < 0 || p.x + p.r > innerWidth || p.y + p.r > innerHeight || p.t < bar) out.push(z + ' ' + p.n + ' se sale'); if (p.n !== 'palanca' && p.r < 27) out.push(z + ' ' + p.n + ' mide ' + Math.round(p.r * 2)); for (const q of c) if (p.n < q.n && Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r + 1) out.push(z + ' ' + p.n + ' toca ' + q.n); } return out; })); }
     await a.shut(); await t.p.shut(); return none(bad);
+  });
+
+  await req('TEL-6', 'Si la conexión directa con la tele se corta, los botones siguen llegando por el servidor y la partida no se pausa', async () => {
+    const t = await tv(), a = await pad(t.code); await t.p.waitForFunction(() => teleN() === 1, null, { timeout: 40000 }); await t.p.evaluate(() => { setMode('time'); startPlay(); window.__h = new Set(); const d = telePads; telePads = () => { const r = d(); if (r[0]) for (const c of r[0].hit) window.__h.add(c); return r; }; }); await a.waitForSelector('#s-play:not([hidden])', { timeout: 20000 }); await a.waitForFunction(() => C.S.link() === 'p2p', null, { timeout: 20000 });
+    await a.evaluate(muda); await t.p.evaluate(muda); await wait(4000); await t.p.evaluate(() => window.__h.clear()); const q = await a.evaluate(() => { const r = document.querySelector('#s-play [data-k=KeyJ]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await a.touchscreen.tap(...q); const ok = await t.p.waitForFunction(() => window.__h.has('KeyJ'), null, { timeout: 5000 }).then(() => true, () => false); await wait(7000); const s = [ok, await a.evaluate(() => C.S.link()), await t.p.evaluate(() => scene + ' ' + teleN())];
+    await a.evaluate(() => window.__habla()); await t.p.evaluate(() => window.__habla()); await wait(6000); s.push(await a.evaluate(() => C.S.link())); await a.shut(); await t.p.shut(); return s.join() === 'true,relay,play 1,p2p' || s.join();
   });
 
   // ---- SEG: seguridad y datos

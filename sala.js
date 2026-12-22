@@ -3,8 +3,8 @@
 // Used by tele.js (the game on the TV) and c/index.html (a phone as the controller).
 //
 // Like the online mode (net.js): both sides meet on the game's server (servidor.js), on a channel named after the room's
-// code, and set up a direct WebRTC data channel between the TV and each phone. If the direct channel can't open, the
-// messages keep going through the server. No account.
+// code, and set up a direct WebRTC data channel between the TV and each phone. If the direct channel can't open, or goes
+// quiet, the messages go through the server. No account.
 
 const SALA_V = 1;   // the version of these messages: a phone and a TV with different ones say so instead of misreading each other
 // the keys a phone holds and presses, one bit each in its messages to the TV (c/index.html sends them, tele.js reads them)
@@ -17,23 +17,27 @@ function salaOpen(opt) {
     tv: '', tvHeard: 0, holaT: -9, closed: false, pump: 0,
   };
   const tv = S.role === 'tv';
-  const sig = o => { if (!S.pipes) return false; o.f = S.id; o.n = ++S.n; return S.pipes.send(JSON.stringify(o), o.to); };
+  const sig = o => { if (!S.pipes) return false; o.f = S.id; if (!o.n) o.n = ++S.n; return S.pipes.send(JSON.stringify(o), o.to); };
   S.up = () => !!S.pipes && S.pipes.up();
   const open = dc => dc && dc.readyState === 'open';
   function peer(id) {
     let p = S.peers.get(id);
-    if (!p) { p = { id, pc: null, dc: null, link: '', heard: salaNow(), linkT: 0, ice: [] }; S.peers.set(id, p); }
+    if (!p) { p = { id, pc: null, dc: null, link: '', heard: salaNow(), openT: 0, dirT: -99, deafT: -99, linkT: 0, ice: [] }; S.peers.set(id, p); }
     return p;
   }
-  S.link = id => { const p = S.peers.get(id || S.tv); return p ? (open(p.dc) ? 'p2p' : p.link) : ''; };
+  // the direct channel can say it is open and carry nothing: quiet for a moment, everything goes both ways, marked deaf ("I
+  // can't hear you directly") so the other side does the same (net.js does it too)
+  const quiet = p => salaNow() - p.dirT > 2.5, direct = p => open(p.dc) && (!quiet(p) && salaNow() - p.deafT > 3 || !S.up());
+  S.link = id => { const p = S.peers.get(id || S.tv); return p ? (direct(p) ? 'p2p' : open(p.dc) ? 'relay' : p.link) : ''; };
   S.send = (to, o) => { // the direct channel when it is open, the server otherwise
     if (S.closed || !to) return;
-    const p = S.peers.get(to);
-    if (p && open(p.dc)) { try { o.f = S.id; p.dc.send(JSON.stringify(o)); return; } catch (e) { /* fall back */ } }
+    const p = S.peers.get(to), only = p && direct(p);
+    if (p && !only && quiet(p)) o.deaf = 1;
+    if (p && open(p.dc)) { if (!only) o.n = ++S.n; try { o.f = S.id; p.dc.send(JSON.stringify(o)); if (only) return; } catch (e) { /* fall back */ } }
     o.to = to; sig(o);
   };
   S.all = o => { for (const id of S.peers.keys()) S.send(id, Object.assign({}, o)); };
-  function drop(p) { try { if (p.dc) p.dc.close(); if (p.pc) p.pc.close(); } catch (e) { /* gone */ } p.pc = p.dc = null; p.ice = []; }
+  function drop(p) { try { if (p.dc) p.dc.close(); if (p.pc) p.pc.close(); } catch (e) { /* gone */ } p.pc = p.dc = null; p.ice = []; p.dirT = p.deafT = -99; }
   function makePc(p) {
     drop(p);
     if (typeof RTCPeerConnection === 'undefined' || NET_Q.get('p2p') === '0') return null;
@@ -43,8 +47,8 @@ function salaOpen(opt) {
     pc.onconnectionstatechange = () => { if (p.pc === pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) p.link = 'relay'; };
     const hook = dc => {
       p.dc = dc;
-      dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === p.id) recv(o); } catch (er) { /* not ours */ } };
-      dc.onopen = () => { p.link = 'p2p'; };
+      dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === p.id) { p.dirT = salaNow(); if (!seenBefore(o)) recv(o); } } catch (er) { /* not ours */ } };
+      dc.onopen = () => { p.openT = p.dirT = salaNow(); p.link = 'p2p'; };
       dc.onclose = () => { if (p.pc === pc) p.link = 'relay'; };
     };
     pc.ondatachannel = e => hook(e.channel);
@@ -76,11 +80,16 @@ function salaOpen(opt) {
     const o = JSON.parse(s);
     if (!o || !o.f || o.f === S.id) return;
     if (!o.to || o.to === S.id) S.pipes.hear(o.f, pipe);
-    const k = o.f + ':' + o.n;
-    if (S.seen.has(k)) return;
-    S.seen.add(k); S.seenQ.push(k); if (S.seenQ.length > 900) S.seen.delete(S.seenQ.shift());
-    if (o.to && o.to !== S.id) return;
+    const p = o.deaf && o.to === S.id && S.peers.get(o.f); if (p && salaNow() - p.openT > 3) p.deafT = salaNow();
+    if (seenBefore(o) || o.to && o.to !== S.id) return;
     recv(o);
+  }
+  function seenBefore(o) { // a message can come more than one way: the first counts
+    if (!o.n) return false;
+    const k = o.f + ':' + o.n;
+    if (S.seen.has(k)) return true;
+    S.seen.add(k); S.seenQ.push(k); if (S.seenQ.length > 900) S.seen.delete(S.seenQ.shift());
+    return false;
   }
   function recv(o) {
     if (S.closed) return;

@@ -79,8 +79,6 @@ jobs:
           ls -d build/Build/Products/Debug-iphonesimulator/*.app
       - name: Probar en iPhone
         run: |
-          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install chromium > /dev/null
-          npm install --no-save --no-audit --no-fund --silent appium@4 && export APPIUM_HOME="$RUNNER_TEMP/appium" && npx appium driver install xcuitest 2>&1 | tail -2
-          npx appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda" 2>&1 | tail -4 || true
-          export WDA="$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name '*.app' 2>/dev/null | head -1)"; echo "WDA: $WDA"
-          MINUTOS=7 node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app"
+          curl -fsSL -o "$RUNNER_TEMP/wda.zip" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@17.3.2/WebDriverAgentRunner-Build-Sim-arm64.zip' && unzip -q "$RUNNER_TEMP/wda.zip" -d "$RUNNER_TEMP/wda"
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install chromium > /dev/null 2>&1
+          MINUTOS=6 TOPE=62 node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app" "$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name '*.app' | head -1)"

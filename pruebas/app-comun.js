@@ -6,16 +6,19 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..'), PORT = 8780, SITIO = 'http://localhost:' + PORT + '/';
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', ttf: 'font/ttf', webmanifest: 'application/manifest+json', json: 'application/json' };
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const turno = new (require('async_hooks').AsyncLocalStorage)();   // el requisito que corre: cuando se le acaba el tiempo, lo que le quede por hacer se detiene
+const vivo = () => { const t = turno.getStore(); if (t && t.fin) throw new Error('fuera de tiempo'); };
+const wait = async ms => { vivo(); await new Promise(r => setTimeout(r, ms)); vivo(); };
 const results = [], DIR = path.join(__dirname, 'capturas');
 const LIMITE = 60000 * (Number(process.env.MINUTOS) || 4), only = (process.env.SOLO || '').split(/[ ,]+/).filter(Boolean);
 
-let G = null; const gancho = T => { G = T; };   // T.antes(): antes de cada requisito · T.alFallar(): qué más contar cuando uno falla
+let G = null; const gancho = T => { G = T; for (const k of ['js', 'tocar', 'deslizar', 'girar', 'abrir', 'cerrar', 'hoja', 'cerrarHoja']) if (T[k]) { const f = T[k]; T[k] = (...a) => { vivo(); return f(...a); }; } };   // T.antes(): antes de cada requisito · T.alFallar(): qué más contar cuando uno falla
 async function req(id, text, fn) {
   if (only.length && !only.some(a => id === a || id.startsWith(a + '-'))) return;
   const t0 = Date.now(); let r;
   try { if (G && G.antes) await G.antes(); } catch (e) { console.log('        no se pudo volver a abrir: ' + String(e && e.message || e).slice(0, 200)); }
-  try { r = await Promise.race([fn(), wait(LIMITE).then(() => 'pasaron ' + LIMITE / 60000 + ' minutos')]); } catch (e) { r = 'la prueba no terminó: ' + String(e && e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 400); }
+  const t = { fin: false }; try { r = await Promise.race([turno.run(t, fn), wait(LIMITE).then(() => { t.fin = true; return 'pasaron ' + LIMITE / 60000 + ' minutos'; })]); } catch (e) { r = 'la prueba no terminó: ' + String(e && e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 400); }
+  for (const c of abiertos.splice(0)) await c.close().catch(() => {});   // los navegadores que se quedaron abiertos
   const ok = r === true || r === undefined; results.push({ id, ok });
   console.log((ok ? 'pasa  ' : 'FALLA ') + id + '  ' + text + (ok ? '' : '\n        → ' + r) + '  (' + Math.round((Date.now() - t0) / 100) / 10 + ' s)');
   if (!ok && G && G.alFallar) try { await G.alFallar(); } catch (e) { /* nada más que decir */ }
@@ -31,13 +34,13 @@ async function foto(name, png) {
   for (let i = 0; i < n; i++) console.log('FOTO|' + name + '|' + (i + 1) + '|' + n + '|' + s.slice(i * 3000, (i + 1) * 3000));
 }
 
-let server, browser;
+let server, browser; const abiertos = [];
 async function serve() {
   if (server) return;
   server = http.createServer((q, r) => {
     let f = decodeURIComponent(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html';
     const p = path.join(ROOT, f); if (!p.startsWith(ROOT)) { r.writeHead(403); r.end(); return; }
-    fs.readFile(p, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[p.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(e ? '' : d); });
+    fs.readFile(p, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[p.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(e ? '' : /\.html$/.test(p) && /iPhone/.test(q.headers['user-agent']) ? String(d).replace('<meta charset="utf-8">', m => m + '<script>' + fs.readFileSync(path.join(__dirname, 'remoto.js'), 'utf8') + '</script>') : d); });
   });
   await new Promise(ok => server.listen(PORT, ok));
 }
@@ -46,7 +49,7 @@ async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.
   await serve();
   if (!browser) browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const ctx = await browser.newContext({ viewport: vp, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }), p = await ctx.newPage(); p.errs = [];
-  p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = p.reserva = 0; p.on('websocket', w => { const mq = /mqtt/.test(w.url()); w.on('framesent', () => { p[mq ? 'reserva' : 'salen']++; }); });
+  abiertos.push(ctx); p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = p.reserva = 0; p.on('websocket', w => { const mq = /mqtt/.test(w.url()); w.on('framesent', () => { p[mq ? 'reserva' : 'salen']++; }); });
   await p.goto(SITIO + pag + '?render=cheap&lang=es&' + (/\brt=/.test(q) || !process.env.EXTRA ? '' : process.env.EXTRA + '&') + q); p.shut = () => ctx.close(); if (pag !== 'index.html') return p;
   await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 90000 });
   await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; });
@@ -75,10 +78,11 @@ async function gestos(T) { // deslizar con el dedo: lo mismo en la app y en Safa
     await T.cap('2-ajustes-final'); return top >= max - 3 && max > 50 || 'se queda en ' + top + ' de ' + max;
   });
   await req(T.p + '-3', 'La hoja de modos se cierra arrastrando su orilla, y el monstruo cambia deslizando', async () => {
+    await T.js(() => { if (window.__dedo) return; window.__dedo = []; for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(ev, e => { const l = window.__dedo; if (ev === 'pointermove' && l.length && l[l.length - 1][0] === ev) l.pop(); l.push([ev, Math.round(e.clientX), Math.round(e.clientY), e.pointerId, (e.target.className || e.target.id || e.target.tagName || '') + '']); if (l.length > 14) l.shift(); }, true); });
     const bad = []; await inicio(T); await T.js(() => openScr('pick', { what: 'mode' })); await pinta(T); await T.cap('3-modos'); const g = await caja(T, '#dui .sheet .grab') || await caja(T, '#dui .sheet .hd'), v = await T.js(() => [innerWidth, innerHeight, duiTall()]);
     if (v[2]) await T.deslizar(g.x, g.y + 2, g.x, Math.min(v[1] - 6, g.y + v[1] * 0.45), 260); else await T.deslizar(g.l + 14, v[1] / 2, Math.min(v[0] - 4, g.l + v[0] * 0.4), v[1] / 2, 260);
-    if (!(await espera(T, () => UI.scr === 'main', 8000))) bad.push('la hoja no se cerró');
-    await inicio(T); const k = await T.js(() => monKind), b = await caja(T, '#dui .blob'); await T.deslizar(b.l + b.w * 0.8, b.y, b.l + b.w * 0.2, b.y, 220); await espera(T, k => monKind !== k, 8000, k); const k2 = await T.js(() => [monKind, UI.scr]); if (k2[0] === k) bad.push('el monstruo no cambió (' + k + ', ' + k2[1] + ')'); return none(bad);
+    if (!(await espera(T, () => UI.scr === 'main', 8000))) bad.push('la hoja no se cerró (' + await T.js(() => JSON.stringify([window.__dedo.splice(0), SW.id, SW.kind, DUI.scr])) + ', orilla en ' + JSON.stringify(g) + ')');
+    await inicio(T); const k = await T.js(() => monKind), b = await caja(T, '#dui .blob'); await T.deslizar(b.l + b.w * 0.8, b.y, b.l + b.w * 0.2, b.y, 220); await espera(T, k => monKind !== k, 8000, k); const k2 = await T.js(() => [monKind, UI.scr]); if (k2[0] === k) bad.push('el monstruo no cambió (' + k + ', ' + k2[1] + ', ' + await T.js(() => JSON.stringify([window.__dedo, SW.id, SW.kind, DUI.scr])) + ')'); return none(bad);
   });
   await req(T.p + '-4', 'JUGAR empieza la partida, y golpe, pisotón, especial y pausa responden al dedo', async () => {
     const bad = []; await inicio(T); await T.js(() => { TUT.done = true; tipRounds = 3; setMode('time'); if (!window.__h) { window.__h = new Set(); const add = hit.add.bind(hit); hit.add = c => { window.__h.add(c); return add(c); }; } }); await pinta(T); await tocarEn(T, '#dui .play'); if (!(await espera(T, () => scene === 'play', 15000))) return 'JUGAR no empieza (' + await T.js(() => scene + ' ' + UI.scr) + ')';
@@ -87,7 +91,7 @@ async function gestos(T) { // deslizar con el dedo: lo mismo en la app y en Safa
     if (!(await espera(T, () => scene === 'pause', 8000))) bad.push('la pausa no abre'); await pinta(T); await T.cap('4-pausa'); return none(bad);
   });
 }
-const sale = async T => { for (let i = 0; i < 25; i++) { await wait(1000); if (await T.hoja()) { await wait(1500); return true; } } return false; };   // la hoja de compartir del teléfono
+const sale = async T => { for (let i = 0; i < 25; i++) { await wait(1000); if (await T.hoja()) { await wait(3500); return true; } } return false; };   // la hoja de compartir del teléfono
 async function pruebas(T) {
   await gestos(T);
   await req(T.p + '-5', 'Al girar el teléfono, el juego llena la pantalla y la partida sigue', async () => {
@@ -96,7 +100,7 @@ async function pruebas(T) {
     await T.girar(true); await wait(1200); await inicio(T); await T.cap('5-inicio-acostado'); await T.js(() => openScr('pick', { what: 'mode' })); await pinta(T); await T.cap('5-modos-acostado'); await T.girar(false); await wait(1500); return none(bad);
   });
   await req(T.p + '-6', 'Lo guardado sigue al cerrar la app y volver a abrirla', async () => {
-    await T.js(() => { setTheme('mar'); setMonster('pulpo'); localStorage.setItem('prueba', 'sigue'); }); await wait(500); await T.cerrar(); await T.abrir(); await listo(T); await ligero(T); const r = await T.js(() => [THEME.pal, monKind, localStorage.getItem('prueba'), (window.__errores || []).join(' ')]); return r[0] === 'mar' && r[1] === 'pulpo' && r[2] === 'sigue' && !r[3] || JSON.stringify(r);
+    await T.js(() => { setTheme('mar'); setMonster('pulpo'); localStorage.setItem('prueba', 'sigue'); }); await wait(800); await T.cerrar(); await T.abrir(); await listo(T); await ligero(T); const r = await T.js(() => [THEME.pal, monKind, localStorage.getItem('prueba'), (window.__errores || []).join(' ')]); return r[0] === 'mar' && r[1] === 'pulpo' && r[2] === 'sigue' && !r[3] || JSON.stringify(r);
   });
   if (T.red) await req(T.p + '-7', 'Sin internet, la app abre y se juega', async () => {
     try { await T.cerrar(); await T.red(false); await T.abrir(); await listo(T); await ligero(T); const r = await T.js(() => { setMode('time'); TUT.done = true; startPlay(); return Promise.race([fetch(SERVER.url, { mode: 'no-cors', cache: 'no-store' }).then(() => 'sí hay internet', () => ''), new Promise(ok => setTimeout(ok, 8000, ''))]); }); const ok = await espera(T, () => scene === 'play' && state.t > 2, 60000); await inicio(T); await T.cap('7-sin-internet'); const e = await T.js(() => (window.__errores || []).join(' ')); return ok && !r && !e || JSON.stringify([ok, r, e]); } finally { await T.red(true); await wait(4000); }
@@ -109,10 +113,10 @@ async function pruebas(T) {
     const bad = []; await inicio(T); await ligero(T); const code = await T.js(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); return NET.code; }), b = await navegador('sala=' + code);
     if (!(await espera(T, () => NET.state === 'ready', 60000))) { const s = await T.js(() => [NET.state, NET.pipes.list.map(c => [!!c.main, c.up])]), g = await b.evaluate(() => [NET.state, NET.pipes.list.map(c => [!!c.main, c.up])]); await b.shut(); return 'no se conectan: app ' + JSON.stringify(s) + ', navegador ' + JSON.stringify(g); }
     await espera(T, () => NET.pipes.list.some(c => c.main && c.up), 20000); await wait(1500); const con = await T.js(() => [NET.link, Math.round(NET.rtt * 1000), !!NET.pipes.list.find(c => c.main && c.up), NET.pipes.spared]); console.log('        conexión ' + con[0] + ', ' + con[1] + ' ms ida y vuelta, servidor del juego: ' + con[2] + ', reserva: ' + con[3]); if (!con[2]) bad.push('no fue por el servidor del juego'); await T.cap('9-sala');
-    const teclas = () => { window.__b = setInterval(() => { for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space', 'KeyL'][Math.floor(Math.random() * 3)]); }, 90); };
+    const teclas = () => { window.__b = setInterval(() => { if (scene !== 'play') return; for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space', 'KeyL'][Math.floor(Math.random() * 3)]); }, 90); };
     for (const [m, a, k] of [['coop', 'reptil', 'golem'], ['vs', 'putin', 'pulpo']]) {
       await b.evaluate(k => { NET.kind = k; sendLobby(); }, k); await wait(800); await T.js((a, m) => { NET.kind = a; NET.mode = m; sendLobby(); netStartGame(); }, a, m); if (!(await espera(T, () => scene === 'play' && NET.lock && NET.L.f > 60, 90000))) { bad.push(m + ': no arranca'); break; }
-      await T.js(teclas); await b.evaluate(teclas); const t0 = Date.now(), f0 = await T.js(() => NET.L.f); if (!(await espera(T, () => NET.checks >= 5, 150000))) bad.push(m + ': se atora'); const f1 = await T.js(() => NET.L.f), s = (Date.now() - t0) / 1000; await T.cap('9-' + m);
+      await T.js(teclas); await b.evaluate(teclas); const t0 = Date.now(), f0 = await T.js(() => NET.L.f); if (!(await espera(T, () => NET.checks >= 5, 110000))) { const que = () => JSON.stringify([scene, NET.state, NET.link, Math.round(NET.rtt * 1000), NET.L && [NET.L.f, NET.L.D, NET.L.have, NET.L.acked, NET.L.gen], NET.dcR && NET.dcR.readyState, NET.dcU && [NET.dcU.readyState, NET.dcU.bufferedAmount], NET.pc && [NET.pc.connectionState, NET.pc.iceConnectionState], Math.round(netNow() - NET.lastHeard), Math.round(netNow() - NET.dirT), NET.remotePause, document.hidden]); bad.push(m + ': se atora. App ' + await T.js(que) + ' · navegador ' + await b.evaluate(que)); } const f1 = await T.js(() => NET.L.f), s = (Date.now() - t0) / 1000; await T.cap('9-' + m);
       const r = [await T.js(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; }), await b.evaluate(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; })]; console.log('        ' + m + ': ' + Math.round((f1 - f0) / s) + ' pasos por segundo, ' + r[0][1] + ' comprobaciones'); if (r[0][0] || r[1][0]) bad.push(m + ': se separaron en el paso ' + (r[0][0] || r[1][0]));
       await T.js(() => netToLobby()); await b.evaluate(() => netToLobby()); await wait(1500);
     } bad.push(...b.errs); await T.js(() => { netLeave(); toTitle(); }); await b.shut(); return none(bad);
@@ -132,9 +136,6 @@ async function pruebas(T) {
   });
 }
 
-async function fin() {
-  if (browser) await browser.close(); if (server) server.close();
-  const f = results.filter(r => !r.ok); console.log('\n' + results.length + ' requisitos de la app, ' + (results.length - f.length) + ' pasan, ' + f.length + ' fallan');
-  process.exit(f.length ? 1 : 0);
-}
-module.exports = { wait, req, none, foto, navegador, fin, pruebas, gestos, listo, ligero, espera, inicio, pinta, gancho, SITIO, serve };
+function resumen() { const f = results.filter(r => !r.ok); console.log('\n' + results.length + ' requisitos, ' + (results.length - f.length) + ' pasan, ' + f.length + ' fallan' + (f.length ? ': ' + f.map(r => r.id).join(' ') : '')); return f.length; }
+async function fin() { if (browser) await browser.close(); if (server) server.close(); process.exit(resumen() ? 1 : 0); }
+module.exports = { wait, req, none, foto, navegador, fin, resumen, pruebas, gestos, listo, ligero, espera, inicio, pinta, gancho, SITIO, serve };

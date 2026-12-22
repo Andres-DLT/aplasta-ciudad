@@ -10,7 +10,7 @@ let dpr = 1, off = { x: 0, y: 0 }, ws = null, n = 0; const wants = new Map();
 // lo último que dijo la página (errores, conexiones con los servidores), para cuando algo falla
 const dicho = [], apunta = s => { dicho.push('[' + Math.round((Date.now() - T0) / 1000) + ' s] ' + s.replace(/apikey=[^& ]+/, 'apikey=…').slice(0, 260)); if (dicho.length > 60) dicho.shift(); }, sockets = new Map();
 function evento(m, p) {
-  if (m === 'Runtime.consoleAPICalled' && /error|warning|assert/.test(p.type)) apunta(p.type + ': ' + p.args.map(a => a.value || a.description || '').join(' ')); else if (m === 'Log.entryAdded') apunta('aviso: ' + p.entry.text + ' ' + (p.entry.url || '')); else if (m === 'Runtime.exceptionThrown') apunta('error: ' + (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text));
+  if (m === 'Runtime.consoleAPICalled' && /error|warning|assert/.test(p.type)) apunta(p.type + ': ' + p.args.map(a => a.value || a.preview && a.preview.properties.map(x => x.name + '=' + x.value).join(',') || a.description || '').join(' ')); else if (m === 'Log.entryAdded') apunta('aviso: ' + p.entry.text + ' ' + (p.entry.url || '')); else if (m === 'Runtime.exceptionThrown') apunta('error: ' + (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text));
   else if (m === 'Network.webSocketCreated') { sockets.set(p.requestId, p.url.replace(/^wss?:\/\/([^/]+).*/, '$1')); apunta('abre ' + sockets.get(p.requestId)); } else if (m === 'Network.webSocketHandshakeResponseReceived') apunta('contesta ' + sockets.get(p.requestId) + ' ' + p.response.status); else if (m === 'Network.webSocketFrameError') apunta('falla ' + sockets.get(p.requestId) + ' ' + p.errorMessage); else if (m === 'Network.webSocketClosed') apunta('cierra ' + sockets.get(p.requestId));
 }
 
@@ -41,7 +41,7 @@ const T = {
   cap: async s => { const b = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 60000 }), i = b.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])); if (i < 0) { console.log('sin captura: ' + b.subarray(0, 200)); return; } await foto('android-' + s, b.subarray(i)); },   // Android puede anteponer un aviso
   async girar(ac) { adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'settings', 'put', 'system', 'user_rotation', ac ? '1' : '0'); await wait(2500); if (ws) await medir(); },
   async abrir() { adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'); await conectar(); if (!(await listo(T, 180000))) throw new Error('el juego no termina de abrir'); await medir(); },   // desde su ícono
-  async cerrar() { adb('shell', 'am', 'force-stop', PKG); await wait(1200); },
+  async cerrar() { adb('shell', 'input', 'keyevent', '3'); await wait(3500); adb('shell', 'am', 'force-stop', PKG); await wait(1200); },   // como una persona: primero al inicio del teléfono (ahí guarda), luego se cierra
   async red(si) { adb('shell', 'cmd', 'connectivity', 'airplane-mode', si ? 'disable' : 'enable'); await wait(2500); },
   hoja: async () => /chooser|resolver|intentresolver|share/i.test(enfrente()),
   async antes() { dicho.length = 0; if (!ws || !enfrente().includes(PKG)) { dice('la app no estaba enfrente (' + enfrente() + '): se abre otra vez'); await T.cerrar(); await T.abrir(); await ligero(T); } },
@@ -60,7 +60,7 @@ const T = {
   await pruebas(T);
   await req('APP-13', 'El botón Atrás pausa la partida, regresa de un menú y sale de la app en el inicio', async () => {
     const bad = [], atras = async () => { adb('shell', 'input', 'keyevent', '4'); await wait(1200); }; await inicio(T); await T.js(() => { setMode('time'); startPlay(); }); await espera(T, () => scene === 'play' && state.t > 0.5, 60000); await atras(); if (!(await espera(T, () => scene === 'pause', 8000))) bad.push('no pausa'); await inicio(T); await T.js(() => openScr('set')); await wait(800); await atras(); if (!(await espera(T, () => UI.scr === 'main', 8000))) bad.push('no regresa de Ajustes');
-    await T.js(() => { location.href = 'c/index.html'; }); await espera(T, () => !!document.getElementById('s-code'), 20000); await wait(800); await atras(); if (!(await listo(T))) bad.push('no regresa del control'); await wait(1500); await atras(); await wait(2000); if (enfrente().includes(PKG)) bad.push('en el inicio no sale: ' + enfrente()); return none(bad);
+    await T.js(() => { location.href = 'c/index.html'; }); await espera(T, () => !!document.getElementById('s-code'), 20000); await wait(800); let sale = 0; for (let i = 0; i < 3 && !sale; i++) { await atras(); sale = await espera(T, () => !!window.game, 12000); } if (!sale || !(await listo(T))) bad.push('no regresa del control');   // el primer Atrás cierra el teclado, si salió await wait(1500); await atras(); await wait(2000); if (enfrente().includes(PKG)) bad.push('en el inicio no sale: ' + enfrente()); return none(bad);
   });
   await fin();
 })().catch(async e => { console.error(e); try { console.log('enfrente: ' + enfrente()); await T.cap('error'); } catch (er) { /* sin pantalla */ } process.exit(2); });
