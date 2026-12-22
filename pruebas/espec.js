@@ -91,6 +91,9 @@ async function main() {
         bad.push(...(await p.evaluate(([isla, donde]) => [...document.querySelectorAll('#dui button, #dui .logo, #dui header b, #dui h3, #touch button, #tlist button')].filter(e => { const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden') return false; const g = document.createRange(); g.selectNodeContents(e); const q = e.matches('.logo') ? g.getBoundingClientRect() : r; return isla.some(i => q.left < i[2] && q.right > i[0] && q.top < i[3] && q.bottom > i[1]); }).map(e => donde + ': ' + (e.textContent.trim().slice(0, 20) || e.id)), [isla, s + (w > h ? ' acostado' : ' parado')]))); }
       await p.shut(); } return none(bad);
   });
+  await req('ARR-8', 'Si el teléfono avisa tarde dónde está su cámara, la página se acomoda sola', async () => {
+    const p = await open('lang=es&render=cheap', { vp: { width: 402, height: 874 }, touch: true }), lee = () => p.evaluate(() => [Math.round(stage.getBoundingClientRect().top), document.body.style.getPropertyValue('--st')]); await wait(600); const a = await lee(); await p.evaluate(() => { safeInsets = () => [0, 0, 62, 34]; }); const ok = await p.waitForFunction(() => document.body.style.getPropertyValue('--st') === '62px', null, { timeout: 15000 }).then(() => true, () => false), b = await lee(); await p.shut(); return ok && b[0] >= 62 && b[0] > a[0] || JSON.stringify([a, b]);
+  });
 
   // ---- MEN: los menús
   const SCREENS = ['main', 'mode', 'mon', 'set', 'friends', 'net', 'controls', 'records', 'mods', 'install', 'postales'];

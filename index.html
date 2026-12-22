@@ -183,7 +183,7 @@ try {
 // The notch and the rounded corners: where the page may draw but should not put words or buttons (CSS px: left,
 // right, top, bottom). ?safe=47,47,0,21 stands in for a phone's in tests.
 const SAFE_TEST = (params.get('safe') || '').split(',').map(Number);
-let safeProbe = null;
+let safeProbe = null, safeSeen = '';
 function safeInsets() {
   if (SAFE_TEST.length === 4 && SAFE_TEST.every(n => n >= 0)) return SAFE_TEST;
   if (!safeProbe) {
@@ -230,6 +230,7 @@ function fit() {
   stage.style.left = left + 'px'; stage.style.top = top + 'px';
   stage.style.setProperty('--k', k + 'px');
   const bs = document.body.style, ins = safeInsets();   // what the touch controls line up with (pads.js), in CSS px
+  safeSeen = ins.join();
   bs.setProperty('--u', k + 'px'); bs.setProperty('--stop', top + 'px'); bs.setProperty('--sbot', (top + sh) + 'px');
   ['--sl', '--sr', '--st', '--sb'].forEach((v, i) => bs.setProperty(v, ins[i] + 'px'));
   document.body.classList.toggle('tall', tall);
@@ -454,7 +455,9 @@ function bootCheck() {
   if (sig !== BOOT.sig) { BOOT.sig = sig; BOOT.since = now; }
   if ((BOOT.n >= 3 && now - BOOT.since >= BOOT_STILL) || now - BOOT.t0 >= BOOT_MAX) document.body.classList.remove('booting');
 }
-function frame() { tick(); if (document.body.classList.contains('booting')) bootCheck(); requestAnimationFrame(frame); }
+// A phone may tell where its notch or its camera is a moment late, with no change of size: then the page fits again.
+function safeWatch() { if (safeInsets().join() !== safeSeen) fit(); }
+function frame() { tick(); if (document.body.classList.contains('booting')) { safeWatch(); bootCheck(); } requestAnimationFrame(frame); }
 // A headless browser on a time budget runs timers but almost no animation frames: a timer
 // ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
@@ -485,7 +488,7 @@ teleBoot();  // tele.js: ?tele=1 opens the game as the TV, waiting for phones
 if (params.get('touch') === '1') enableTouch(); // to see the touch controls without a touch screen
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();
-else { requestAnimationFrame(frame); setInterval(timer, 50); }
+else { requestAnimationFrame(frame); setInterval(timer, 50); setInterval(safeWatch, 500); }
 </script>
 <script src="perf.js"></script>
 </body>
