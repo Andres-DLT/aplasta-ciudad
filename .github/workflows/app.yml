@@ -40,11 +40,14 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           IMG="system-images;android-36;google_apis;x86_64"
-          (yes || true) | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
+          yes 2>/dev/null | timeout 600 sdkmanager --install emulator platform-tools "$IMG" > "$RUNNER_TEMP/sdk.log" 2>&1 || tail -20 "$RUNNER_TEMP/sdk.log"
+          df -h / | tail -1; ls "$ANDROID_HOME/system-images/android-36/google_apis"
           echo no | avdmanager create avd -n tel -k "$IMG" -d pixel_7 --force > /dev/null
-          nohup emulator -avd tel -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emu.log" 2>&1 &
-          adb wait-for-device
-          for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+          emulator -version | head -1; emulator -accel-check || true
+          nohup emulator -avd tel -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 4096 -cores 4 > "$RUNNER_TEMP/emu.log" 2>&1 < /dev/null &
+          timeout 150 adb wait-for-device || { echo "el simulador no enciende"; tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
+          for i in $(seq 1 100); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+          [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "el simulador no termina de encender"; tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
           adb shell getprop ro.build.version.release; adb shell dumpsys webviewupdate | grep -i "current webview" || true
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
       - name: Probar en Android
@@ -71,4 +74,6 @@ jobs:
         run: |
           cd pruebas && npm install --no-audit --no-fund --silent && npx playwright install chromium > /dev/null
           npm install --no-save --no-audit --no-fund --silent appium@4 && export APPIUM_HOME="$RUNNER_TEMP/appium" && npx appium driver install xcuitest 2>&1 | tail -2
+          npx appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda" 2>&1 | tail -4 || true
+          export WDA="$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name '*.app' 2>/dev/null | head -1)"; echo "WDA: $WDA"
           node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app"

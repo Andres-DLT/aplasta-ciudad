@@ -195,7 +195,7 @@ begin
     return json_build_object('ok', false, 'err', 'secs'); end if;
   if p_score is null or p_score < 1 or p_score > public.ac_max_score(p_mode, p_secs, p_level, p_pct) then return json_build_object('ok', false, 'err', 'score'); end if;
   if p_pct is null or p_pct < 0 or p_pct > 100 then return json_build_object('ok', false, 'err', 'pct'); end if;
-  if p_mode = 'campaign' and (p_level is null or p_level < 1 or p_level > 5) then return json_build_object('ok', false, 'err', 'level'); end if;
+  if p_mode = 'campaign' and (p_level is null or p_level < 1 or p_level > 6) then return json_build_object('ok', false, 'err', 'level'); end if;
   if p_mode = 'daily' then
     d := coalesce(p_day, 0);
     if d < lo or d > hi then return json_build_object('ok', false, 'err', 'day'); end if;
@@ -225,6 +225,17 @@ begin
   return json_build_object('ok', true, 'improved', old is null or p_score > old, 'best', best, 'rank', place, 'total', total);
 end $$;
 
+-- a player who wants out: their name, every record and every device's token, gone for good
+create or replace function public.ac_forget(p_token text) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare pid bigint := public.ac_player_of(p_token);
+begin
+  if pid is null then return json_build_object('ok', false, 'err', 'auth'); end if;
+  delete from public.ac_sends where player_id = pid;
+  delete from public.ac_players where id = pid;   -- the scores and the tokens go with it (on delete cascade)
+  return json_build_object('ok', true);
+end $$;
+
 -- the table: the best 25 players of a mode (each player once, with their best monster), or of one monster, and where
 -- the caller stands when they send their token
 create or replace function public.ac_board(p_mode text, p_monster text default null, p_day int default 0, p_token text default null) returns json
@@ -251,9 +262,9 @@ begin
   return json_build_object('ok', true, 'top', top, 'me', me, 'total', total, 'nick', mynick, 'signed', pid is not null);
 end $$;
 
-revoke all on function public.ac_register(text), public.ac_rename(text, text),
+revoke all on function public.ac_register(text), public.ac_rename(text, text), public.ac_forget(text),
   public.ac_submit(text, text, text, int, real, real, int, int, int), public.ac_board(text, text, int, text) from public;
-grant execute on function public.ac_register(text), public.ac_rename(text, text),
+grant execute on function public.ac_register(text), public.ac_rename(text, text), public.ac_forget(text),
   public.ac_submit(text, text, text, int, real, real, int, int, int), public.ac_board(text, text, int, text) to anon, authenticated;
 
 -- PostgREST: read the new functions now

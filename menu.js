@@ -85,8 +85,9 @@ function titleItems() {
     y = row(L, y, 'slow', 'CÁMARA LENTA', SLOW.on ? 'SÍ' : 'NO', () => setSlowOn(!SLOW.on), () => setSlowOn(!SLOW.on));
     y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
-    y = row(L, y, 'mods', 'MODS', MODS.on ? 'PARODIA: SÍ' : 'PARODIA: NO', () => setMods(!MODS.on), () => setMods(!MODS.on));   // mods.js
+    if (PARODY_ORDER.length) y = row(L, y, 'mods', 'MODS', MODS.on ? 'PARODIA: SÍ' : 'PARODIA: NO', () => setMods(!MODS.on), () => setMods(!MODS.on));   // mods.js
     y = fullRow(L, y, row, false);   // pads.js
+    y = row(L, y, 'privacy', 'PRIVACIDAD', '', privacyOpen, null, { more: true });   // nativa.js
     if (canInstall()) y = row(L, y, 'install', 'INSTALAR EL JUEGO', '', installGame);
     if (campProgress()) {
       const asking = uiT - UI.askT < 3;
@@ -437,7 +438,8 @@ function drawSettingsInfo(g, id, x, y, w, h) {
   else if (id === 'sfx') say('EFECTOS', 'EL VOLUMEN DE LOS GOLPES, PISADAS, DERRUMBES Y EXPLOSIONES. CON < > LO SUBES O BAJAS; ENTER O UN CLIC LOS APAGA.');
   else if (id === 'slow') say('CÁMARA LENTA', 'CUANDO CAEN MUCHOS EDIFICIOS A LA VEZ O UN MONUMENTO, EL TIEMPO VA MÁS LENTO UN MOMENTO. SIGUES CONTROLANDO A TU MONSTRUO.');
   else if (id === 'calm') say('CÁMARA', 'TRANQUILA: LA PANTALLA TIEMBLA MENOS CON LOS GOLPES Y LOS DERRUMBES, Y EL CONTROL O EL TELÉFONO NO VIBRAN. TECLA V.');
-  else if (id === 'mods') say('MODS', 'PERSONAJES DE PARODIA, SIN RELACIÓN CON LAS PERSONAS REALES: SHEINBAUM, AMLO, PEÑA NIETO, TRUMP, PUTIN Y MUSK. ACTIVADOS, SALEN EN LA LISTA DE MONSTRUOS.');
+  else if (id === 'mods') say('MODS', MODS_INFO);
+  else if (id === 'privacy') say('PRIVACIDAD', 'QUÉ SE GUARDA, DÓNDE, Y CÓMO BORRARLO.');
   else if (id === 'install') say('INSTALAR', 'AGREGA APLASTA CIUDAD A TU PANTALLA DE INICIO: ABRE COMO UNA APP Y SE JUEGA SIN CONEXIÓN.');
   else if (id === 'zero') say('CAMPAÑA DE CERO', 'BORRA EL AVANCE (NIVEL ' + (camp.lvl + 1) + ', ' + camp.perks.length + ' PODERES) Y EMPIEZA EN EL NIVEL 1. PULSA DOS VECES PARA CONFIRMAR.');
   else say('AJUSTES', 'SONIDO, CÁMARA, CONTROLES Y TUS MEJORES PUNTAJES.');

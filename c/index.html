@@ -98,6 +98,7 @@
 </div>
 <script src="../nativa.js"></script>
 <script src="../nozoom.js"></script>
+<script src="../servidor.js"></script>
 <script src="../net.js"></script>
 <script src="../sala.js"></script>
 <script>
@@ -133,11 +134,12 @@ function codeOf(s) { s = String(s || '').toUpperCase(); const m = s.match(/[?&]S
 function join(code) {
   if (C.S) C.S.close();
   C.code = code; C.closed = false; C.ui = ''; C.lookT = salaNow();
-  try { history.replaceState(null, '', location.pathname + '?s=' + code + (Q.get('broker') ? '&broker=' + encodeURIComponent(Q.get('broker')) : '')); } catch (e) { /* keep it */ }
+  try { history.replaceState(null, '', location.pathname + '?s=' + code + serverTest()); } catch (e) { /* keep it */ }
   msg(T('Buscando la tele…', 'Looking for the TV…'), T('Código ', 'Code ') + code, T('La tele tiene que estar en «Celular como control».', 'The TV has to be on «Phone as controller».'), false);
   C.S = salaOpen({ role: 'phone', code, id: myId, onMsg, onPeer });
 }
 function onPeer(id, st) {
+  if (st === 'old' || st === 'new') { C.lookT = salaNow() + 1e6; msg(T('Versiones distintas', 'Different versions'), st === 'old' ? (APP ? T('Actualiza la app.', 'Update the app.') : T('Vuelve a cargar esta página.', 'Load this page again.')) : T('Actualiza el juego de la tele.', 'Update the game on the TV.'), '', true); return; }
   if (st === 'found') { if (C.ui === 'msg') msg(T('¡Tele encontrada!', 'TV found!'), T('Conectando…', 'Connecting…'), '', false); }
   if (st === 'lost' && !C.closed) { C.lookT = salaNow(); msg(T('Se perdió la tele', 'Lost the TV'), T('Buscándola otra vez…', 'Looking for it again…'), T('Revisa que la tele siga con el juego abierto.', 'Check that the TV still has the game open.'), true); }
 }
@@ -172,7 +174,8 @@ function release() { C.held = 0; C.taps = 0; for (const b of document.querySelec
 function send() {
   if (!C.S || !C.S.tv) return;
   const t = salaNow();
-  if (t - C.sentT < 0.03) { if (!C.sendAt) C.sendAt = setTimeout(() => { C.sendAt = 0; send(); }, 35); return; }   // at most ~30 a second
+  const gap = C.S.link() === 'p2p' ? 0.03 : RELAY_GAP;   // at most ~30 a second; through the server, ~10
+  if (t - C.sentT < gap) { if (!C.sendAt) C.sendAt = setTimeout(() => { C.sendAt = 0; send(); }, gap * 1000 + 5); return; }
   C.sentT = t;
   C.S.send(C.S.tv, { t: 'in', q: ++C.q, m: C.held, k: C.taps, c: C.cnt.slice() });   // c: how many times each key went down, so no tap is lost
   C.taps = 0;

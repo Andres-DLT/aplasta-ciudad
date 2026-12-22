@@ -34,6 +34,8 @@
 		<string>es</string>
 		<string>en</string>
 	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Para conectar tu teléfono directo con la tele o con el de tu amigo cuando están en la misma red.</string>
 	<key>UIStatusBarHidden</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

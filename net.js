@@ -2,12 +2,12 @@
 // Online play for two, each on their own phone: "EN LÍNEA". One creates a room and shares its link or its code;
 // the other opens the link (or types the code) and both play together (2 JUGADORES) or against each other (VS).
 //
-// How two browsers find each other with no server of our own (the game is plain files on GitHub Pages):
-// - Both connect to two free public MQTT brokers over a secure WebSocket (HiveMQ and EMQX, at the same time, so one
-//   being down doesn't matter) and talk on a topic named after the room's code. That is only to meet.
+// How two phones find each other:
+// - Both connect to the game's server (servidor.js) and talk on a channel named after the room's code. That is only to meet.
 // - Through it they set up a direct WebRTC data channel between the two phones (STUN finds each one's address).
 // - If the direct channel can't open (some mobile networks block it), the game's messages keep going through the
-//   brokers instead: a little slower, but it plays.
+//   server instead: a little slower, but it plays.
+// - Both must run the same round (NET_V): with an older or newer game on the other side, each one is told who has to update.
 //
 // How the round stays the same on both phones: each phone runs the whole two-player game (players.js) itself, with
 // both players' keys. Every step each phone sends its own keys for a step a few steps ahead (NET.L.D), and a step
@@ -18,115 +18,61 @@
 const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
-  brokers: [], pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
+  pipes: null, ver: 0, verT: -99, par: false, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
   lastHeard: 0, rtt: 0, pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
-const NET_Q = new URLSearchParams(location.search);
-const NET_BROKERS = (NET_Q.get('broker') || 'wss://broker.hivemq.com:8884/mqtt,wss://broker.emqx.io:8084/mqtt').split(',').filter(Boolean);
+// The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
+// round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
+// The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
+const NET_V = 3;
+const PARODY = typeof PARODY_ORDER !== 'undefined' && PARODY_ORDER.length > 0;   // the app goes without them (app/sin-mods.js)
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
-const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the brokers only
+const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function netRand(n, abc) { abc = abc || 'abcdefghijklmnopqrstuvwxyz0123456789'; const a = new Uint32Array(n); crypto.getRandomValues(a); let s = ''; for (const v of a) s += abc[v % abc.length]; return s; }
 function netNow() { return performance.now() / 1000; }
 
-// ---- a small MQTT 3.1.1 client over a WebSocket: connect, subscribe to one topic, publish to it ------------------------
-function mqttConn(url, topic, onMsg, onState) {
-  const enc = new TextEncoder(), dec = new TextDecoder();
-  const c = { url, ws: null, up: false, closed: false, retry: 0, ping: 0, buf: new Uint8Array(0) };
-  const str = s => { const b = enc.encode(s), o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; };
-  const cat = (...a) => { const n = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
-  const pkt = (type, body) => {
-    const lb = []; let len = body.length;
-    do { let d = len % 128; len = Math.floor(len / 128); if (len > 0) d |= 128; lb.push(d); } while (len > 0);
-    return cat(Uint8Array.of(type), Uint8Array.from(lb), body);
-  };
-  function open() {
-    let ws;
-    try { ws = new WebSocket(url, 'mqtt'); } catch (e) { later(); return; }
-    ws.binaryType = 'arraybuffer'; c.ws = ws; c.buf = new Uint8Array(0);
-    ws.onopen = () => { ws.send(pkt(0x10, cat(str('MQTT'), Uint8Array.of(4, 2, 0, 30), str('aplasta-' + netRand(12))))); };
-    ws.onmessage = e => { if (typeof e.data !== 'string') feed(new Uint8Array(e.data)); };
-    const down = () => {
-      if (c.ws !== ws) return;
-      c.ws = null; const was = c.up; c.up = false; clearInterval(c.ping);
-      if (was) onState(c);
-      if (!c.closed) later();
-    };
-    ws.onclose = down; ws.onerror = down;
-  }
-  function later() { c.retry = Math.min(c.retry + 1, 4); setTimeout(() => { if (!c.closed && !c.ws) open(); }, 400 * c.retry * c.retry); }
-  c.kick = () => { if (!c.closed && !c.ws) open(); };   // back from another app: try again at once
-  function feed(data) {
-    c.buf = cat(c.buf, data);
-    for (;;) {
-      const b = c.buf; if (b.length < 2) return;
-      let len = 0, mul = 1, i = 1, d;
-      do { if (i >= b.length) return; d = b[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128 && i < 5);
-      if (b.length < i + len) return;
-      handle(b[0], b.subarray(i, i + len));
-      c.buf = b.slice(i + len);
-    }
-  }
-  function handle(h, body) {
-    const type = h >> 4;
-    if (type === 2) {   // CONNACK: subscribe to the room
-      if (body[1] !== 0) { try { c.ws.close(); } catch (e) { /* gone */ } return; }
-      c.ws.send(pkt(0x82, cat(Uint8Array.of(0, 1), str(topic), Uint8Array.of(0))));
-      clearInterval(c.ping); c.ping = setInterval(() => { try { c.ws && c.ws.send(Uint8Array.of(0xC0, 0)); } catch (e) { /* gone */ } }, 20000);
-    } else if (type === 9) { c.up = true; c.retry = 0; onState(c); }   // SUBACK: listening
-    else if (type === 3) {   // PUBLISH
-      const tl = (body[0] << 8) | body[1], qos = (h >> 1) & 3;
-      const p = body.subarray(2 + tl + (qos ? 2 : 0));
-      try { onMsg(dec.decode(p)); } catch (e) { /* not ours */ }
-    }
-  }
-  c.send = s => { if (!c.up || !c.ws) return false; try { c.ws.send(pkt(0x30, cat(str(topic), enc.encode(s)))); return true; } catch (e) { return false; } };
-  c.close = () => { c.closed = true; c.up = false; clearInterval(c.ping); try { if (c.ws) { c.ws.send(Uint8Array.of(0xE0, 0)); c.ws.close(); } } catch (e) { /* gone */ } c.ws = null; };
-  open();
-  return c;
-}
-
-// ---- sending: the meeting through the brokers, the rest on the direct channel when it is open -------------------------
-function brokersUp() { return NET.brokers.some(b => b.up); }
-function viaBrokers(o) {
+// ---- sending: the meeting through the server, the rest on the direct channel when it is open ---------------------------
+function serverUp() { return !!NET.pipes && NET.pipes.up(); }
+function viaServer(o) {
+  if (!NET.pipes) return false;
   o.f = NET.id; o.n = ++NET.n;
-  const s = JSON.stringify(o);
-  let ok = false; for (const b of NET.brokers) ok = b.send(s) || ok;
-  return ok;
+  return NET.pipes.send(JSON.stringify(o), o.to || (o.t === 'sdp' || o.t === 'ice' ? NET.peerId : ''));
 }
 function dcOpen(dc) { return dc && dc.readyState === 'open'; }
-function netSend(o, kind) { // kind: 'sig' (always the brokers), 'ctl' (reliable), 'in' (keys, may be lost)
+function netSend(o, kind) { // kind: 'sig' (always the server), 'ctl' (reliable), 'in' (keys, may be lost)
   if (!NET.on) return;
   if (kind !== 'sig') {
     const dc = kind === 'in' ? (dcOpen(NET.dcU) ? NET.dcU : NET.dcR) : NET.dcR;
     if (dcOpen(dc)) { try { o.f = NET.id; dc.send(JSON.stringify(o)); return; } catch (e) { /* fall back */ } }
   }
   if (NET.peerId && kind !== 'sig') o.to = NET.peerId;
-  viaBrokers(o);
+  viaServer(o);
 }
-function onBrokerMsg(s) {
+function onServerMsg(s, pipe) {
   const o = JSON.parse(s);
   if (!o || o.f === NET.id) return;
+  if (o.f && (!o.to || o.to === NET.id)) NET.pipes.hear(o.f, pipe);
   const k = o.f + ':' + o.n;
   if (NET.seen.has(k)) return;
   NET.seen.add(k); NET.seenQ.push(k); if (NET.seenQ.length > 600) NET.seen.delete(NET.seenQ.shift());
   if (o.to && o.to !== NET.id) return;
-  netRecv(o, 'mqtt');
+  netRecv(o, 'server');
 }
-function onBrokerState() { if (NET.on && NET.role === 'guest' && brokersUp() && !NET.peerId) netJoinPing(true); }
+function onServerState() { if (NET.on && NET.role === 'guest' && serverUp() && !NET.peerId) netJoinPing(true); }
 
 // ---- the room ---------------------------------------------------------------------------------------------------------
 function netOpen(role, code) {
   clearTimeout(NET.closeT);   // the room just left closes now, not later on top of this one
-  if (NET.on || NET.brokers.length) netClose();
+  if (NET.on || NET.pipes) netClose();
   Object.assign(NET, { on: true, role, code, id: netRand(10), peerId: '', link: '', me: role === 'host' ? 0 : 1, lock: false, other: '', g: 0, L: null,
     state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
   NET.seen.clear(); NET.seenQ.length = 0;
   if (!NET.prev) NET.prev = { mode, cityNum, nightStart, kinds: PL.kinds.slice(), monKind };
   NET.kind = monKind; NET.mode = NET.mode === 'vs' ? 'vs' : 'coop'; NET.city = cityNum; NET.night = nightStart;
-  const topic = 'aplasta-ciudad/v2/' + code;   // both phones run the same steps: a game from before the new fight (v1) would drift apart, so they don't meet
-  NET.brokers = NET_BROKERS.map(u => mqttConn(u, topic, onBrokerMsg, onBrokerState));
+  NET.ver = 0; NET.verT = -99; NET.par = PARODY;
+  NET.pipes = roomPipes('sala', code, onServerMsg, onServerState);
   clearInterval(NET.pump); NET.pump = setInterval(netPump, 50);
 }
 function netHost() { netOpen('host', netRand(5, CODE_ABC)); sfx('ui_ok'); }
@@ -134,12 +80,12 @@ function netJoin(code) { netOpen('guest', code); }
 function netClose() {
   clearInterval(NET.pump);
   dropPeer();
-  for (const b of NET.brokers) b.close();
-  NET.brokers = []; NET.on = false; NET.lock = false; NET.state = ''; NET.peerId = '';
+  if (NET.pipes) NET.pipes.close();
+  NET.pipes = null; NET.on = false; NET.lock = false; NET.state = ''; NET.peerId = '';
 }
 function netLeave(quiet) { // out of the room: tell the other, then the game as it was before
   if (!NET.on) return;
-  try { netSend({ t: 'bye' }, 'ctl'); if (!dcOpen(NET.dcR)) viaBrokers({ t: 'bye', to: NET.peerId }); } catch (e) { /* gone */ }
+  try { netSend({ t: 'bye' }, 'ctl'); if (!dcOpen(NET.dcR)) viaServer({ t: 'bye', to: NET.peerId }); } catch (e) { /* gone */ }
   clearTimeout(NET.closeT); NET.closeT = setTimeout(netClose, 150);
   NET.on = false; NET.lock = false;
   const p = NET.prev; NET.prev = null;
@@ -154,7 +100,7 @@ function netJoinPing(now) {
   const t = netNow();
   if (!now && t - NET.joinT < 1.5) return;
   NET.joinT = t;
-  viaBrokers({ t: 'join', kind: NET.kind });
+  viaServer({ t: 'join', kind: NET.kind, v: NET_V, par: PARODY });
 }
 // the other one is gone: the round stops, the room stays (the host waits for someone, the guest keeps looking)
 function peerLost(why) {
@@ -194,7 +140,7 @@ async function startOffer() {
   NET.dcR = pc.createDataChannel('r', { ordered: true });
   NET.dcU = pc.createDataChannel('u', { ordered: false, maxRetransmits: 0 });
   pc._hook(NET.dcR); pc._hook(NET.dcU);
-  try { await pc.setLocalDescription(await pc.createOffer()); if (NET.pc === pc) netSend({ t: 'sdp', d: pc.localDescription.toJSON() }, 'sig'); } catch (e) { /* stays on the brokers */ }
+  try { await pc.setLocalDescription(await pc.createOffer()); if (NET.pc === pc) netSend({ t: 'sdp', d: pc.localDescription.toJSON() }, 'sig'); } catch (e) { /* stays on the server */ }
 }
 async function onSdp(d) {
   try {
@@ -205,7 +151,7 @@ async function onSdp(d) {
     for (const c of NET.pendingIce || []) { try { await pc.addIceCandidate(c); } catch (e) { /* skip */ } }
     NET.pendingIce = [];
     if (d.type === 'offer') { await pc.setLocalDescription(await pc.createAnswer()); netSend({ t: 'sdp', d: pc.localDescription.toJSON() }, 'sig'); }
-  } catch (e) { /* stays on the brokers */ }
+  } catch (e) { /* stays on the server */ }
 }
 async function onIce(c) {
   const pc = NET.pc; if (!pc) return;
@@ -225,16 +171,26 @@ function sendLobby() {
   netSend(o, 'ctl');
 }
 
+// the parody characters (mods.js) only when both games have them: the app doesn't
+function netParody(theirs) {
+  NET.par = PARODY && !!theirs;
+  if (NET.par || !PARODY || !isParody(NET.kind)) return;
+  NET.kind = 'reptil'; showBanner('TU AMIGO JUEGA SIN PERSONAJES DE PARODIA', 2.6, '#6ae8ff');
+}
+function netKinds() { return NET.par ? MON_ORDER : MON_ORDER.filter(k => !MON[k].parody); }
+
 // ---- what comes in --------------------------------------------------------------------------------------------------------
 function netRecv(o, via) {
   if (!NET.on) return;
   const t = o.t;
   if (t === 'join') {
     if (NET.role !== 'host') return;
-    if (NET.peerId && NET.peerId !== o.f && netNow() - NET.lastHeard < 8) { viaBrokers({ t: 'full', to: o.f }); return; }
+    if (NET.peerId && NET.peerId !== o.f && netNow() - NET.lastHeard < 8) { viaServer({ t: 'full', to: o.f }); return; }
+    if (o.v !== NET_V) { NET.ver = o.v | 0; NET.verT = netNow(); viaServer({ t: 'ver', to: o.f, v: NET_V }); return; }
     const fresh = NET.peerId !== o.f;
-    NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil';
-    viaBrokers({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode });
+    NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.verT = -99;
+    netParody(o.par);
+    viaServer({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode, par: PARODY });
     // a join means the guest has no link (new, reloaded, or it lost us): set one up again, once a second at most
     if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || ['play', 'pause', 'over', 'results'].includes(scene)) netToLobby(); startOffer(); }
     return;
@@ -242,9 +198,11 @@ function netRecv(o, via) {
   if (t === 'welcome') {
     if (NET.role !== 'guest' || NET.state === 'ready' && NET.peerId === o.f) return;
     NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.mode = o.mode === 'vs' ? 'vs' : 'coop';
+    netParody(o.par);
     NET.state = 'linking'; NET.link = ''; NET.linkT = netNow();
     return;
   }
+  if (t === 'ver') { if (NET.role === 'guest' && !NET.peerId) { NET.state = 'ver'; NET.ver = o.v | 0; } return; }
   if (t === 'full') { if (NET.role === 'guest' && !NET.peerId) NET.state = 'full'; return; }
   if (o.f !== NET.peerId) return;
   NET.lastHeard = netNow();
@@ -271,13 +229,14 @@ function netRecv(o, via) {
 function netPump() {
   if (!NET.on) return;
   const t = netNow();
-  if (NET.role === 'guest' && !NET.peerId && NET.state !== 'closed' && brokersUp()) {
+  NET.pipes.check(!NET.peerId);
+  if (NET.role === 'guest' && !NET.peerId && NET.state !== 'closed' && NET.state !== 'ver' && serverUp()) {
     netJoinPing(false);
     if (NET.state === 'looking' && t - NET.lookT > 12) NET.state = 'nohost';
   }
   if (NET.peerId) {
     if (NET.state === 'linking' && t - NET.linkT > (NET_P2P ? 8 : 0.5)) { NET.link = dcOpen(NET.dcR) ? 'p2p' : 'relay'; linkReady(); }
-    if (t - NET.pingT > 1) { NET.pingT = t; netSend({ t: 'ping', ts: t }, 'ctl'); }
+    if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t }, 'ctl'); }
     if (t - NET.lastHeard > (NET.lock ? 10 : 14)) peerLost('lost');
   }
   if (NET.lock) lockSend(false);
@@ -290,7 +249,7 @@ function netDelay() { // how many steps ahead each phone sends its keys: enough 
   if (NET_Q.get('delay')) return Math.max(1, Math.min(30, Number(NET_Q.get('delay')) || 6));   // tests
   const one = (NET.rtt || 0.08) / 2;
   let D = Math.ceil((one + 0.035) / STEP) + 1;
-  if (NET.link !== 'p2p') D = Math.max(D, 9);
+  if (NET.link !== 'p2p') D = Math.max(10, Math.ceil((one + RELAY_GAP + 0.03) / STEP) + 1);   // through the server the keys go in fewer, bigger messages
   return Math.max(3, Math.min(24, D));
 }
 function netStartGame() {
@@ -342,12 +301,12 @@ function netAfterStep() {
   const old = L.f - 2;
   L.inp[1 - NET.me].delete(old);
   for (const k of L.inp[NET.me].keys()) { if (k <= L.acked && k < L.f) L.inp[NET.me].delete(k); else break; }
-  if (++L.n % (NET.link === 'p2p' ? 1 : 2) === 0) lockSend(true);
+  lockSend(true);
 }
 function lockSend(force) { // the keys the other may not have yet, all in one message, so a lost one costs nothing
   const L = NET.L; if (!L || L.gen <= L.acked) return;
   const t = netNow();
-  if (!force && t - L.sendT < 0.045) return;
+  if (t - L.sendT < (NET.link !== 'p2p' ? RELAY_GAP : force ? 0 : 0.045)) return;
   L.sendT = t;
   const s = Math.max(L.acked + 1, L.gen - 90), d = [];
   for (let k = s; k <= L.gen; k++) d.push(L.inp[NET.me].get(k) || NO_KEYS);
@@ -411,22 +370,28 @@ function netShare() {
   else showBanner('EL CÓDIGO ES ' + NET.code, 2.6, '#ffd34a');
 }
 function netKindStep(d) {
-  NET.kind = MON_ORDER[(MON_ORDER.indexOf(NET.kind) + d + MON_ORDER.length) % MON_ORDER.length];
+  const L = netKinds(); NET.kind = L[(L.indexOf(NET.kind) + d + L.length) % L.length];
   sendLobby(); sfx('roar', 0.3);
 }
 function netModeStep() { if (NET.role !== 'host') return; NET.mode = NET.mode === 'vs' ? 'coop' : 'vs'; sendLobby(); }
 function netCityStep(d) { if (NET.role !== 'host') return; NET.city = stepCityNum(NET.city, d); sendLobby(); }   // cities.js: by name, one after another
 function netSkyStep() { if (NET.role !== 'host') return; NET.night = !NET.night; sendLobby(); }
+// two versions met: who has to update, and how
+function netVerText() {
+  if (NET.ver > NET_V) return APP ? 'ACTUALIZA LA APP PARA JUGAR JUNTOS.' : 'VUELVE A CARGAR LA PÁGINA PARA ACTUALIZAR TU JUEGO.';
+  return 'TU AMIGO TIENE QUE ACTUALIZAR SU JUEGO.';
+}
 const NET_MODE_NAME = { coop: 'JUNTOS', vs: 'VS' };
 function netStatus() {
   const s = NET.state;
+  if (s === 'ver' || s === 'waiting' && netNow() - NET.verT < 12) return { t: 'VERSIONES DISTINTAS', c: COL.red, s: netVerText() };
   if (s === 'waiting') return { t: 'ESPERANDO A TU AMIGO', c: COL.yellow, s: 'MÁNDALE EL LINK.' };
-  if (s === 'looking') return { t: brokersUp() ? 'BUSCANDO LA SALA ' + NET.code : 'CONECTANDO…', c: COL.yellow, s: 'J1 TIENE QUE TENER LA SALA ABIERTA.' };
+  if (s === 'looking') return { t: serverUp() ? 'BUSCANDO LA SALA ' + NET.code : 'CONECTANDO…', c: COL.yellow, s: 'J1 TIENE QUE TENER LA SALA ABIERTA.' };
   if (s === 'nohost') return { t: 'NO ENCUENTRO LA SALA', c: COL.red, s: 'REVISA EL CÓDIGO ' + NET.code + ' O PÍDELE A J1 QUE LA ABRA. SIGO BUSCANDO.' };
   if (s === 'full') return { t: 'LA SALA ESTÁ LLENA', c: COL.red, s: 'YA HAY DOS JUGANDO EN ' + NET.code + '.' };
   if (s === 'closed') return { t: 'J1 CERRÓ LA SALA', c: COL.red, s: 'PÍDELE UN LINK NUEVO.' };
   if (s === 'linking') return { t: 'CONECTANDO CON TU AMIGO…', c: COL.yellow, s: '' };
-  if (s === 'ready') return { t: '¡CONECTADOS!', c: COL.green, s: (NET.link === 'p2p' ? 'DIRECTO ENTRE LOS DOS' : 'POR EL SERVIDOR PÚBLICO') + (NET.rtt ? ' · ' + Math.round(NET.rtt * 1000) + ' MS' : '') };
+  if (s === 'ready') return { t: '¡CONECTADOS!', c: COL.green, s: (NET.link === 'p2p' ? 'DIRECTO ENTRE LOS DOS' : 'POR EL SERVIDOR') + (NET.rtt ? ' · ' + Math.round(NET.rtt * 1000) + ' MS' : '') };
   return { t: '', c: COL.white, s: '' };
 }
 function netItems(L, row, y) { // the lobby's rows (menu.js titleItems, UI.scr === 'lobby')
@@ -528,7 +493,7 @@ function renderNet() {
     monster.root.visible = true;
     poseMonster(); drawBeam();
     if (p.idx !== NET.me) { const c = p.idx ? [0.4, 0.9, 1.0] : [1.0, 0.85, 0.3], bob = Math.sin(uiT * 4) * 0.4; fxNow('glow', M.x, M.y + 21 + bob, M.z, 1.6, c[0], c[1], c[2], 1, 1.3); fxNow('glow', M.x, M.y + 19.6 + bob, M.z, 0.8, c[0], c[1], c[2], 1, 1.1); }
-    if (M.breathing && !M.charging) { const q = M.mouth, c = modsLight(MK()); given.push([q[0], q[1], q[2], 15, c[0], c[1], c[2]]); }
+    if (M.breathing && !M.charging) { const q = M.mouth, c = spLight(MK()); given.push([q[0], q[1], q[2], 15, c[0], c[1], c[2]]); }
     swapOut(p);
   }
   drawPuddles(); drawLamps();
@@ -618,7 +583,7 @@ function netBoot() {
   UI.from = [['main', null, 'net'], ['net', null, 'joincode']];
   UI.scr = 'lobby'; UI.key = '';
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && NET.on) { for (const b of NET.brokers) b.kick(); NET.lastHeard = Math.max(NET.lastHeard, netNow() - 4); } });   // a phone back from sharing the link
+document.addEventListener('visibilitychange', () => { if (!document.hidden && NET.on) { NET.pipes.kick(); NET.lastHeard = Math.max(NET.lastHeard, netNow() - 4); } });   // a phone back from sharing the link
 addEventListener('pagehide', () => { if (NET.on) { try { netSend({ t: 'bye' }, 'ctl'); } catch (e) { /* gone */ } } });
 // tests (?debug=1): the parts of the fingerprint, to find where two copies part ways
 function netParts() {

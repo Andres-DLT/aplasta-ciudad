@@ -12,7 +12,7 @@ try { MODS.on = localStorage.getItem(MODS_KEY) === '1'; } catch (e) { /* no stor
 
 Object.assign(MON, {
   sheinbaum: {
-    name: 'CLAUDIA SHEINBAUM', tag: 'SHEINBAUM', line: 'CIENTÍFICA · SU ENERGÍA SOLAR DERRITE VIDRIO Y CONCRETO', parody: true,
+    name: 'CLAUDIA SHEINBAUM', tag: 'SHEINBAUM', line: 'CIENTÍFICA · SU ENERGÍA SOLAR DERRITE VIDRIO Y CONCRETO', parody: true, vs: 1.68,
     hp: 1.0, armor: 1, walk: 1.05, water: 1, rad: 2.5, stepShake: 0.8, stomp: 1,
     punch: { kind: 'fist', reach: 1, radius: 1, dmg: 1.1 },
     special: 'lava', jet: 'solar', own: 'sol', noPuddle: true, spName: 'SOL', spLong: 'ENERGÍA SOLAR', range: 1.05, angle: 0.8, cost: 0.95,
@@ -21,7 +21,7 @@ Object.assign(MON, {
     stats: [3, 3, 4],
   },
   amlo: {
-    name: 'AMLO', tag: 'AMLO', line: 'BEISBOLERO · BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', parody: true,
+    name: 'AMLO', tag: 'AMLO', line: 'BEISBOLERO · BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', parody: true, vs: 0.96,
     hp: 1.2, armor: 0.85, walk: 0.95, water: 1, rad: 2.6, stepShake: 1, stomp: 1,
     punch: { kind: 'wing', reach: 1.05, radius: 1.3, dmg: 1.2 },
     special: 'charge', own: 'home', spName: 'AL HOME', spLong: 'CARRERA AL HOME', range: 1, angle: 1, cost: 1.2,
@@ -30,7 +30,7 @@ Object.assign(MON, {
     stats: [4, 3, 3],
   },
   epn: {
-    name: 'ENRIQUE PEÑA NIETO', tag: 'PEÑA NIETO', line: 'REFORMISTA · SU LLUVIA DE REFORMAS TUMBA VIDRIO Y MADERA', parody: true,
+    name: 'ENRIQUE PEÑA NIETO', tag: 'PEÑA NIETO', line: 'REFORMISTA · SU LLUVIA DE REFORMAS TUMBA VIDRIO Y MADERA', parody: true, vs: 1.17,
     hp: 1.0, armor: 1, walk: 1.0, water: 1, rad: 2.5, stepShake: 0.9, stomp: 1,
     punch: { kind: 'fist', reach: 1, radius: 1.05, dmg: 1.2 },
     special: 'steam', jet: 'paper', own: 'tramite', spName: 'REFORMAS', spLong: 'LLUVIA DE REFORMAS', range: 0.95, angle: 1.1, cost: 0.95,
@@ -39,7 +39,7 @@ Object.assign(MON, {
     stats: [3, 3, 3],
   },
   trump: {
-    name: 'DONALD TRUMP', tag: 'TRUMP', line: 'GOLFISTA · SU PELOTA DE GOLF REBOTA DE EDIFICIO EN EDIFICIO', parody: true,
+    name: 'DONALD TRUMP', tag: 'TRUMP', line: 'GOLFISTA · SU PELOTA DE GOLF REBOTA DE EDIFICIO EN EDIFICIO', parody: true, vs: 0.77,
     hp: 1.25, armor: 0.9, walk: 0.9, water: 1, rad: 2.7, stepShake: 1.2, stomp: 1.05,
     punch: { kind: 'horn', reach: 1.05, radius: 0.95, dmg: 1.5 },
     special: 'shock', jet: 'golf', own: 'rebote', spName: 'GOLF', spLong: 'TIRO DE GOLF', range: 1.2, angle: 0.9, cost: 1.0,
@@ -48,7 +48,7 @@ Object.assign(MON, {
     stats: [4, 4, 2],
   },
   putin: {
-    name: 'VLADÍMIR PUTIN', tag: 'PUTIN', line: 'JUDOKA · SU LLAVE DE JUDO SACUDE LA CALLE Y SU INVIERNO CONGELA', parody: true,
+    name: 'VLADÍMIR PUTIN', tag: 'PUTIN', line: 'JUDOKA · SU LLAVE DE JUDO SACUDE LA CALLE Y SU INVIERNO CONGELA', parody: true, vs: 0.78,
     hp: 1.15, armor: 0.9, walk: 0.95, water: 0.9, rad: 2.6, stepShake: 1.3, stomp: 1.2,
     punch: { kind: 'slam', reach: 0.9, radius: 1.15, dmg: 1.4 },
     special: 'ice', own: 'llave', spName: 'INVIERNO', spLong: 'INVIERNO RUSO', range: 0.95, angle: 1.05, cost: 0.95,
@@ -57,7 +57,7 @@ Object.assign(MON, {
     stats: [4, 4, 2],
   },
   musk: {
-    name: 'ELON MUSK', tag: 'MUSK', line: 'COHETERO · SU PROPULSOR DE COHETE QUEMA LO QUE TIENE ENFRENTE', parody: true,
+    name: 'ELON MUSK', tag: 'MUSK', line: 'COHETERO · SU PROPULSOR DE COHETE QUEMA LO QUE TIENE ENFRENTE', parody: true, vs: 1.56,
     hp: 0.9, armor: 1.05, walk: 1.15, water: 1.1, rad: 2.5, stepShake: 0.7, stomp: 0.9,
     punch: { kind: 'fist', reach: 1, radius: 1, dmg: 1 },
     special: 'fire', jet: 'rocket', own: 'propulsor', spName: 'COHETE', spLong: 'PROPULSOR DE COHETE', range: 1.1, angle: 0.85, cost: 1.0,
@@ -66,6 +66,27 @@ Object.assign(MON, {
     stats: [2, 3, 5],
   },
 });
+// what they say, in English (i18n.js adds these to its own)
+const MODS_WORDS = [
+  ['VLADÍMIR PUTIN', 'VLADIMIR PUTIN'], ['PEÑA NIETO', 'PEÑA NIETO'],
+  ['CIENTÍFICA · SU ENERGÍA SOLAR DERRITE VIDRIO Y CONCRETO', 'SCIENTIST · HER SOLAR POWER MELTS GLASS AND CONCRETE'],
+  ['BEISBOLERO · BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', 'BASEBALL FAN · BATS BUILDINGS AND RUNS FOR HOME THROUGH WHOLE BLOCKS'],
+  ['REFORMISTA · SU LLUVIA DE REFORMAS TUMBA VIDRIO Y MADERA', 'REFORMER · HIS STORM OF REFORMS KNOCKS DOWN GLASS AND WOOD'],
+  ['GOLFISTA · SU PELOTA DE GOLF REBOTA DE EDIFICIO EN EDIFICIO', 'GOLFER · HIS GOLF BALL BOUNCES FROM BUILDING TO BUILDING'],
+  ['JUDOKA · SU LLAVE DE JUDO SACUDE LA CALLE Y SU INVIERNO CONGELA', 'JUDOKA · HIS JUDO THROW SHAKES THE STREET AND HIS WINTER FREEZES'],
+  ['COHETERO · SU PROPULSOR DE COHETE QUEMA LO QUE TIENE ENFRENTE', 'ROCKETEER · HIS ROCKET BOOSTER BURNS WHATEVER IS AHEAD'],
+  ['SU ENERGÍA SOLAR DERRITE VIDRIO Y CONCRETO', 'HER SOLAR POWER MELTS GLASS AND CONCRETE'], ['BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', 'BATS BUILDINGS AND RUNS FOR HOME THROUGH WHOLE BLOCKS'],
+  ['SU LLUVIA DE REFORMAS TUMBA VIDRIO Y MADERA', 'HIS STORM OF REFORMS KNOCKS DOWN GLASS AND WOOD'], ['SU PELOTA DE GOLF REBOTA DE EDIFICIO EN EDIFICIO', 'HIS GOLF BALL BOUNCES FROM BUILDING TO BUILDING'],
+  ['SU LLAVE DE JUDO SACUDE LA CALLE Y SU INVIERNO CONGELA', 'HIS JUDO THROW SHAKES THE STREET AND HIS WINTER FREEZES'], ['SU PROPULSOR DE COHETE QUEMA LO QUE TIENE ENFRENTE', 'HIS ROCKET BOOSTER BURNS WHATEVER IS AHEAD'],
+  ['CIENTÍFICA', 'SCIENTIST'], ['BEISBOLERO', 'BASEBALL FAN'], ['REFORMISTA', 'REFORMER'], ['GOLFISTA', 'GOLFER'], ['JUDOKA', 'JUDOKA'], ['COHETERO', 'ROCKETEER'],
+  ['ENERGÍA SOLAR', 'SOLAR POWER'], ['CARRERA AL HOME', 'HOME RUN DASH'], ['LLUVIA DE REFORMAS', 'STORM OF REFORMS'], ['TIRO DE GOLF', 'GOLF SHOT'],
+  ['INVIERNO RUSO', 'RUSSIAN WINTER'], ['PROPULSOR DE COHETE', 'ROCKET BOOSTER'],
+  ['SOL', 'SUN'], ['AL HOME', 'HOME RUN'], ['REFORMAS', 'REFORMS'], ['INVIERNO', 'WINTER'], ['COHETE', 'ROCKET'],
+  ['PERSONAJES DE PARODIA ACTIVADOS', 'PARODY CHARACTERS ON'], ['PERSONAJES DE PARODIA APAGADOS', 'PARODY CHARACTERS OFF'],
+  ['ACTIVA LOS PERSONAJES DE PARODIA PRIMERO', 'TURN ON THE PARODY CHARACTERS FIRST'], ['PARODIA: SÍ', 'PARODY: ON'], ['PARODIA: NO', 'PARODY: OFF'],
+  ['PERSONAJES DE PARODIA, SIN RELACIÓN CON LAS PERSONAS REALES: SHEINBAUM, AMLO, PEÑA NIETO, TRUMP, PUTIN Y MUSK. ACTIVADOS, SALEN EN LA LISTA DE MONSTRUOS.', 'PARODY CHARACTERS, WITH NO RELATION TO THE REAL PEOPLE: SHEINBAUM, AMLO, PEÑA NIETO, TRUMP, PUTIN AND MUSK. ON, THEY SHOW UP IN THE MONSTER LIST.'],
+];
+const MODS_INFO = 'PERSONAJES DE PARODIA, SIN RELACIÓN CON LAS PERSONAS REALES: SHEINBAUM, AMLO, PEÑA NIETO, TRUMP, PUTIN Y MUSK. ACTIVADOS, SALEN EN LA LISTA DE MONSTRUOS.';   // menu.js
 // their names keep their capitals in the HTML menus, which write the rest in sentence case
 const PARODY_PROPER = ['Claudia Sheinbaum', 'Sheinbaum', 'AMLO', 'Enrique Peña Nieto', 'Peña Nieto', 'Donald Trump', 'Trump', 'Vladímir Putin', 'Vladimir Putin', 'Putin', 'Elon Musk', 'Musk'];
 function modsProper(s) {
@@ -131,10 +152,6 @@ function modsJet(K, m, mx, my, mz, dx, dy, dz, range) {
     if (vrng() < 0.35) fx('smoke', mx + dx * range * 0.8, my + dy * range * 0.8 + 1, mz + dz * range * 0.8, dx * 3, 2.5, dz * 3, vrand(1.4, 2.0), 1.5, 4.6);
     return;
   }
-}
-function modsLight(K) { // the colour the special lights the street with
-  if (K.glowRgb) return K.glowRgb;
-  return K.special === 'fire' || K.special === 'lava' ? [1.6, 0.78, 0.25] : K.beam.map(v => v * 1.4);
 }
 
 // ---- the figures ----------------------------------------------------------------------------------------------------------

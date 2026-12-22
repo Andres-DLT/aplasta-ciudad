@@ -3,13 +3,13 @@
 // en un navegador. Uso: npm install && npm test   (o: node espec.js JUE LIN  para solo esas áreas)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..'), PORT = Number(process.env.PUERTO) || 8780, MQ = PORT + 1;
-const URL0 = 'http://localhost:' + PORT + '/', BROKER = 'broker=' + encodeURIComponent('ws://localhost:' + MQ);
+const ROOT = path.join(__dirname, '..'), PORT = Number(process.env.PUERTO) || 8780, MQ = PORT + 1, RT = PORT + 2;
+const URL0 = 'http://localhost:' + PORT + '/', BROKER = 'rt=' + encodeURIComponent('ws://localhost:' + RT) + '&broker=' + encodeURIComponent('ws://localhost:' + MQ);   // el servidor de salas y el de reserva, en esta máquina
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', ttf: 'font/ttf', webmanifest: 'application/manifest+json', json: 'application/json', svg: 'image/svg+xml' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const slow = p => p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 12 === 0) d(); }; });   // sin tarjeta gráfica el dibujo se come la prueba: menos cuadros
 const only = process.argv.slice(2).filter(a => !a.startsWith('-')), results = [];
-let browser, server, mq;
+let browser, server, mq, rt; const pasa = { rt: [], mq: [] };   // lo que pasó por cada servidor
 
 function serve() {
   server = http.createServer((q, r) => {
@@ -19,15 +19,25 @@ function serve() {
   });
   return new Promise(ok => server.listen(PORT, ok));
 }
-function brokerUp() { // un servidor de mensajes en esta máquina, en lugar de los públicos
-  const aedes = require('aedes')(), h = http.createServer(), WS = require('ws');
+function salasUp() { // el servidor de salas del juego: un canal de Supabase Realtime, lo justo para que dos se encuentren
+  const WS = require('ws'), rooms = new Map(); rt = new WS.Server({ port: RT });
+  rt.on('connection', c => { let T = ''; c.on('message', b => {
+    const m = JSON.parse(b), back = (o, topic) => c.send(JSON.stringify({ event: 'phx_reply', topic, ref: m.ref, payload: { status: 'ok', response: o } }));
+    if (m.event === 'phx_join') { T = m.topic; if (!rooms.has(T)) rooms.set(T, new Set()); rooms.get(T).add(c); back({ postgres_changes: [] }, T); }
+    else if (m.event === 'heartbeat') back({}, 'phoenix');
+    else if (m.event === 'broadcast') { pasa.rt.push({ at: Date.now(), s: m.payload.payload.s }); for (const o of rooms.get(T) || []) if (o !== c) o.send(JSON.stringify({ event: 'broadcast', topic: T, ref: null, payload: m.payload })); }
+  }); c.on('close', () => rooms.has(T) && rooms.get(T).delete(c)); });
+}
+function brokerUp() { // los de reserva: un servidor MQTT en esta máquina, en lugar de los públicos
+  salasUp(); const aedes = require('aedes')(), h = http.createServer(), WS = require('ws');
   new WS.Server({ server: h, handleProtocols: () => 'mqtt' }).on('connection', (c, r) => aedes.handle(WS.createWebSocketStream(c), r));
-  mq = h; return new Promise(ok => h.listen(MQ, ok));
+  aedes.on('publish', (k, c) => { if (c) pasa.mq.push({ at: Date.now(), s: String(k.payload) }); }); mq = h; return new Promise(ok => h.listen(MQ, ok));
 }
 const launch = () => chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 async function open(q = '', o = {}) {
   const ctx = o.ctx || await browser.newContext({ viewport: o.vp || { width: 844, height: 390 }, isMobile: !!o.touch, hasTouch: !!o.touch, serviceWorkers: o.sw ? 'allow' : 'block', locale: o.locale || 'es-MX' });
   if (o.init) await ctx.addInitScript(o.init);
+  for (const f in o.con || {}) await ctx.route('**/' + f, r => r.fulfill({ contentType: 'text/javascript', body: o.con[f](fs.readFileSync(path.join(ROOT, f), 'utf8')) }));   // con otra versión de un archivo
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', e => p.errs.push(String(e).slice(0, 200)));
   await p.goto(URL0 + (o.page || 'index.html') + '?' + q, { waitUntil: 'load' });
@@ -44,6 +54,7 @@ async function req(id, text, fn) {
 }
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
+const HUELLA = '3:k94p02.ako3dq';   // LIN-8: la versión de la sala y la huella de sus dos partidas
 const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
 
@@ -187,7 +198,7 @@ async function main() {
   });
 
   // ---- LIN: sala en línea
-  const room = async (o = {}) => { const vp = { width: 560, height: 260 }, h = await open('lang=es&render=cheap&' + BROKER, { vp, touch: true }); await h.evaluate(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); }); const code = await h.evaluate(() => NET.code), g = await open('lang=es&render=cheap&sala=' + code + '&' + BROKER, { vp, touch: true }); if (!o.raw) await Promise.all([h, g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 60000 }))); for (const p of [h, g]) await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 40 === 0) d(); }; }); return { h, g, code, end: async () => { await h.shut(); await g.shut(); } }; };
+  const room = async (o = {}) => { const vp = { width: 560, height: 260 }, h = await open('lang=es&render=cheap&' + (o.hq || BROKER), { vp, touch: true, init: o.hinit, con: o.hcon }); if (o.espera) { await h.evaluate(() => { openScr('net'); netHost(); }); await wait(o.espera); } await h.evaluate(() => { DUI.hintOff = true; if (!NET.on) { openScr('net'); netHost(); } openScr('lobby'); }); const code = await h.evaluate(() => NET.code), g = await open('lang=es&render=cheap&sala=' + code + '&' + (o.gq || BROKER), { vp, touch: true, con: o.gcon }); if (!o.raw) await Promise.all([h, g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 60000 }))); for (const p of [h, g]) await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 40 === 0) d(); }; }); return { h, g, code, end: async () => { await h.shut(); await g.shut(); } }; };
   const start = async (r, m, a, b) => { await r.g.evaluate(k => { NET.kind = k; sendLobby(); }, b); await wait(300); await r.h.evaluate(([k, m]) => { NET.kind = k; NET.mode = m; sendLobby(); netStartGame(); }, [a, m]); await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => scene === 'play' && NET.lock && NET.L.f > 200, null, { timeout: 60000 }))); };
   await req('LIN-1', 'El segundo jugador puede disparar el rayo con su botón táctil', async () => {
     const r = await room(); await start(r, 'coop', 'reptil', 'golem'); await Promise.all([r.h, r.g].map(p => p.evaluate(() => { NET.lock; }))); 
@@ -209,6 +220,34 @@ async function main() {
     const r = await room(), t = await open('sala=' + r.code + '&' + BROKER, { vp: { width: 560, height: 260 } }); const a = await t.waitForFunction(() => NET.state === 'full', null, { timeout: 25000 }).then(() => true, () => false); const st = await t.evaluate(() => NET.state); await t.evaluate(() => { netLeave(true); }); await wait(400); await t.evaluate(() => { netJoin('ZZZZZ'); openScr('lobby'); }); const b = await t.waitForFunction(() => NET.state === 'nohost', null, { timeout: 25000 }).then(() => true, () => false); await t.shut(); await r.end(); return a && b || 'tercero: ' + st + ', código falso: ' + b;
   });
 
+  await req('LIN-6', 'Si el servidor del juego no responde, la sala se abre por los de reserva', async () => {
+    const muerto = BROKER.replace(String(RT), '9'), r = await room({ hq: muerto }); const a = await Promise.all([r.h, r.g].map(p => p.evaluate(() => [NET.state, NET.pipes.spared, NET.pipes.list.find(c => c.main).up]))); await r.end(); return a[0][0] === 'ready' && a[1][0] === 'ready' && a[0][1] && !a[0][2] || JSON.stringify(a);
+  });
+  await req('LIN-7', 'Con versiones distintas, cada quien lee quién tiene que actualizar', async () => {
+    const vieja = { 'net.js': s => s.replace(/const NET_V = \d+/, 'const NET_V = 1') }, r = await room({ raw: true, gcon: vieja }), bad = [];
+    const g = await r.g.waitForFunction(() => NET.state === 'ver', null, { timeout: 30000 }).then(() => r.g.evaluate(() => { const s = netStatus(); return s.t + ' ' + s.s; }), () => 'no avisa'), h = await r.h.evaluate(() => { const s = netStatus(); return s.t + ' ' + s.s; }); await r.end();
+    if (!/VERSIONES DISTINTAS VUELVE A CARGAR/.test(g)) bad.push('el del juego viejo lee: ' + g); if (!/VERSIONES DISTINTAS TU AMIGO TIENE QUE ACTUALIZAR/.test(h)) bad.push('el del juego nuevo lee: ' + h); return none(bad);
+  });
+  await req('LIN-8', 'Si cambia algo de la partida, sube la versión de la sala (NET_V)', async () => {
+    // dos partidas con las mismas teclas en los mismos pasos: su huella solo cambia si cambió el juego
+    const r = await room(), h = []; for (const [m, a, b, city] of [['coop', 'reptil', 'golem', 1776], ['vs', 'gorila', 'pulpo', 1964]]) {
+      for (const p of [r.h, r.g]) await p.evaluate(() => { netKeys = i => { const f = NET.L.f, d = new Set(), h = new Set(), k = (f >> 5) + i * 3; if (f < 30) return { d, h }; d.add(['KeyW', 'KeyA', 'KeyW', 'KeyD', 'KeyW', 'KeyS'][k % 6]); if (k % 5 === 1) d.add('KeyK'); if (f % 40 === i * 7) h.add('KeyJ'); if (f % 150 === 60 + i) h.add('Space'); if (f % 400 === 300) h.add('KeyL'); return { d, h }; }; netCam = () => {}; const u = netAfterStep; if (!window.__u) { window.__u = u; netAfterStep = () => { window.__u(); if (NET.L.f === 900) window.__huella = netHash(); }; } window.__huella = 0; });
+      await r.h.evaluate(c => { NET.city = c; NET.night = false; }, city); await start(r, m, a, b); await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => window.__huella, null, { timeout: 150000 }))); const [x, y] = await Promise.all([r.h, r.g].map(p => p.evaluate(() => window.__huella))); h.push(x === y ? x.toString(36) : x + '≠' + y); await Promise.all([r.h, r.g].map(p => p.evaluate(() => netToLobby()))); await wait(700); }
+    const v = await r.h.evaluate(() => NET_V), now = v + ':' + h.join('.'); await r.end(); return now === HUELLA || 'la partida cambió: sube NET_V en net.js y pon aquí HUELLA = \'' + now + '\' (era ' + HUELLA + ')';
+  });
+  await req('LIN-9', 'Con alguien que juega en la app, sin personajes de parodia, nadie elige uno', async () => {
+    const app = { 'mods.js': () => fs.readFileSync(path.join(ROOT, 'app/sin-mods.js'), 'utf8') }, r = await room({ raw: true, gcon: app, hinit: () => { localStorage.setItem('aplasta-ciudad-mods', '1'); localStorage.setItem('aplasta-ciudad-monstruo', 'trump'); } }), bad = [];
+    await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 60000 }))); await wait(500); const a = await r.h.evaluate(() => { const k = NET.kind, all = new Set(); for (let i = 0; i < 20; i++) { netKindStep(1); all.add(NET.kind); } return [k, [...all].filter(x => MON[x].parody).length, all.size]; }); if (a[0] !== 'reptil' || a[1] || a[2] !== 7) bad.push(JSON.stringify(a));
+    await start(r, 'vs', 'reptil', 'golem'); await wait(6000); const d = await Promise.all([r.h, r.g].map(p => p.evaluate(() => NET.desync + '/' + NET.checks))); if (d.some(x => !/^0\/[1-9]/.test(x))) bad.push('desync ' + d); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
+  });
+  await req('LIN-10', 'Las direcciones de los teléfonos no pasan por los servidores de reserva', async () => {
+    pasa.mq.length = pasa.rt.length = 0; const r = await room({ espera: 9500 }), sp = await r.h.evaluate(() => NET.pipes.spared); await wait(1500); await r.end(); const n = l => l.filter(x => /"t":"(sdp|ice)"/.test(x.s)).length; return sp && n(pasa.rt) > 0 && n(pasa.mq) === 0 || 'reserva abierta: ' + sp + ', por el del juego ' + n(pasa.rt) + ', por la reserva ' + n(pasa.mq);
+  });
+  await req('LIN-11', 'Sin conexión directa, la partida sigue por el servidor y no pasa de 13 mensajes por segundo por teléfono', async () => {
+    const r = await room({ hq: BROKER + '&p2p=0', gq: BROKER + '&p2p=0' }); await start(r, 'vs', 'reptil', 'golem'); const f0 = await r.h.evaluate(() => NET.L.f); pasa.rt.length = 0; const t0 = Date.now(); await wait(10000); const s = (Date.now() - t0) / 1000, per = pasa.rt.length / s / 2, a = await Promise.all([r.h, r.g].map(p => p.evaluate(() => [NET.link, NET.desync, NET.L.f, NET.L.D]))); await r.end();
+    return a.every(x => x[0] === 'relay' && !x[1]) && per < 13 && a[0][2] - f0 > 200 || Math.round(per * 10) / 10 + ' por segundo, ' + (a[0][2] - f0) + ' pasos en ' + Math.round(s) + ' s, ' + JSON.stringify(a);
+  });
+
   // ---- TEL: el celular como control
   const tv = async () => { const p = await open('lang=es&render=cheap&tele=1&' + BROKER, { vp: { width: 640, height: 360 } }); await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; }); return { p, code: await p.evaluate(() => TV.code) }; };
   const pad = code => open('s=' + code + '&' + BROKER, { page: 'c/', vp: { width: 700, height: 340 }, touch: true });
@@ -224,6 +263,10 @@ async function main() {
     const t = await tv(), a = await pad(t.code); await t.p.waitForFunction(() => teleN() === 1, null, { timeout: 40000 }); await t.p.evaluate(() => { setMode('time'); startPlay(); }); await wait(1500); await a.shut(); const ok = await t.p.waitForFunction(() => scene === 'pause', null, { timeout: 25000 }).then(() => true, () => 'siguió jugando sola'); await t.p.shut(); return ok;
   });
 
+  await req('TEL-4', 'Con una tele de otra versión, el celular lo dice', async () => {
+    const p = await open('lang=es&render=cheap&tele=1&' + BROKER, { vp: { width: 640, height: 360 }, con: { 'sala.js': s => s.replace(/const SALA_V = \d+/, 'const SALA_V = 99') } }), a = await pad(await p.evaluate(() => TV.code)); const ok = await a.waitForFunction(() => /Versiones distintas/.test(document.querySelector('#msg-h').textContent), null, { timeout: 30000 }).then(() => true, () => 'no avisa'); const t = await a.evaluate(() => document.querySelector('#msg-t').textContent); await a.shut(); await p.shut(); return ok === true && /cargar esta página/.test(t) || ok + ' ' + t;
+  });
+
   // ---- SEG: seguridad y datos
   await req('SEG-1', 'Un nombre o puntaje malicioso de la tabla mundial se muestra como texto', async () => {
     const p = await open(''), r = await p.evaluate(() => { const x = '<img src=x onerror="window.__malo=1">'; wrBoard = () => ({ data: { top: [{ r: x, n: x, m: 'reptil', l: x, s: x, me: false }], total: 1 } }); WR.me.nick = x; WR.me.token = 'x'; wrOpen('list'); return WR.el ? WR.el.querySelectorAll('img').length : 'no abrió'; }); await wait(300); const m = await p.evaluate(() => window.__malo); await p.shut(); return r === 0 && !m || 'se inyectó: ' + r;
@@ -231,8 +274,28 @@ async function main() {
   await req('SEG-2', 'El código no contiene llaves secretas', async () => {
     const bad = []; for (const f of fs.readdirSync(ROOT).filter(f => /\.(js|html)$/.test(f))) { const s = fs.readFileSync(path.join(ROOT, f), 'utf8'); if (/service_role|sk_live|-----BEGIN|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30}/.test(s)) bad.push(f); for (const m of s.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\./g)) if (/service_role/.test(Buffer.from(m[1], 'base64').toString())) bad.push(f + ' (llave de servicio)'); } return none(bad);
   });
+  await req('SEG-3', 'La política de privacidad se abre desde Ajustes y los récords, en los dos idiomas, y regresa al juego', async () => {
+    const bad = []; for (const [lang, palabra] of [['es', 'Récords mundiales'], ['en', 'World records']]) for (const desde of ['ajustes', 'récords']) {
+      const p = await open('render=cheap&lang=' + lang, { vp: { width: 390, height: 844 }, touch: true }); await slow(p);
+      if (desde === 'ajustes') { await goto(p, 'set'); await wait(300); await p.locator('#dui .row', { hasText: lang === 'es' ? 'Privacidad' : 'Privacy' }).click(); } else { await p.evaluate(() => { WR.me.token = ''; wrBoard = () => ({ data: { top: [], total: 0 } }); wrOpen('join'); }); await p.locator('#wr [data-k=privacy]').click(); }
+      await p.waitForURL('**/privacidad.html', { timeout: 15000 }); const t = await p.evaluate(() => ({ txt: document.querySelector('main').innerText, ancho: document.documentElement.scrollWidth - innerWidth })); if (!t.txt.includes(palabra)) bad.push(lang + ' desde ' + desde + ': otro idioma'); if (t.ancho > 1) bad.push('se sale ' + t.ancho + ' px');
+      await p.locator('#back').click(); await p.waitForFunction(() => window.game, null, { timeout: 60000 }).catch(() => bad.push('no regresa')); bad.push(...p.errs); await p.shut(); } return none(bad);
+  });
+  await req('SEG-4', 'Un jugador puede borrar su nombre y sus récords del servidor', async () => {
+    const p = await open('render=cheap&lang=es', { vp: { width: 390, height: 844 }, touch: true, init: () => { if (!localStorage.getItem('ya')) { localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-mundial', JSON.stringify({ nick: 'KAIJU', token: 'abc', pend: [] })); } } }), calls = []; let falla = true;
+    await p.context().route('**/rest/v1/rpc/*', async q => { const f = q.request().url().split('/').pop(); calls.push(f + ' ' + q.request().postData()); if (f === 'ac_forget') { if (falla) { falla = false; return q.abort(); } return q.fulfill({ json: { ok: true } }); } return q.fulfill({ json: { ok: true, top: [], me: null, total: 0, nick: 'KAIJU', signed: true } }); });
+    await p.evaluate(() => wrOpen('list')); await p.locator('#wr [data-k=forget]').click(); await p.locator('#wr [data-k=erase]').click(); await p.locator('#wr .err').waitFor({ timeout: 10000 }); const sigue = await p.evaluate(() => WR.me.token); await p.locator('#wr [data-k=erase]').click(); await p.locator('#wr [data-k=join]').waitFor({ timeout: 10000 });
+    const g = await p.evaluate(() => localStorage.getItem('aplasta-ciudad-mundial')), c = calls.filter(x => /ac_forget/.test(x)); await p.shut(); return sigue === 'abc' && c.length === 2 && /"p_token":"abc"/.test(c[1]) && !/KAIJU|abc/.test(g) || JSON.stringify([sigue, c, g]);
+  });
+  await req('SEG-5', 'El juego no carga nada de otros sitios: ni rastreadores ni anuncios', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), fuera = new Set(); ctx.on('request', q => { const h = new URL(q.url()).hostname; if (h && h !== 'localhost') fuera.add(h); }); const p = await open('render=cheap&lang=es', { ctx }); await slow(p);
+    await p.evaluate(() => { setMode('time'); startPlay(); }); await wait(4000); for (const s of ['set', 'mode', 'install']) { await p.evaluate(() => toTitle()); await goto(p, s); await wait(300); } await p.shut(); return none([...fuera].filter(h => !/^obhrdmbonbiwzxbgkcnl\.supabase\.co$/.test(h)));
+  });
+  await req('SEG-6', 'La app no lleva los personajes de parodia ni sus nombres', async () => {
+    require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'app/copiar.js')], { stdio: 'pipe' }); const W = path.join(ROOT, 'app/www'), m = fs.readFileSync(path.join(W, 'mods.js'), 'utf8'); return /PARODY_ORDER = \[\]/.test(m) && !fs.existsSync(path.join(W, 'sw.js')) && fs.existsSync(path.join(W, 'privacidad.html')) || 'app/www no quedó como debe';
+  });
 
-  await browser.close(); server.close(); mq.close();
+  await browser.close(); server.close(); mq.close(); rt.close();
   const f = results.filter(r => !r.ok); console.log('\n' + results.length + ' requisitos, ' + (results.length - f.length) + ' pasan, ' + f.length + ' fallan');
   if (process.env.SALIDA) fs.writeFileSync(process.env.SALIDA, JSON.stringify(results, null, 1));
   process.exit(f.length ? 1 : 0);

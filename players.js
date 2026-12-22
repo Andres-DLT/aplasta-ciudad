@@ -208,8 +208,8 @@ function vsBounds(m) { const B = CITY.T && CITY.T.bounds; if (B) { m.x = clamp(m
 function vsCut(om, i) { if (!om.breathing) return 1; om.breathing = false; om.charging = false; om.muteT = Math.max(om.muteT, 0.8); vsSay('¡CORTADO!', i); return 1.3; }
 // A blow against buildings differs a lot from one monster to the next (reach, size, strength). In a fight those gaps are
 // a third of what they are there, and VS_POW evens out the rest: measured with every character fighting every other one.
-const VS_POW = { reptil: 1.13, cangrejo: 0.97, golem: 0.68, pulpo: 1.67, ala: 1.51, escarabajo: 0.67, gorila: 1.0, sheinbaum: 1.68, amlo: 0.96, epn: 1.17, trump: 0.77, putin: 0.78, musk: 1.56 };
-function vsPow(m) { const p = PL.list.find(q => q.M === m); return p && VS_POW[p.kind] || 1; }
+const VS_POW = { reptil: 1.13, cangrejo: 0.97, golem: 0.68, pulpo: 1.67, ala: 1.51, escarabajo: 0.67, gorila: 1.0 };
+function vsPow(m) { const p = PL.list.find(q => q.M === m); return p && (VS_POW[p.kind] || MON[p.kind].vs) || 1; }
 function vsPunch(m, cx, cz, rad, dmg, fwx, fwz) {
   if (!vsOn()) return;
   const o = opponentOf(m), om = o.M, me = 1 - o.idx, P = MK().punch, dx = om.x - m.x, dz = om.z - m.z, d = Math.hypot(dx, dz);
@@ -365,7 +365,7 @@ function renderSplit() {
     poseMonster(); drawBeam();
     const c = p.idx ? [0.4, 0.9, 1.0] : [1.0, 0.85, 0.3], bob = Math.sin(uiT * 4) * 0.4;   // a light of the player's colour over its head, to find it from the other half
     fxNow('glow', M.x, M.y + 21 + bob, M.z, 1.5, c[0], c[1], c[2], 1, 1.3); fxNow('glow', M.x, M.y + 19.6 + bob, M.z, 0.8, c[0], c[1], c[2], 1, 1.1);
-    if (M.breathing && !M.charging) { const q = M.mouth, c = modsLight(MK()); given.push([q[0], q[1], q[2], 15, c[0], c[1], c[2]]); }
+    if (M.breathing && !M.charging) { const q = M.mouth, c = spLight(MK()); given.push([q[0], q[1], q[2], 15, c[0], c[1], c[2]]); }
     swapOut(p);
   }
   drawPuddles(); drawLamps();

@@ -5,10 +5,7 @@
 // server checks every name and score and keeps each player's best per mode and monster. The game never waits on it:
 // with no connection, or with the table down, it plays as before and sends the round later.
 
-const WR_CFG = {
-  url: 'https://obhrdmbonbiwzxbgkcnl.supabase.co',   // the project's address
-  key: 'sb_publishable_j0md6mzswVXR72pOk1J4Qg_wEsofw4D',   // its publishable key (sb_publishable_…): made to be public; the tables only open through the server's checks
-};
+const WR_CFG = { url: SERVER.url, key: SERVER.key };   // servidor.js; the tables only open through the server's checks
 (function () { // a test on this computer may point the game at another table: ?wrurl=…&wrkey=…
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
   const params = new URLSearchParams(location.search);   // (index.html's comes later)
@@ -214,11 +211,16 @@ function wrRender(focus) {
       if (d.me && !d.top.some(r => r.me)) h += '<p class="mine">' + t('Tu puesto: ', 'Your place: ') + d.me.r + t(' de ', ' of ') + d.total + ' · ' + d.me.s + '</p>';
       else h += '<p class="sub">' + d.total + (d.total === 1 ? t(' jugador', ' player') : t(' jugadores', ' players')) + (WR.tab === 'daily' ? t(' hoy', ' today') : '') + '</p>';
     }
-    if (wrSigned()) h += '<div class="foot"><span>' + t('Juegas como ', 'Playing as ') + '<b>' + wrEsc(WR.me.nick) + '</b></span><button data-k="rename" class="lite">' + t('Cambiar', 'Change') + '</button></div>';
+    if (wrSigned()) h += '<div class="foot"><span>' + t('Juegas como ', 'Playing as ') + '<b>' + wrEsc(WR.me.nick) + '</b></span><button data-k="rename" class="lite">' + t('Cambiar', 'Change') + '</button></div><button data-k="forget" class="link">' + t('Borrar mis datos', 'Delete my data') + '</button>';
     else h += '<div class="foot"><button data-k="join" class="go">' + t('Guardar mi nombre', 'Save my name') + '</button></div>' +
       '<p class="sub">' + (WR.me.pend.length ? t('Tienes ', 'You have ') + WR.me.pend.length + (WR.me.pend.length === 1 ? t(' récord que espera tu nombre.', ' record waiting for your name.') : t(' récords que esperan tu nombre.', ' records waiting for your name.'))
         : t('Es opcional: si no, tus récords se quedan solo en este aparato.', "It's optional: otherwise your records stay on this device only.")) + '</p>';
     if (scene === 'title') h += '<button data-k="local" class="link">' + t('Mis 5 mejores en este aparato', 'My top 5 on this device') + '</button>';
+  } else if (WR.view === 'forget') {
+    h += '<p class="head">' + t('¿Borrar tus datos de la tabla mundial?', 'Delete your data from the world table?') + '</p>' +
+      '<p class="small">' + t('Se borran tu nombre y todos tus puntajes. No se pueden recuperar.', "Your name and all your scores are deleted. They can't be recovered.") + '</p>' +
+      (WR.msg ? '<p class="err">' + wrEsc(WR.msg) + '</p>' : '') +
+      '<div class="foot"><button data-k="erase" class="go">' + t('Borrar', 'Delete') + '</button><button data-k="back" class="lite">' + t('Volver', 'Back') + '</button></div>';
   } else {
     const join = WR.view === 'join';
     h += '<form data-k="f"><p class="head">' + (join ? t('Tu nombre en la tabla mundial', 'Your name on the world table') : t('Cambiar tu nombre', 'Change your name')) + '</p>' +
@@ -226,7 +228,8 @@ function wrRender(focus) {
       '<p class="small">' + (join ? t('Solo tu nombre, sin cuenta ni correo. Este aparato lo recuerda para tus siguientes récords.', 'Just your name, no account or email. This device remembers it for your next records.')
         : t('Tus récords se quedan; solo cambia el nombre que se ve.', 'Your records stay; only the name shown changes.')) + '</p>' +
       (WR.msg ? '<p class="err">' + wrEsc(WR.msg) + '</p>' : '') +
-      '<div class="foot"><button type="submit" data-k="ok" class="go">' + t('Guardar', 'Save') + '</button><button type="button" data-k="back" class="lite">' + t('Volver', 'Back') + '</button></div></form>';
+      '<div class="foot"><button type="submit" data-k="ok" class="go">' + t('Guardar', 'Save') + '</button><button type="button" data-k="back" class="lite">' + t('Volver', 'Back') + '</button></div>' +
+      (join ? '<button type="button" data-k="privacy" class="link">' + t('Privacidad', 'Privacy') + '</button>' : '') + '</form>';
   }
   const vals = {};
   el.querySelectorAll('input').forEach(i => { vals[i.dataset.k] = i.value; });
@@ -242,7 +245,9 @@ function wrWire(el) {
     const k = b.dataset.k;
     if (k === 'x') wrClose();
     else if (k.startsWith('t-')) { WR.tab = k.slice(2); sfx('ui_change'); wrRender(); }
-    else if (k === 'join' || k === 'rename') { sfx('ui_open'); wrView(k); }
+    else if (k === 'join' || k === 'rename' || k === 'forget') { sfx('ui_open'); wrView(k); }
+    else if (k === 'erase') wrErase(b);
+    else if (k === 'privacy') privacyOpen();
     else if (k === 'back') { sfx('ui_back'); wrView('list'); }
     else if (k === 'local') { wrClose(); if (WR_MODES.includes(WR.tab) && WR.tab !== mode && !twoP()) setMode(WR.tab); openScr('records'); }
     if (b.type !== 'submit') e.preventDefault();
@@ -253,6 +258,17 @@ function wrWire(el) {
   if (form) form.addEventListener('submit', e => { e.preventDefault(); wrSign(); });
   const nick = el.querySelector('[data-k="nick"]');
   if (nick) nick.addEventListener('input', () => { const v = nick.value.toUpperCase().replace(/[^A-Z0-9ÑÁÉÍÓÚÜ]/g, '').slice(0, 12); if (v !== nick.value) nick.value = v; });
+}
+// the name, the records and this device's token leave the server; the scores kept on the device stay
+async function wrErase(b) {
+  if (WR.busy) return;
+  WR.busy = true; b.disabled = true; b.textContent = t('Un momento…', 'One moment…');
+  let j = null; try { j = await wrCall('ac_forget', { p_token: WR.me.token }); } catch (e) { /* no connection */ }
+  WR.busy = false;
+  if (!j || !j.ok && j.err !== 'auth') { WR.msg = wrErr('net'); wrRender(); return; }   // 'auth': the server no longer knows this device, so there is nothing left there
+  WR.me = { nick: '', token: '', pend: [] }; WR.last = null; WR.boards = {}; wrSave();
+  sfx('ui_ok'); showBanner(t('TUS DATOS SE BORRARON', 'YOUR DATA WAS DELETED'), 2.4, '#ffd34a');
+  wrView('list');
 }
 async function wrSign() {
   if (WR.busy || !WR.el) return;

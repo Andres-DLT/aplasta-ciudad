@@ -5,7 +5,7 @@
 // What to keep comes from index.html itself (every script and file it names) plus the list below, so a new file
 // in the game is kept without touching this one. CACHE only needs a new name to throw the old copy away.
 const CACHE = 'aplasta-ciudad-v33';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'c/', 'fonts/PatrickHand-Regular.ttf', 'fonts/PermanentMarker-Regular.ttf',
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'privacidad.html', 'c/', 'fonts/PatrickHand-Regular.ttf', 'fonts/PermanentMarker-Regular.ttf',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 // the local files a page names: <script src>, <link href>, and the ones it loads by name

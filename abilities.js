@@ -173,3 +173,8 @@ function iceStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
   streetCone(test, dt);
   if (typeof vsCone === 'function') vsCone(m, test, dt, 'ice');
 }
+
+function spLight(K) { // the colour the special lights the street with
+  if (K.glowRgb) return K.glowRgb;
+  return K.special === 'fire' || K.special === 'lava' ? [1.6, 0.78, 0.25] : K.beam.map(v => v * 1.4);
+}

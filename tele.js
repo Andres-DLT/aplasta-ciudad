@@ -4,13 +4,13 @@
 // (J1 and J2); a third waits its turn. The TV runs the game as it does with controllers: each phone is one more pad
 // in PADS (pads.js), holding and pressing the same keys a keyboard does. The phone shows a remote in the menus (arrows,
 // OK, back) and a stick with four buttons in play; the TV tells it which, and buzzes it on the heavy hits.
-// The connection is sala.js: public MQTT brokers to meet, then a direct WebRTC channel to each phone.
+// The connection is sala.js: the game's server to meet, then a direct WebRTC channel to each phone.
 
 const TV = { on: false, S: null, code: '', phones: new Map(), prev: null, mode1: '', stT: 0, askT: -9, qr: null, qrUrl: '', seenT: 0, lastN: 0 };
 const TV_HOLD = 15;   // seconds a phone that dropped keeps its place, to come back to it
 
 function teleUrl() { return siteDir() + 'c/'; }
-function teleLink() { return teleUrl() + '?s=' + TV.code + (NET_Q.get('broker') ? '&broker=' + encodeURIComponent(NET_Q.get('broker')) : ''); }
+function teleLink() { return teleUrl() + '?s=' + TV.code + serverTest(); }
 function teleOpen() {
   if (TV.on) return;
   if (NET.on) netLeave(true);

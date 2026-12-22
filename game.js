@@ -820,7 +820,7 @@ function renderWorld(showMonster) {
   // the lights of this drawing: the breath (at the mouth and down the flame), burning wrecks, then fx.js's own
   const given = [];
   if (showMonster && M.breathing && !M.charging) {   // the special lights the street in its own colour
-    const p = M.mouth, d = M.fdir, r = tune.breathRange * 0.5, sp = MK().special, c = modsLight(MK());
+    const p = M.mouth, d = M.fdir, r = tune.breathRange * 0.5, sp = MK().special, c = spLight(MK());
     given.push([p[0], p[1], p[2], 15, c[0] * 0.95, c[1], c[2]], [p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r, 22, c[0], c[1] * 0.95, c[2] * 0.9]);
   }
   armyLights(given); bossLights(given);

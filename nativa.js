@@ -8,6 +8,9 @@ const SITE = 'https://andres-dlt.github.io/aplasta-ciudad/';
 function siteHere() { return APP ? SITE : location.origin + location.pathname; }
 function siteDir() { return APP ? SITE : location.origin + location.pathname.replace(/[^/]*$/, ''); }
 
+// what the game keeps and how to delete it: a page of its own (the stores ask for its address too)
+function privacyOpen() { location.href = 'privacidad.html'; }
+
 function appShare(o) { return Capacitor.Plugins.Share.share(o).catch(() => { /* closed without sharing */ }); }
 // a picture or a clip: it goes to the app's temporary folder first, because the share sheet takes files, not data
 async function appShareFile(blob, name, text) {
@@ -24,6 +27,6 @@ function appBack() {
   hit.add('Escape');
 }
 if (APP) addEventListener('load', () => {
-  const control = typeof scene === 'undefined';   // c/: the phone as a controller
+  const control = typeof scene === 'undefined';   // c/ (the phone as a controller) and privacidad.html
   Capacitor.Plugins.App.addListener('backButton', control ? () => location.replace('../index.html') : appBack);
 });

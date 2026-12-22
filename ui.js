@@ -158,6 +158,7 @@ const DICO = {
   card: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M13 9h5M13 12h5M13 15h3"/><rect x="5.5" y="8" width="5" height="6" rx=".5"/>',
   slow: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/>',
 };
 const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
@@ -268,7 +269,7 @@ function setHtml() {
   h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Menos temblor', 'Less shake') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
   h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('En derrumbes grandes', 'On big collapses') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
-  h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
+  if (PARODY_ORDER.length) h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
   if (typeof isStandalone === 'function' && !isStandalone()) {
     if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
     else if (isIOS()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b><small>' + t('Cómo hacerlo en iPhone', 'How to on iPhone') + '</small></div><span class="end">›</span>', () => openScr('home'));
@@ -280,6 +281,7 @@ function setHtml() {
     if (twoP()) setMode('time');
     UI.from = []; UI.scr = 'main'; UI.pick = null; startPlay();
   });
+  h += btn('row', dico('lock') + '<div><b>' + t('Privacidad', 'Privacy') + '</b></div><span class="end">›</span>', privacyOpen);   // nativa.js
   if (campProgress()) {
     const asking = uiT - UI.askT < 3;
     h += btn('row', dico('book') + '<div><b>' + (asking ? t('¿Seguro? Toca otra vez', 'Sure? Tap again') : t('Campaña de cero', 'Restart campaign')) + '</b><small>' + t('Borra el avance: nivel ', 'Erases progress: level ') + (camp.lvl + 1) + '</small></div>', () => {

@@ -48,7 +48,7 @@ Los modos:
 - **Celular como control:** la tele es la pantalla y cada celular es un control, sin comprar controles. En la tele (o en la computadora conectada a ella, o en un iPhone duplicado con AirPlay) abre el juego, entra a CON AMIGOS y CELULAR COMO CONTROL: aparece un código QR y un código de 5 letras. Cada quien escanea el QR con la cámara de su celular, o abre `andres-dlt.github.io/aplasta-ciudad/c` y escribe el código. El primero es J1 y el segundo J2; con uno se juegan los modos de un jugador y con dos, 2 Jugadores o VS. Un tercero espera turno y entra solo cuando hay lugar. En los menús el celular es un control remoto (flechas, OK y Atrás) y en la partida tiene una palanca, GOLPE, PISOTÓN, el especial de tu monstruo, RAYO (brilla cuando está listo) y PAUSA; deslizar el dedo en el espacio libre gira la cámara, y el celular vibra con los golpes (en Android). Si un celular se desconecta, la partida se pausa y su lugar lo espera. Para abrir la tele directo en este modo: `?tele=1`.
 - **Sala en línea:** dos jugadores, cada uno en su teléfono (o computadora). Uno elige CON AMIGOS, SALA EN LÍNEA y CREAR SALA, y comparte el link (o el código de 5 letras); el otro abre el link, o entra con UNIRME CON CÓDIGO. Juegan juntos contra la ciudad o en VS, cada quien con su monstruo y su cámara.
 
-Cómo funciona el modo en línea, sin servidor propio: los dos navegadores se encuentran a través de dos brokers MQTT públicos y gratuitos (HiveMQ y EMQX, por WebSocket seguro; se usan los dos a la vez por si uno falla) y desde ahí abren una conexión directa WebRTC entre ellos. Si la red no deja abrir la conexión directa, el juego sigue pasando por los brokers, un poco más lento. Cada teléfono corre el juego completo con las teclas de los dos jugadores, paso a paso: un paso solo avanza cuando llegaron las teclas de ambos, y las matemáticas que el navegador puede redondear distinto (seno, coseno, exponencial) se cambian durante el paso por unas exactas (`detmath.js`), para que el iPhone y el Android calculen lo mismo bit por bit. Cada dos segundos los dos comparan una huella del juego. Lo que se manda por los brokers (las teclas y el código de la sala) es visible para quien escuche ese tema; no se manda nada personal.
+Cómo funciona el modo en línea: los dos teléfonos se encuentran en el servidor del juego (un canal de Supabase Realtime con el código de la sala, en el mismo proyecto de los récords; no guarda nada) y desde ahí abren una conexión directa WebRTC entre ellos. Si la red no deja abrir la conexión directa, la partida sigue pasando por el servidor, un poco más lento. Si el servidor no responde, la sala se abre por dos brokers MQTT públicos de reserva (HiveMQ y EMQX). Los dos juegos tienen que ser de la misma versión (`NET_V`): si no, cada quien lee quién tiene que actualizar. Cada teléfono corre el juego completo con las teclas de los dos jugadores, paso a paso: un paso solo avanza cuando llegaron las teclas de ambos, y las matemáticas que el navegador puede redondear distinto (seno, coseno, exponencial) se cambian durante el paso por unas exactas (`detmath.js`), para que el iPhone y el Android calculen lo mismo bit por bit. Cada dos segundos los dos comparan una huella del juego. Lo que se manda por los brokers (las teclas y el código de la sala) es visible para quien escuche ese tema; no se manda nada personal.
 
 AirPlay y el cable HDMI solo deciden en qué pantalla se ve el juego; quién lo controla se elige en CON AMIGOS. Para jugar solo en la tele basta con duplicar el teléfono. Para jugar de dos, la pantalla que se duplica muestra el código y otros dos celulares son los controles. Cada cámara sigue sola a su monstruo, y una luz de color sobre cada monstruo ayuda a encontrar al otro.
 
@@ -112,8 +112,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **Simulación de paso fijo** de 1/60 s con un generador pseudoaleatorio con semilla: con las mismas entradas, la partida se repite igual. El número de la ciudad es esa semilla y también reordena las manzanas.
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
 - **Para jugar por primera vez:** al empezar una partida sale un consejo a la vez (caminar y golpe; pisotón y especial; el rayo y la pausa), no todas las teclas juntas. Después de tres partidas solo queda el primero unos segundos.
-- **Celular como control** (`tele.js`, `sala.js`, `c/`): la tele y los celulares se encuentran por los mismos brokers públicos del modo en línea y abren una conexión WebRTC directa con cada celular (si no se puede, siguen por los brokers). La tele corre el juego como siempre y cada celular es un control más: manda qué botones tiene apretados y los toques rápidos, y la tele le dice qué pantalla mostrar (remoto o control), con qué monstruo juega y cuándo vibrar. El código QR lo dibuja `vendor/qrcode.js` (qrcode-generator de Kazuhiko Arase, MIT).
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?broker=` cambia los brokers (para probar con uno local), `?p2p=0` juega solo por los brokers, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión. Tele: `?tele=1` abre la tele, `?code=` fija su código (pruebas) y `c/?s=` entra con un código.
+- **Celular como control** (`tele.js`, `sala.js`, `c/`): la tele y los celulares se encuentran en el mismo servidor del modo en línea y abren una conexión WebRTC directa con cada celular (si no se puede, siguen por el servidor). La tele corre el juego como siempre y cada celular es un control más: manda qué botones tiene apretados y los toques rápidos, y la tele le dice qué pantalla mostrar (remoto o control), con qué monstruo juega y cuándo vibrar. El código QR lo dibuja `vendor/qrcode.js` (qrcode-generator de Kazuhiko Arase, MIT).
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?rt=` y `?broker=` cambian el servidor de salas y los de reserva (para probar con unos locales), `?p2p=0` juega solo por el servidor, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión. Tele: `?tele=1` abre la tele, `?code=` fija su código (pruebas) y `c/?s=` entra con un código.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -137,7 +137,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |
 | `net.js` | el modo en línea: salas, conexión entre los dos navegadores y el juego paso a paso |
 | `tele.js` | el celular como control: la sala de la tele, su código QR y cada celular como un control |
-| `sala.js` | la conexión de una tele con varios celulares (brokers públicos y WebRTC) |
+| `sala.js` | la conexión de una tele con varios celulares |
+| `servidor.js` | por dónde se encuentran los teléfonos: el servidor del juego y los de reserva |
 | `c/index.html` | el control en el celular: remoto en los menús, palanca y botones en la partida |
 | `detmath.js` | seno, coseno, exponencial y demás, exactos en cualquier navegador, para el modo en línea |
 | `menu.js` | los menús: título, listas de modos y monstruos, ajustes, pausa y fin de ronda, con teclado, control, mouse y tacto |
@@ -156,6 +157,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `supabase/records.sql` | la base de datos de los récords mundiales y las revisiones del servidor |
 | `config.js` | valores de ajuste |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalación y juego sin internet: guarda todo lo que nombra `index.html`, y con conexión siempre pregunta primero al servidor |
+| `privacidad.html` | qué se guarda, dónde y cómo borrarlo, en español e inglés; se abre desde Ajustes |
 | `nativa.js`, `app/` | la app de iPhone y Android (Capacitor): `nativa.js` es lo que cambia dentro de la app; `app/` son los proyectos de Xcode y Android Studio |
 | `instalar.js` | la pantalla para instalar el juego, si ya se juega sin internet, y el aviso de los modos que necesitan conexión |
 | `tutorial.js` | el primer minuto guiado |
@@ -165,7 +167,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 
 ## Récords mundiales (Supabase)
 
-La tabla vive en un proyecto gratuito de [Supabase](https://supabase.com). El juego solo conoce la dirección del proyecto y su clave pública (`WR_CFG` en `records.js`), que están hechas para ir en una página pública: las tablas no se pueden leer ni escribir directo, solo a través de cuatro funciones del servidor (`ac_register`, `ac_rename`, `ac_submit`, `ac_board`) que revisan cada nombre y cada partida antes de guardarla:
+La tabla vive en un proyecto gratuito de [Supabase](https://supabase.com). El juego solo conoce la dirección del proyecto y su clave pública (`SERVER` en `servidor.js`), que están hechas para ir en una página pública: las tablas no se pueden leer ni escribir directo, solo a través de cinco funciones del servidor (`ac_register`, `ac_rename`, `ac_submit`, `ac_board` y `ac_forget`, que borra al jugador que lo pide) que revisan cada nombre y cada partida antes de guardarla:
 
 - nombre de 3 a 12 letras o números, sin groserías ni insultos (también escritos con números o letras repetidas);
 - cada aparato guarda un token que la tabla solo conoce como hash;
@@ -173,7 +175,7 @@ La tabla vive en un proyecto gratuito de [Supabase](https://supabase.com). El ju
 - duración posible para el modo y un puntaje que una partida de esa duración y con ese porcentaje de ciudad destruida puede dar;
 - límites de envío por jugador y por conexión, y de nombres nuevos por conexión.
 
-Para montarla en otro proyecto: pega `supabase/records.sql` en el SQL Editor y ejecútalo (se puede volver a ejecutar sin perder datos), y pon la Project URL y la Publishable key en `WR_CFG`. Sin esos dos valores el juego funciona igual, sin la tabla. Los proyectos gratuitos se pausan tras una semana sin uso; se reactivan desde el panel de Supabase.
+Para montarla en otro proyecto: pega `supabase/records.sql` en el SQL Editor y ejecútalo (se puede volver a ejecutar sin perder datos), y pon la Project URL y la Publishable key en `SERVER`. Sin esos dos valores el juego funciona igual, sin la tabla. Los proyectos gratuitos se pausan tras una semana sin uso; se reactivan desde el panel de Supabase.
 
 ## Ejecutarlo en local
 
@@ -189,7 +191,9 @@ npm run ios       # abre el proyecto en Xcode
 npm run android   # abre el proyecto en Android Studio
 ```
 
-En la rama `app-movil`, GitHub arma un `.apk` de prueba con cada cambio: Actions › App de Android › `aplasta-ciudad-android`.
+En la rama `app-movil`, GitHub arma las dos apps con cada cambio, las corre en simuladores de Android y de iPhone con toques de verdad (`pruebas/app-android.js`, `pruebas/app-iphone.js`) y deja un `.apk` de prueba en Actions › App › `aplasta-ciudad-android`.
+
+La app no lleva los personajes de parodia: `copiar.js` pone `app/sin-mods.js` en lugar de `mods.js`.
 
 ## Licencia
 
