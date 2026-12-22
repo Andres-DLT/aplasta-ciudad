@@ -8,9 +8,6 @@ on:
     branches: [app-movil]
 permissions:
   contents: read
-concurrency:
-  group: app-${{ github.ref }}
-  cancel-in-progress: true
 env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:
@@ -38,7 +35,9 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpulse0 libnss3 libxcursor1 > /dev/null   # what the emulator asks for
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           IMG="system-images;android-36;google_apis;x86_64"
           yes 2>/dev/null | timeout 600 sdkmanager --install emulator platform-tools "$IMG" > "$RUNNER_TEMP/sdk.log" 2>&1 || tail -20 "$RUNNER_TEMP/sdk.log"
           df -h / | tail -1; ls "$ANDROID_HOME/system-images/android-36/google_apis"
