@@ -156,6 +156,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `supabase/records.sql` | la base de datos de los récords mundiales y las revisiones del servidor |
 | `config.js` | valores de ajuste |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalación y juego sin internet: guarda todo lo que nombra `index.html`, y con conexión siempre pregunta primero al servidor |
+| `nativa.js`, `app/` | la app de iPhone y Android (Capacitor): `nativa.js` es lo que cambia dentro de la app; `app/` son los proyectos de Xcode y Android Studio |
 | `instalar.js` | la pantalla para instalar el juego, si ya se juega sin internet, y el aviso de los modos que necesitan conexión |
 | `tutorial.js` | el primer minuto guiado |
 | `postales.js` | las postales de los monumentos y sus logros |
@@ -177,6 +178,18 @@ Para montarla en otro proyecto: pega `supabase/records.sql` en el SQL Editor y e
 ## Ejecutarlo en local
 
 No necesita instalación ni servidor: abre `index.html` en un navegador con WebGL. El juego sin internet y la instalación solo funcionan servidos por HTTPS o desde `localhost`.
+
+## App de iPhone y Android
+
+El mismo juego dentro de [Capacitor](https://capacitorjs.com). `app/copiar.js` copia los archivos del juego a la app, así que después de cada cambio hay que correr `npm run sync` otra vez. Hace falta Node 24.
+
+```
+cd app && npm install
+npm run ios       # abre el proyecto en Xcode
+npm run android   # abre el proyecto en Android Studio
+```
+
+En la rama `app-movil`, GitHub arma un `.apk` de prueba con cada cambio: Actions › App de Android › `aplasta-ciudad-android`.
 
 ## Licencia
 

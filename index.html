@@ -95,6 +95,7 @@
 </head>
 <body class="booting">
 <div id="stage"><canvas id="game"></canvas><canvas id="hud"></canvas></div>
+<script src="nativa.js"></script>
 <script src="vendor/three.js"></script>
 <script src="detmath.js"></script>
 <script src="config.js"></script>
@@ -469,7 +470,7 @@ window.game = {
 };
 
 // ---- Offline: a service worker keeps a copy of every file, so the game installs and plays with no connection ----
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !MANUAL) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !MANUAL && !APP) {   // the app already carries every file
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* this page can't install one: it still plays online */ }); });
 }
 

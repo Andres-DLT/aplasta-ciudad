@@ -117,7 +117,7 @@ function installGame() {
 }
 
 // ---- full screen: the browser's own where it has one; on an iPhone, the game opened from the home screen ----------------
-function isStandalone() { return navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)); }
+function isStandalone() { return APP || navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)); }
 function canFullscreen() { const d = document.documentElement; return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(d.requestFullscreen || d.webkitRequestFullscreen); }
 function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 function isIOS() { return /iP(hone|od|ad)/.test(navigator.platform || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }

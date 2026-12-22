@@ -9,7 +9,7 @@
 const TV = { on: false, S: null, code: '', phones: new Map(), prev: null, mode1: '', stT: 0, askT: -9, qr: null, qrUrl: '', seenT: 0, lastN: 0 };
 const TV_HOLD = 15;   // seconds a phone that dropped keeps its place, to come back to it
 
-function teleUrl() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'c/'; }
+function teleUrl() { return siteDir() + 'c/'; }
 function teleLink() { return teleUrl() + '?s=' + TV.code + (NET_Q.get('broker') ? '&broker=' + encodeURIComponent(NET_Q.get('broker')) : ''); }
 function teleOpen() {
   if (TV.on) return;
@@ -148,7 +148,7 @@ function teleItems(L, row, y) {
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'J' + (i + 1), MON[PL.kinds[i]].tag, () => cyclePlayer(i, 1), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => cycleMonster(1), d => cycleMonster(d));
   const asking = uiT - TV.askT < 3;   // two presses: a phone's OK by mistake doesn't close the room on everyone
-  if (!n && document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'UNIRME CON CÓDIGO', '', () => { location.href = 'c/'; }, null, { more: true });   // this phone is the controller: another screen shows the code
+  if (!n && document.body.classList.contains('touch')) y = row(L, y, 'ctl', 'UNIRME CON CÓDIGO', '', () => { location.href = APP ? 'c/index.html' : 'c/'; }, null, { more: true });   // this phone is the controller: another screen shows the code
   y = row(L, y + 4, 'leave', !n ? 'VOLVER' : asking ? '¿SEGURO? OTRA VEZ' : 'SALIR DE MODO TELE', '', () => {
     if (!n || uiT - TV.askT < 3) { TV.askT = -9; teleClose(); goBack(); } else { TV.askT = uiT; sfx('ui_ok'); }
   }, null, { warn: !!n && asking });

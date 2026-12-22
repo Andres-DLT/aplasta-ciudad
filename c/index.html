@@ -36,7 +36,7 @@
   /* a message in the middle: looking for the TV, the TV is full, it closed */
   #s-msg { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 12px; }
   #s-msg .big { font-size: 28px; }
-  #s-msg button { min-height: 54px; padding: 0 22px; }
+  #s-msg button, #code-back { min-height: 54px; padding: 0 22px; }
   /* the bar on top of the remote and the controller */
   .bar { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
   .who { font: 30px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--p); }
@@ -76,6 +76,7 @@
   <p>Tu celular será el control.<br><span class="soft">Escribe el código que sale en la tele.</span></p>
   <form id="codeform"><input id="code" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" aria-label="Código de la tele"><button class="main" type="submit">Entrar</button></form>
   <p class="soft" style="font-size:16px">En la tele: abre el juego, toca <b>Con amigos</b> y luego <b>Celular como control</b>.</p>
+  <button id="code-back" hidden>Volver al juego</button>
 </div>
 <div class="scr" id="s-msg" hidden>
   <h1 id="msg-h">Buscando la tele…</h1>
@@ -95,6 +96,7 @@
   <div id="stickzone"><div id="stick"><div id="knob"></div></div></div>
   <div id="acts"><button data-k="KeyK" id="spb">Fuego</button><button data-k="KeyL" id="rayb">Rayo</button><button data-k="Space">Pisotón</button><button data-k="KeyJ">Golpe</button></div>
 </div>
+<script src="../nativa.js"></script>
 <script src="../nozoom.js"></script>
 <script src="../net.js"></script>
 <script src="../sala.js"></script>
@@ -108,7 +110,7 @@ if (EN) {
   document.documentElement.lang = 'en';
   const set = (sel, html) => { const n = document.querySelector(sel); if (n) n.innerHTML = html; };
   set('#s-code p', 'Your phone will be the controller.<br><span class="soft">Type the code shown on the TV.</span>');
-  set('#codeform button', 'Join'); set('#s-code p.soft', 'On the TV: open the game, tap <b>With friends</b>, then <b>Phone as controller</b>.');
+  set('#code-back', 'Back to the game'); set('#codeform button', 'Join'); set('#s-code p.soft', 'On the TV: open the game, tap <b>With friends</b>, then <b>Phone as controller</b>.');
   set('#msg-b', 'Change code'); set('#s-menu .tip', 'Move around the TV with the arrows and <b>OK</b>.'); set('#okb [data-k=Escape]', 'Back');
   set('#s-play [data-k=KeyP]', 'Pause'); set('#ptip', 'Left: walk · Swipe on the free space to turn the camera');
   set('#rayb', 'Beam'); set('#acts [data-k=Space]', 'Stomp'); set('#acts [data-k=KeyJ]', 'Punch');
@@ -235,6 +237,11 @@ addEventListener('pagehide', () => { if (C.S) C.S.close(); });
 
 // ---- the start: the code from the QR's link, or typed ------------------------------------------------------------------------
 function askCode() { if (C.S) C.S.close(); C.S = null; C.ui = 'code'; show('s-code'); setTimeout(() => $('#code').focus(), 50); }
+// opened from the app or from its icon there is no browser to go back with
+if (APP || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) {
+  $('#code-back').hidden = false;
+  $('#code-back').addEventListener('click', () => location.replace('../index.html'));
+}
 $('#codeform').addEventListener('submit', e => { e.preventDefault(); const c = codeOf($('#code').value); if (!c) { $('#code').value = ''; $('#code').placeholder = '5 letras'; return; } $('#code').blur(); join(c); awake(); });
 $('#msg-b').addEventListener('click', askCode);
 const first = codeOf('?S=' + (Q.get('s') || ''));

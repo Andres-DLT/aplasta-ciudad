@@ -175,6 +175,7 @@ function shareFile(kind) {
   const blob = kind === 'clip' ? SHARE.clip : SHARE.img; if (!blob) return;
   const ext = kind === 'clip' ? (SHARE.clipType.indexOf('mp4') >= 0 ? 'mp4' : 'webm') : 'jpg';
   const name = 'aplasta-ciudad.' + ext;
+  if (APP) { appShareFile(blob, name, shareText()).catch(() => { SHARE.err = t('No se pudo compartir.', "Couldn't share it."); shareRender(); }); return; }
   let file = null;
   try { file = new File([blob], name, { type: blob.type || (ext === 'jpg' ? 'image/jpeg' : 'video/' + ext) }); } catch (e) { file = null; }
   if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -188,6 +189,7 @@ function shareSave(blob, name) {
   SHARE.msg = t('Listo: se guardó en tus descargas.', 'Done: saved to your downloads.'); shareRender();
 }
 function canShareFiles(type) {
+  if (APP) return true;
   try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.' + (type === 'image/jpeg' ? 'jpg' : 'mp4'), { type })] })); } catch (e) { return false; }
 }
 
@@ -248,7 +250,7 @@ function shareRender(focus) {
     h += '<button data-k="clip"' + (ready ? '' : ' disabled') + '>' + (ready ? (sClip ? t('Compartir clip', 'Share clip') : t('Descargar clip', 'Download clip')) : t('Grabando clip ', 'Recording clip ') + '<small>' + Math.max(0, Math.round(SHARE.prog * 100)) + '%</small>') + '</button>';
   }
   h += '</div>';
-  if (sImg && SHARE.img) h += '<div class="dl"><button class="link" data-k="dimg">' + t('Descargar imagen', 'Download picture') + '</button>' + (SHARE.clip && sClip ? '<button class="link" data-k="dclip">' + t('Descargar clip', 'Download clip') + '</button>' : '') + '</div>';
+  if (sImg && SHARE.img && !APP) h += '<div class="dl"><button class="link" data-k="dimg">' + t('Descargar imagen', 'Download picture') + '</button>' + (SHARE.clip && sClip ? '<button class="link" data-k="dclip">' + t('Descargar clip', 'Download clip') + '</button>' : '') + '</div>';
   if (SHARE.err) h += '<p class="note">' + SHARE.err + '</p>';
   if (SHARE.msg) h += '<p class="mine">' + SHARE.msg + '</p>';
   h += '</div>';

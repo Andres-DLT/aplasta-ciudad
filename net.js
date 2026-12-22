@@ -401,9 +401,10 @@ function netToLobby() {
 }
 function netResume() { scene = 'play'; netSend({ t: 'pause', on: false }, 'ctl'); }
 function netAgain() { if (NET.role === 'host') netStartGame(); else { netSend({ t: 'again' }, 'ctl'); showBanner('ESPERANDO A J1', 1.6, '#6ae8ff'); } }
-function netLink() { return location.origin + location.pathname + '?sala=' + NET.code; }
+function netLink() { return siteHere() + '?sala=' + NET.code; }
 function netShare() {
   const url = netLink(), text = 'Juega conmigo en Aplasta Ciudad. Sala ' + NET.code;
+  if (APP) { appShare({ title: 'Aplasta Ciudad', text, url }); return; }
   if (navigator.share) { navigator.share({ title: 'Aplasta Ciudad', text, url }).catch(() => {}); return; }
   const done = () => showBanner('LINK COPIADO: MÁNDASELO A TU AMIGO', 2.2, '#58e05a');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => showBanner('EL CÓDIGO ES ' + NET.code, 2.6, '#ffd34a'));
