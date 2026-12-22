@@ -5,7 +5,7 @@
 const { execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), http = require('http'), path = require('path');
 const PKG = 'com.andresdlt.aplastaciudad', TOPE = 60000 * (Number(process.env.TOPE) || 60);
 const T0 = Date.now(), dice = s => console.log('        [' + Math.round((Date.now() - T0) / 1000) + ' s, carga ' + os.loadavg()[0].toFixed(1) + '] ' + s);
-const sim = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 400000 }).trim();
+const sim = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 400000, stdio: ['ignore', 'pipe', a[0] === 'io' ? 'ignore' : 'inherit'] }).trim();
 
 // el iPhone 17 del sistema más nuevo. Encenderlo por primera vez tarda, así que se hace antes de armar la app: node app-iphone.js encender
 function elegir() {
@@ -33,17 +33,19 @@ async function pide(fn, a, ms = 60000) {
 // ---- el dedo
 let S = '', off = { x: 0, y: 0 }, modo = 'app';
 function wda(method, url, body, ms = 120000) {
+  const data = body === undefined ? '' : JSON.stringify(body);
   return new Promise((ok, no) => {
-    const q = http.request('http://127.0.0.1:8100' + url, { method, headers: { 'content-type': 'application/json' }, timeout: ms }, r => { let t = ''; r.setEncoding('utf8'); r.on('data', d => { t += d; }); r.on('end', () => { let j; try { j = JSON.parse(t); } catch (e) { no(new Error('WDA contestó ' + t.slice(0, 200))); return; } if (j.value && j.value.error) no(new Error(j.value.error + ': ' + String(j.value.message).slice(0, 300))); else ok(j); }); });
-    q.on('timeout', () => q.destroy(new Error('WDA no contestó en ' + ms / 1000 + ' s'))); q.on('error', no); if (body !== undefined) q.write(JSON.stringify(body)); q.end();
+    const q = http.request('http://127.0.0.1:8100' + url, { method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) }, timeout: ms },   // con su tamaño: WDA no entiende los envíos por partes
+      r => { let t = ''; r.setEncoding('utf8'); r.on('data', d => { t += d; }); r.on('end', () => { let j; try { j = JSON.parse(t); } catch (e) { no(new Error('WDA contestó ' + t.slice(0, 200))); return; } if (j.value && j.value.error) no(new Error(j.value.error + ': ' + String(j.value.message).slice(0, 300))); else ok(j); }); });
+    q.on('timeout', () => q.destroy(new Error('WDA no contestó en ' + ms / 1000 + ' s'))); q.on('error', no); q.end(data);
   });
 }
 const cmd = async (m, u, b, ms) => { if (!S) throw new Error('sin WDA no hay toques'); return (await wda(m, '/session/' + S + u, b, ms)).value; };
 async function enciendeDedo(ruta) {
   const id = execFileSync('plutil', ['-extract', 'CFBundleIdentifier', 'raw', path.join(ruta, 'Info.plist')], { encoding: 'utf8' }).trim(); sim('install', udid, ruta);
-  for (let k = 0; k < 3; k++) {
+  let dicho = ''; for (let k = 0; k < 3; k++) {
     try { execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', udid, id], { encoding: 'utf8', timeout: 300000, env: Object.assign({}, process.env, { SIMCTL_CHILD_USE_PORT: '8100', SIMCTL_CHILD_WDA_PRODUCT_BUNDLE_IDENTIFIER: id }) }); } catch (e) { dice('WDA no arranca: ' + String(e.message).slice(0, 200)); }
-    for (const t0 = Date.now(); Date.now() - t0 < 240000;) { try { await wda('GET', '/status', undefined, 20000); const v = await wda('POST', '/session', { capabilities: { alwaysMatch: { shouldWaitForQuiescence: false } } }, 240000); S = v.sessionId || v.value.sessionId; await cmd('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 25 } }).catch(e => dice('ajustes de WDA: ' + e.message)); dice('WDA listo'); return true; } catch (e) { if (!/ECONNREFUSED|ECONNRESET|socket/.test(String(e))) dice('WDA: ' + e.message); await wait(3000); } }
+    for (const t0 = Date.now(); Date.now() - t0 < 240000;) { try { await wda('GET', '/status', undefined, 20000); const v = await wda('POST', '/session', { capabilities: { alwaysMatch: { shouldWaitForQuiescence: false } } }, 240000); S = v.sessionId || v.value.sessionId; await cmd('POST', '/appium/settings', { settings: { waitForIdleTimeout: 0, animationCoolOffTimeout: 0, snapshotMaxDepth: 25 } }).catch(e => dice('ajustes de WDA: ' + e.message)); dice('WDA listo'); return true; } catch (e) { if (!/ECONNREFUSED|ECONNRESET|socket/.test(String(e)) && e.message !== dicho) dice('WDA: ' + (dicho = e.message)); await wait(3000); } }
   } return false;
 }
 const dedo = pasos => cmd('POST', '/actions', { actions: [{ type: 'pointer', id: 'dedo', parameters: { pointerType: 'touch' }, actions: pasos }] }), a0 = { button: 0 };
@@ -60,7 +62,7 @@ const T = {
   cap: s => { sim('io', udid, 'screenshot', '/tmp/s.png'); return foto((T.p === 'APP' ? 'iphone-' : 'safari-') + s, fs.readFileSync('/tmp/s.png')); },
   async girar(ac) { await cmd('POST', '/orientation', { orientation: ac ? 'LANDSCAPE' : 'PORTRAIT' }); await wait(1500); },
   async abrir() { pag = null; sim('launch', udid, PKG); if (!(await listo(T, 180000))) throw new Error('el juego no termina de abrir'); },
-  async cerrar() { if (S && modo === 'app') { await wda('POST', '/wda/homescreen').catch(() => {}); await wait(3000); } try { sim('terminate', udid, PKG); } catch (e) { /* ya estaba cerrada */ } pag = null; await wait(1200); },
+  async cerrar() { if (S && modo === 'app') { await wda('POST', '/wda/homescreen', {}).catch(e => dice('al inicio del teléfono: ' + e.message)); await wait(3000); } try { sim('terminate', udid, PKG); } catch (e) { /* ya estaba cerrada */ } pag = null; await wait(1200); },
   hoja: async () => (await cmd('POST', '/elements', { using: 'predicate string', value: 'name == "ActivityListView" OR name == "UIActivityContentView"' })).length > 0,
   async cerrarHoja() { const b = await cmd('POST', '/elements', { using: 'predicate string', value: 'type == "XCUIElementTypeButton" AND name IN {"Close", "Cerrar", "header.closeButton"}' }); if (b.length) await cmd('POST', '/element/' + Object.values(b[0])[0] + '/click', {}); else { const r = await cmd('GET', '/window/rect').catch(() => ({ width: 402, height: 874 })), o = off; off = { x: 0, y: 0 }; await T.deslizar(r.width / 2, r.height * 0.55, r.width / 2, r.height * 0.97, 200); off = o; } await wait(1500); },
   async antes() { if (modo !== 'app') return; const vive = await pide(() => 1, [], 15000).catch(() => 0); if (!vive) { dice('la app no contesta: se abre otra vez'); await T.cerrar(); await T.abrir(); await ligero(T); } },
@@ -74,7 +76,7 @@ setTimeout(async () => { dice('se acabó el tiempo'); await T.cap('al-final').ca
   execFileSync('plutil', ['-replace', 'NSAppTransportSecurity', '-json', '{"NSAllowsArbitraryLoads":true}', path.join(app, 'Info.plist')]);   // solo en esta copia: para la conexión de remoto.js
   sim('install', udid, app); sim('launch', udid, PKG); const abre = await listo(T, 400000); dice(abre ? 'la app abrió' : 'la app no contesta'); await T.cap('0-abre');
   console.log(execFileSync('ps', ['-Aro', '%cpu,comm'], { encoding: 'utf8' }).split('\n').slice(0, 9).map(l => '          ' + l.trim().slice(0, 110)).join('\n'));
-  for (let i = 0; i < 40 && os.loadavg()[0] > 9; i++) await wait(6000);   // recién encendido, el teléfono ordena sus cosas y no deja trabajar
+  await wait(30000);   // recién encendido, el teléfono ordena sus cosas y no deja trabajar
   dice('a probar'); const hay = dedoApp && await enciendeDedo(dedoApp); if (!hay) dice('sin WDA: los requisitos con toques van a fallar');
   if (hay) { sim('launch', udid, PKG); await wait(3000); }
   await req('APP-1', 'La app abre sin errores y a pantalla completa', async () => {
