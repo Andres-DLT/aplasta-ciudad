@@ -9,10 +9,10 @@ const MON_KEY = 'aplasta-ciudad-monstruo';
 const MON_ORDER = ['reptil', 'cangrejo', 'golem', 'pulpo'];
 const MON = {
   reptil: {
-    name: 'REPTIL DE FUEGO', tag: 'REPTIL', line: 'EQUILIBRADO · ESCUPE FUEGO QUE PRENDE LA MADERA',
-    hp: 1, armor: 1, walk: 1, water: 1, rad: 2.6, stepShake: 1, stomp: 1,
-    punch: { kind: 'fist', reach: 1, radius: 1, dmg: 1 },
-    special: 'fire', spName: 'FUEGO', spLong: 'ALIENTO DE FUEGO', range: 1, angle: 1, cost: 1,
+    name: 'REPTIL DE FUEGO', tag: 'REPTIL', line: 'EQUILIBRADO · SU FUEGO TREPA POR LOS EDIFICIOS',
+    hp: 1.15, armor: 0.95, walk: 1, water: 1, rad: 2.6, stepShake: 1, stomp: 1,
+    punch: { kind: 'fist', reach: 1, radius: 1, dmg: 1.5 },
+    special: 'fire', spName: 'FUEGO', spLong: 'ALIENTO DE FUEGO', range: 1.1, angle: 1, cost: 1,
     mouthY: 15, mouthF: 4.4, startZ: 86, fist: [0, -3.3, 0.6],
     beam: [0.55, 0.92, 1.0], beamHex: '#8ae8ff', roar: [110, 55, 70, 'sawtooth'], hiss: 700,
     stats: [3, 3, 3],      // vida, fuerza, velocidad, out of 5, for the menu
@@ -27,9 +27,9 @@ const MON = {
     stats: [5, 3, 2],
   },
   golem: {
-    name: 'GÓLEM DE LAVA', tag: 'GÓLEM', line: 'LENTO Y PESADO · DEJA CHARCOS DE LAVA QUE QUEMAN',
-    hp: 1.35, armor: 0.85, walk: 0.72, water: 0.8, rad: 2.8, stepShake: 2.4, stomp: 1.25,
-    punch: { kind: 'fist', reach: 1.02, radius: 1.16, dmg: 1.5 },
+    name: 'GÓLEM DE LAVA', tag: 'GÓLEM', line: 'LENTO Y PESADO · SUS CHARCOS DE LAVA DERRITEN LO QUE TOCAN',
+    hp: 1.35, armor: 0.85, walk: 0.72, water: 0.8, rad: 2.8, stepShake: 2.4, stomp: 1.32,
+    punch: { kind: 'fist', reach: 1.02, radius: 1.3, dmg: 1.5 },
     special: 'lava', spName: 'LAVA', spLong: 'ESCUPIR LAVA', range: 0.85, angle: 0.85, cost: 0.9,
     mouthY: 14.6, mouthF: 3.4, startZ: 86, fist: [0, -3.6, 0.4], puddles: true,
     beam: [1.0, 0.6, 0.22], beamHex: '#ffa04a', roar: [62, 24, 41, 'sawtooth'], hiss: 380,
@@ -37,15 +37,15 @@ const MON = {
   },
   pulpo: {
     name: 'PULPO MARINO', tag: 'PULPO', line: 'LLEGA POR LA COSTA · SUS TENTÁCULOS ARRASTRAN EDIFICIOS',
-    hp: 0.9, armor: 1, walk: 1.05, water: 1.7, rad: 2.7, stepShake: 0.5, stomp: 1,
+    hp: 1.05, armor: 0.95, walk: 1.05, water: 1.7, rad: 2.7, stepShake: 0.5, stomp: 1,
     punch: { kind: 'lash', reach: 1.6, radius: 1.12, dmg: 1 },
-    special: 'drag', spName: 'TENTÁCULOS', spLong: 'TENTÁCULOS QUE ARRASTRAN', range: 0.85, angle: 1.35, cost: 0.95,
+    special: 'drag', spName: 'TENTÁCULOS', spLong: 'TENTÁCULOS QUE ARRASTRAN', range: 1.0, angle: 1.35, cost: 0.95,
     mouthY: 8.6, mouthF: 3.6, startZ: 102, fist: [0, -3.0, 0],
     beam: [0.86, 0.6, 1.0], beamHex: '#d49aff', roar: [180, 60, 95, 'triangle'], hiss: 1100,
-    stats: [2, 3, 4],
+    stats: [3, 3, 4],
   },
 };
-function savedMonster() { try { const k = localStorage.getItem(MON_KEY); return MON[k] ? k : 'reptil'; } catch (e) { return 'reptil'; } }
+function savedMonster() { try { const k = localStorage.getItem(MON_KEY); return MON[k] && monOpen(k) ? k : 'reptil'; } catch (e) { return 'reptil'; } }   // ganar.js: one still to win can't be picked
 let monKind = 'reptil';
 function MK() { return MON[monKind]; }
 function maxHp() { return tune.monsterHp * MK().hp * PERK.hp; }
@@ -327,17 +327,17 @@ Object.assign(MON, {
   ala: {
     name: 'ALA RELÁMPAGO', tag: 'ALA', line: 'RÁPIDA Y FRÁGIL · SU RAYO SALTA DE UN EDIFICIO A OTRO',
     hp: 0.8, armor: 1.1, walk: 1.25, water: 1.3, rad: 2.4, stepShake: 0.5, stomp: 0.85,
-    punch: { kind: 'wing', reach: 0.9, radius: 1.45, dmg: 1 },
+    punch: { kind: 'wing', reach: 0.9, radius: 1.36, dmg: 1 },
     special: 'shock', spName: 'DESCARGA', spLong: 'DESCARGA EN CADENA', range: 1.25, angle: 0.9, cost: 1.0,
     mouthY: 15.5, mouthF: 4.2, startZ: 86, fist: [0, -3.0, 0],
     beam: [0.75, 0.85, 1.0], beamHex: '#b8c8ff', roar: [300, 120, 640, 'sawtooth'], hiss: 4200,
-    stats: [2, 2, 5],
+    stats: [1, 4, 5],
   },
   escarabajo: {
     name: 'ESCARABAJO TITÁN', tag: 'ESCARABAJO', line: 'BLINDADO · EMBISTE Y ATRAVIESA MANZANAS ENTERAS',
     hp: 1.3, armor: 0.6, walk: 0.9, water: 0.9, rad: 3.0, stepShake: 1.2, stomp: 0.9,
     punch: { kind: 'horn', reach: 1.0, radius: 0.85, dmg: 2 },
-    special: 'charge', spName: 'EMBESTIDA', spLong: 'EMBESTIDA CON EL CUERNO', range: 1, angle: 1, cost: 1.3,
+    special: 'charge', spName: 'EMBESTIDA', spLong: 'EMBESTIDA CON EL CUERNO', range: 1, angle: 1, cost: 1.15,
     mouthY: 5.0, mouthF: 6.0, startZ: 86, fist: [0, 0, 3.6],
     beam: [0.6, 1.0, 0.5], beamHex: '#a0ff80', roar: [90, 40, 180, 'square'], hiss: 260,
     stats: [5, 4, 2],
@@ -349,7 +349,7 @@ Object.assign(MON, {
     special: 'ice', spName: 'HIELO', spLong: 'ALIENTO DE HIELO', range: 0.95, angle: 1.1, cost: 0.9,
     mouthY: 13.4, mouthF: 3.6, startZ: 86, fist: [0, -4.4, 0.6],
     beam: [0.7, 0.95, 1.0], beamHex: '#a8f0ff', roar: [70, 30, 110, 'sawtooth'], hiss: 5200,
-    stats: [4, 4, 2],
+    stats: [3, 4, 3],
   },
 });
 MON_ORDER.push('ala', 'escarabajo', 'gorila');

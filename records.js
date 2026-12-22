@@ -44,7 +44,7 @@ function wrRound(st) {
   return { mode, monster: monKind, score: Math.round(st.score), pct: Math.round(st.city * 10) / 10, secs: Math.round(st.t * 10) / 10,
     level: mode === 'campaign' ? st.level : null, city: cityNum, day: mode === 'daily' ? today() : 0 };
 }
-function wrSendable(st) { return wrOn() && PL.n === 1 && !NET.on && WR_MODES.includes(mode) && st.score > 0; }
+function wrSendable(st) { return wrOn() && camp !== RETO.camp && PL.n === 1 && !NET.on && WR_MODES.includes(mode) && st.score > 0; }
 function wrRoundEnd(st) { // game.js: a round of one player just ended (after the local records)
   WR.last = null;
   if (!wrSendable(st)) return;

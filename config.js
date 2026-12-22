@@ -48,6 +48,10 @@ window.CONFIG = {
   burnTime: { value: 5.5, min: 2, max: 15, step: 0.5 },           // seconds a wooden block burns before it falls
   spreadRadius: { value: 5.4, min: 2, max: 10, step: 0.2 },       // how far fire jumps between wooden blocks
   spreadChance: { value: 0.45, min: 0.05, max: 1, step: 0.05 },   // chance a neighbour catches, every half second
+  burnInside: { value: 2.6, min: 1, max: 12, step: 0.2 },         // seconds a brick or glass block burns from within before it falls
+  climbChance: { value: 0.46, min: 0, max: 1, step: 0.02 },       // chance it climbs to the floor above, every half second
+  brickHeat: { value: 0.4, min: 0.1, max: 3, step: 0.1 },         // seconds of the monster's fire for brick to catch
+  lavaMelt: { value: 0.5, min: 0, max: 3, step: 0.05 },           // what a pool of lava takes from a ground-floor block every 0.4 s (brick has 3)
   tankBlast: { value: 9, min: 4, max: 16, step: 0.5 },            // radius of a fuel tank blast
 
   // ---- score

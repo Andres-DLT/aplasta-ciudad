@@ -1,5 +1,6 @@
 'use strict';
-// Share the wreck: at the end of a round, COMPARTIR opens a sheet with a card (the round's biggest moment, kept by
+// Share the wreck: at the end of a round, RETAR A UN AMIGO opens a sheet that sends that round as a challenge (reto.js: a link
+// to the same city with this score to beat). With two players, or the picture alone, it is COMPARTIR: a card (the round's biggest moment, kept by
 // slowmo.js, the score, the city and the monster) and, where the browser can record one, a short clip of that moment
 // in slow motion that ends on the card. On a phone each one goes out through the phone's own share sheet (WhatsApp,
 // Messages, and the rest); where the browser can't share files, they download. The card is drawn here, in the
@@ -14,7 +15,7 @@ DICO.share = '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v7.5h14V12
 // menu.js: the button on the end screens
 function shareItem() {
   if (!renderer || NET.on) return null;
-  return ['share', t('COMPARTIR', 'SHARE'), shareOpen];
+  return ['share', retoLink() ? t('RETAR A UN AMIGO', 'CHALLENGE A FRIEND') : t('COMPARTIR', 'SHARE'), shareOpen];
 }
 function shareBusy() { if (SHARE.el && !document.body.contains(SHARE.el)) SHARE.el = null; return !!SHARE.el; }
 
@@ -31,7 +32,7 @@ function shareFacts() {
     line = shareMon(PL.kinds[0]) + ' ' + PL.round.wins[0] + ' – ' + PL.round.wins[1] + ' ' + shareMon(PL.kinds[1]);
     big = PL.round.wins[0] + ' – ' + PL.round.wins[1]; small = shareMon(PL.kinds[0]) + t(' contra ', ' vs ') + shareMon(PL.kinds[1]);
   } else {
-    head = win ? (inCamp() ? (HX.campDone ? t('¡Campaña completa!', 'Campaign complete!') : t('¡Nivel ' + (camp.lvl + 1) + ' superado!', 'Level ' + (camp.lvl + 1) + ' cleared!')) : t('¡Ciudad arrasada!', 'City flattened!'))
+    head = win ? (inCamp() ? (HX.campDone ? t('¡Campaña completa!', 'Campaign complete!') : t('¡Nivel ' + (HX.lvl + 1) + ' superado!', 'Level ' + (HX.lvl + 1) + ' cleared!')) : t('¡Ciudad arrasada!', 'City flattened!'))
       : HX.why === 'time' ? t('Se acabó el tiempo', "Time's up") : two ? t('¡Nos derribaron!', 'Knocked down!') : t('¡Me derribaron!', 'Knocked down!');
     line = two ? t('Arrasamos el ' + pct + '% de ' + shareCity() + ' con ' + shareMon(PL.kinds[0]) + ' y ' + shareMon(PL.kinds[1]), 'We flattened ' + pct + '% of ' + shareCity() + ' as ' + shareMon(PL.kinds[0]) + ' and ' + shareMon(PL.kinds[1]))
       : t('Arrasé el ' + pct + '% de ' + shareCity() + ' con ' + shareMon(monKind), 'I flattened ' + pct + '% of ' + shareCity() + ' as ' + shareMon(monKind));
@@ -42,7 +43,7 @@ function shareFacts() {
 function shareText() {
   const f = shareFacts();
   if (f.score === null) return f.head + ' ' + f.line + '. ' + t('Juega Aplasta Ciudad: ', 'Play Aplasta Ciudad: ') + SHARE_URL;
-  return f.line + ': ' + shareNum(f.score) + t(' puntos en Aplasta Ciudad. ', ' points in Aplasta Ciudad. ') + f.dare + ' ' + SHARE_URL;
+  return f.line + ': ' + shareNum(f.score) + t(' puntos en Aplasta Ciudad. ', ' points in Aplasta Ciudad. ') + f.dare + ' ' + (retoLink() || SHARE_URL);
 }
 
 // ---- the card ----------------------------------------------------------------------------------------------------
@@ -212,7 +213,8 @@ function shareOpen() {
     if (e.target === el) { shareClose(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const k = b.dataset.k;
-    if (k === 'x') shareClose(); else if (k === 'img') shareFile('img'); else if (k === 'clip') shareFile('clip');
+    if (k === 'x') shareClose(); else if (k === 'dare') retoSend().then(m => { if (m && SHARE.el) { SHARE.msg = m; shareRender(); } });
+    else if (k === 'img') shareFile('img'); else if (k === 'clip') shareFile('clip');
     else if (k === 'dimg') shareSave(SHARE.img, 'aplasta-ciudad.jpg');
     else if (k === 'dclip') shareSave(SHARE.clip, 'aplasta-ciudad.' + (SHARE.clipType.indexOf('mp4') >= 0 ? 'mp4' : 'webm'));
   });
@@ -242,10 +244,12 @@ function shareRender(focus) {
   const act = document.activeElement, keep = act && el.contains(act) ? act.dataset.k : null;
   const sImg = canShareFiles('image/jpeg'), canClip = !!clipType();
   const sClip = SHARE.clip ? canShareFiles(SHARE.clip.type) : canShareFiles('video/mp4');
-  let h = '<div class="card"><div class="top"><b>' + t('Comparte tu destrozo', 'Share your wreck') + '</b><button class="x" data-k="x" aria-label="' + t('Cerrar', 'Close') + '">✕</button></div>';
+  const dare = !!retoLink();
+  let h = '<div class="card"><div class="top"><b>' + (dare ? t('Reta a un amigo', 'Challenge a friend') : t('Comparte tu destrozo', 'Share your wreck')) + '</b><button class="x" data-k="x" aria-label="' + t('Cerrar', 'Close') + '">✕</button></div>';
   h += '<div class="pv">' + (SHARE.vurl ? '<video src="' + SHARE.vurl + '" autoplay muted loop playsinline></video>' : SHARE.iurl ? '<img src="' + SHARE.iurl + '" alt="">' : '<p class="note">' + t('Preparando la imagen…', 'Making the picture…') + '</p>') + '</div>';
+  if (dare) h += '<div class="row"><button class="go" data-k="dare">' + (APP || navigator.share ? t('Mandar el reto', 'Send the challenge') : t('Copiar el reto', 'Copy the challenge')) + '</button></div>';
   h += '<div class="row">';
-  h += '<button class="go" data-k="img"' + (SHARE.img ? '' : ' disabled') + '>' + (sImg ? t('Compartir imagen', 'Share picture') : t('Descargar imagen', 'Download picture')) + '</button>';
+  h += '<button' + (dare ? '' : ' class="go"') + ' data-k="img"' + (SHARE.img ? '' : ' disabled') + '>' + (sImg ? t('Compartir imagen', 'Share picture') : t('Descargar imagen', 'Download picture')) + '</button>';
   if (canClip && !(SHARE.prog >= 1 && !SHARE.clip)) {
     const ready = !!SHARE.clip;
     h += '<button data-k="clip"' + (ready ? '' : ' disabled') + '>' + (ready ? (sClip ? t('Compartir clip', 'Share clip') : t('Descargar clip', 'Download clip')) : t('Grabando clip ', 'Recording clip ') + '<small>' + Math.max(0, Math.round(SHARE.prog * 100)) + '%</small>') + '</button>';

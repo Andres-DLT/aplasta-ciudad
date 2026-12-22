@@ -20,7 +20,7 @@ function saveBest(v) { try { if (v > readBest()) localStorage.setItem(BEST_KEY, 
 const TOP_KEY = 'aplasta-ciudad-top5';   // against the clock; free play and each day's challenge keep their own
 const DAILY_PREFIX = 'aplasta-ciudad-reto-';
 const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-function topKey() { return mode === 'free' ? TOP_KEY + '-libre' : mode === 'daily' ? DAILY_PREFIX + today() : mode === 'campaign' ? TOP_KEY + '-campana' : TOP_KEY; }
+function topKey() { return mode === 'daily' ? DAILY_PREFIX + today() : TOP_KEY + ({ free: '-libre', campaign: '-campana', coop: '-2j', camp2: '-campana-2j' }[mode] || ''); }
 function dayLabel() { const d = new Date(); return d.getDate() + ' ' + MES[d.getMonth()]; }
 function readTop() {
   try { const a = JSON.parse(localStorage.getItem(topKey()) || '[]'); return Array.isArray(a) ? a.filter(r => r && typeof r.s === 'number').slice(0, 5) : []; } catch (e) { return []; }
@@ -113,7 +113,7 @@ function addPopup(x, y, z, val, mult, label) {
 }
 function award(pts, x, y, z, cause, kind) { // points for something the monster did, at the combo's multiplier
   if (kind) state.dn[kind] = (state.dn[kind] || 0) + 1;
-  HX.combo.n += 1; HX.combo.t = tune.comboWindow;
+  HX.combo.n += 1; HX.combo.t = tune.comboWindow * PERK.combo;
   const mult = comboMult(), v = Math.round(pts * mult);
   state.score += v;
   addPopup(x, y, z, v, mult);
@@ -131,7 +131,7 @@ function hurtMonster(a, why) {
 // ---- the run -----------------------------------------------------------------------------------------------------------------
 function resetRun() {
   if (!worldReady) initWorld();
-  PL.n = twoP() ? 2 : 1; PL.mode = PL.n > 1 ? mode : '';
+  PL.n = twoP() ? 2 : 1; PL.mode = PL.n > 1 ? (mode === 'camp2' ? 'coop' : mode) : '';   // the campaign for two is played together: the same rules as '2 JUGADORES', with its levels and bosses
   if (PL.n > 1) monKind = PL.kinds[0];
   else for (const p of PL.list) if (p.idx === 1) worldScene.remove(p.R.root);
   if (PL.n === 1) PL.list = [];
@@ -151,6 +151,7 @@ function resetRun() {
 function newState() { // what tests read: small, plain and JSON-safe
   applyPerks();
   HX.acted = false; HX.endT = 0; HX.why = ''; HX.best = readBest(); HX.place = 0;
+  HX.lvl = camp.lvl; HX.perks = inCamp() ? camp.perks.slice() : []; HX.day = today(); RETO.beat = false; OWN.fresh = '';   // the round's own, for its end: by then the campaign may have moved on
   return { t: 0, score: 0, gained: '', monster: monKind, night: nightStart, hp: maxHp(), rage: PERK.rageFull ? 100 : tune.rageStart, alert: 1, boss: 0, level: inCamp() ? camp.lvl + 1 : 0, city: 0, margin: 1, beat: 'show', ending: '', combo: 0, mult: 1, wave: 0, fire: 0,
     dn: { s: 0, t: 0, h: 0, f: 0 } }; // dn: soldiers, tanks, helicopters, fuel tanks brought down
 }
@@ -166,7 +167,7 @@ function control(dt, ctl) {
   let wx = sy * iz - cy * ix, wz = cy * iz + sy * ix;
   const len = Math.hypot(wx, wz), busy = m.act !== null;
   const K = MK(), wet = m.z > 78.5;
-  const cap = tune.walkSpeed * K.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? (K.own === 'propulsor' ? 1.5 : 0.6) : 1) * amt * vsEffects(m, dt);
+  const cap = tune.walkSpeed * K.walk * PERK.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? (K.own === 'propulsor' ? 1.5 : 0.6) : 1) * amt * vsEffects(m, dt);
   let tvx = 0, tvz = 0;
   if (len > 0) {
     wx /= len; wz /= len;
@@ -197,10 +198,21 @@ function startStomp() {
   M.act = 'stomp'; M.actT = 0; M.hitDone = false; M.bufS = 0; M.stompCd = tune.stompCooldown * PERK.stompCd;
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' });
 }
+// how high the blow lands: at the chest, or down low when only a ground floor is left there (a stump of a building)
+function punchY(cx, cz, rad) {
+  let low = false; const r2 = rad * rad, y0 = tune.punchHeight;
+  for (const bl of CITY.blocks) {
+    if (!bl.alive) continue;
+    const dx = bl.x - cx, dz = bl.z - cz, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
+    if (d2 + (bl.y - y0) * (bl.y - y0) <= r2) return y0;
+    if (d2 + (bl.y - 2) * (bl.y - 2) <= r2) low = true;
+  }
+  return low ? 2 : y0;
+}
 function doPunch() {
   const m = M, P = MK().punch, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
   const reach = tune.punchReach * P.reach, rad = tune.punchRadius * P.radius, dmg = Math.round(tune.punchDamage * P.dmg * PERK.punch);
-  const cx = m.x + fwx * reach, cz = m.z + fwz * reach, cy = tune.punchHeight;
+  const cx = m.x + fwx * reach, cz = m.z + fwz * reach, cy = punchY(cx, cz, rad);
   const before = G.destroyed;
   let hitAt = null;
   if (P.kind === 'wing' || P.kind === 'horn' || P.kind === 'slam') hitAt = specialPunch(m, P, reach, rad, dmg, fwx, fwz);
@@ -336,7 +348,7 @@ function breath(dt, ctl) {
     m.holdT += dt;
     if (!m.wasBreathing) { HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); }
     m.breathing = true; m.wasBreathing = true;
-    m.rage = Math.max(0, m.rage - tune.breathCost * K.cost * dt);
+    m.rage = Math.max(0, m.rage - tune.breathCost * K.cost * PERK.cost * dt);
     const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), range = tune.breathRange * K.range, half = tune.breathAngle * K.angle;
     const mx = m.x + fwx * K.mouthF, my = m.y + K.mouthY, mz = m.z + fwz * K.mouthF;
     vsFace(m, range * 1.2, 0.9, 2.4 * dt);
@@ -373,12 +385,13 @@ function breath(dt, ctl) {
       if (inCone) {
         bl.heat += dt * hot;
         if (sp === 'steam') { // boiling steam: nothing catches fire, but glass bursts, wood falls apart and brick cracks
-          if (bl.heat > (bl.mat === 3 ? 0.35 : bl.mat === 1 ? 0.6 : 1.5)) killBlock(bl, cause, fwx, fwz, 6, 0);
+          if (bl.heat > (bl.mat === 3 ? 0.35 : bl.mat === 1 ? 0.6 : K.own === 'tramite' ? 0.85 : 1.0)) killBlock(bl, cause, fwx, fwz, 6, 0);
           else if (rng() < 0.02) darken(bl, 0.97);
         } else {
           if (bl.mat === 1) { if (bl.heat > 0.12) ignite(bl); }
           else if (bl.mat === 3) { if (bl.heat > tune.breathGlassTime * (sp === 'lava' ? 0.8 : 1)) killBlock(bl, cause, fwx, fwz, 5, 0); }
-          else if (sp === 'lava' && bl.heat > 2.0) killBlock(bl, cause, fwx, fwz, 3, 0);  // lava melts brick, slowly
+          else if (sp === 'fire' && bl.heat > tune.brickHeat) ignite(bl, true);   // brick, most of a real city: it burns from within (city.js)
+          else if (sp === 'lava' && bl.heat > (K.own === 'sol' ? 1.5 : 0.9)) killBlock(bl, cause, fwx, fwz, 3, 0);  // lava melts brick, slowly
           else if (rng() < 0.015) darken(bl, 0.96);
         }
       } else if (bl.heat > 0) bl.heat = Math.max(0, bl.heat - dt * 0.8);
@@ -411,7 +424,7 @@ function dragBlocks(m, dt, range, half) {
   const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), cosA = Math.cos(half), R2 = range * range;
   const pick = [];
   for (const bl of CITY.blocks) {
-    if (!bl.alive || bl.y > 20) continue;
+    if (!bl.alive || bl.y > 26) continue;
     const vx = bl.x - m.x, vz = bl.z - m.z, d2 = vx * vx + vz * vz;
     if (d2 > R2 || d2 < 4) continue;
     const d = Math.sqrt(d2);
@@ -420,7 +433,7 @@ function dragBlocks(m, dt, range, half) {
   }
   pick.sort((a, b) => a[0] - b[0]);
   G.curCause = 'drag';
-  for (let k = 0; k < Math.min(3, pick.length); k++) {
+  for (let k = 0; k < Math.min(4, pick.length); k++) {
     const bl = pick[k][1], ddx = m.x - bl.x, ddz = m.z - bl.z, d = Math.hypot(ddx, ddz) || 1;
     killBlock(bl, 'drag', ddx / d, ddz / d, 9 + d * 0.5, 0);
     for (let j = 0; j < 2; j++) fx('drop', bl.x, bl.y, bl.z, vspread(4), vrand(2, 6), vspread(4), 0.7, 0.4, 0.3);
@@ -441,7 +454,7 @@ function onBuildingDown(b) {
   sfxAt('collapse', Math.min(1, 0.4 + b.total / 60), b.cx, b.cz);
   if (mine && b.total >= 18) startRoar(0.8);
   if (mine) {
-    const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total);
+    const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total) * PERK.heal;
     M.hp = Math.min(maxHp(), M.hp + heal * maxHp() / 100);
     const bonus = Math.round(tune.buildingBonus * b.total * comboMult() * blockWorth());
     state.score += bonus;
@@ -476,7 +489,7 @@ function updateBuildings(dt) {
 function scoring(dt) {
   if (G.accKilled > 0 || G.accEnemies > 0) {
     if (G.accBlocks > 0) {
-      HX.combo.n += G.accBlocks; HX.combo.t = tune.comboWindow;
+      HX.combo.n += G.accBlocks; HX.combo.t = tune.comboWindow * PERK.combo;
       const mult = comboMult(), pts = Math.round(G.accPts * mult * blockWorth());
       state.score += pts;
       addPopup(G.accX / G.accKilled, G.accY / G.accKilled + 2, G.accZ / G.accKilled, pts, mult);
@@ -509,8 +522,11 @@ function checkEnd(dt) {
       st.gained = 'DESTRUISTE ' + Math.floor(st.city) + '% EN ' + fmtTime(timed() ? Math.min(clockT(), tune.roundTime) : st.t);
       if (inCamp()) campaignEnd(st);
       HX.why = st.ending;
-      saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
-      if (typeof wrRoundEnd === 'function') wrRoundEnd(st);   // records.js: the world table
+      if (camp !== RETO.camp) {   // a friend's campaign level, with the friend's powers, is not this player's record (reto.js)
+        saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
+        wrRoundEnd(st);   // records.js: the world table
+      }
+      if (mode === 'daily') rachaEnd(HX.day);   // racha.js
     }
   } else {
     HX.endT -= dt;
@@ -666,7 +682,7 @@ function worldStep(dt) {
   updateFire(dt); fireVisuals(); settleColumns(); updateBuildings(dt);
   updateDebris(dt); updateParticles(dt); updatePuddles(dt); updatePower(dt);
   updateArmy(dt); updateChallenge(dt); updateStreet(dt); settleColumns();
-  scoring(dt);
+  scoring(dt); retoStep();   // reto.js: a friend's score to beat
   // the sky: sunset at the start, night lit by fire at the end
   const glow = Math.min(1, burning.length / 45);
   applyTimeOfDay(nightStart ? 1 : Math.min(1, clockT() / tune.roundTime), glow);
@@ -911,7 +927,7 @@ function drawPlayHud() {
   if (duel) textFx(g, 'JEFE', 192, 6, Math.floor(uiT * 3) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
   else if (timed()) textFx(g, fmtTime(left), 192, 6, left < 30 && Math.floor(uiT * 4) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
   else { textFx(g, fmtTime(st.t), 192, 6, FX.white, { scale: 2, align: 'center' }); text5(g, 'LIBRE', 236, 6, COL.gray, { align: 'right' }); }
-  if (inCamp() && !duel) text5(g, 'N' + (camp.lvl + 1), 149, 6, COL.yellow);
+  if (inCamp() && !duel) text5(g, 'N' + (HX.lvl + 1), 149, 6, COL.yellow);
   bar5(g, 152, 22, 80, 7, st.city / 100, HX.cityFlash > 0 && Math.floor(uiT * 20) % 2 ? COL.yellow : '#e0e0ff', '#222');
   g.fillStyle = COL.yellow; g.fillRect(152 + 1 + Math.round(78 * goalPct() / 100), 20, 1, 11);
   text5(g, 'CIUDAD ' + Math.floor(st.city) + '% DE ' + goalPct() + '%', 192, 31, COL.white, { align: 'center' });
@@ -926,7 +942,10 @@ function drawPlayHud() {
     const mu = comboMult();
     text5(g, 'COMBO ' + HX.combo.n, 266, 31, mu > 1 ? COL.yellow : COL.gray);
     if (mu > 1) text5(g, 'X' + mu, 378, 31, COL.yellow, { align: 'right' });
-    bar5(g, 330, 33, 36, 4, HX.combo.t / tune.comboWindow, COL.yellow, '#222');
+    bar5(g, 330, 33, 36, 4, HX.combo.t / (tune.comboWindow * PERK.combo), COL.yellow, '#222');
+  }
+  if (retoLive()) { // the friend's score, under the player's own
+    text5(g, RETO.beat ? '¡RETO SUPERADO!' : 'RETO: ' + shareNum(RETO.score), 380, 43, RETO.beat ? COL.green : COL.orange, { align: 'right' });
   }
   if (HX.multPop > 0) { // the multiplier goes up: it pops under the score
     g.globalAlpha = clamp(HX.multPop / 0.3, 0, 1);
@@ -1132,6 +1151,7 @@ function bestLine(st) {
   const top = readTop();
   return () => text5(hud, 'MEJOR EN ' + MODE_NAME[mode] + ': ' + Math.max(top[0] ? top[0].s : 0, st.score), RW / 2, 118, COL.gray, { align: 'center' });
 }
+function winTitle() { return inCamp() ? (HX.campDone ? '¡CAMPAÑA COMPLETA!' : '¡NIVEL ' + (HX.lvl + 1) + ' SUPERADO!') : '¡CIUDAD ARRASADA!'; }
 function endButtons() { menuDraw(hud); } // what to do next (menu.js): a new city, this one again, or the menu
 function drawOverHud() {
   const st = state;
@@ -1147,7 +1167,7 @@ function drawOverHud() {
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }),
     bestLine(st),
     () => text5(hud, downLine(), RW / 2, 132, COL.gray, { align: 'center' }),
-    () => text5(hud, inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ' · ' + LV().name + ' · META: ' + goalPct() + '% Y EL JEFE' : MK().tag + ' · ' + MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% · ' + cityLabel(cityNum), RW / 2, 146, COL.gray, { align: 'center' }),
+    () => text5(hud, inCamp() ? 'NIVEL ' + (HX.lvl + 1) + ' · ' + LV().name + ' · META: ' + goalPct() + '% Y EL JEFE' : MK().tag + ' · ' + MODE_NAME[mode] + ' · META: ' + tune.winPercent + '% · ' + cityLabel(cityNum), RW / 2, 146, COL.gray, { align: 'center' }),
   ]);
   if (typeof wrDrawEnd === 'function') wrDrawEnd(hud);   // records.js
   endButtons();
@@ -1157,13 +1177,13 @@ function drawResultsHud() {
   if (typeof duiActive === 'function' && duiActive()) { dimAll(0.45); return; }
   if (PL.n > 1) { dimAll(0.5);
     const vs = PL.mode === 'vs', w = vs ? PL.round.winner : 0;
-    textFx(hud, vs ? (NET.on ? (w === NET.me ? '¡GANASTE!' : '¡GANA TU AMIGO!') : '¡GANA EL JUGADOR ' + (w + 1) + '!') : '¡CIUDAD ARRASADA!', RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });
+    textFx(hud, vs ? (NET.on ? (w === NET.me ? '¡GANASTE!' : '¡GANA TU AMIGO!') : '¡GANA EL JUGADOR ' + (w + 1) + '!') : winTitle(), RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });
     statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
       () => vs ? textFx(hud, MON[PL.kinds[0]].tag + ' ' + PL.round.wins[0] + ' - ' + PL.round.wins[1] + ' ' + MON[PL.kinds[1]].tag, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }) : textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' })]);
     endButtons(); return; }
   dimAll(0.5);
   topShade(80, 0.6);
-  textFx(hud, inCamp() ? (HX.campDone ? '¡CAMPAÑA COMPLETA!' : '¡NIVEL ' + (camp.lvl + 1) + ' SUPERADO!') : '¡CIUDAD ARRASADA!', RW / 2, 30, FX.gold, { scale: 3, align: 'center' });
+  textFx(hud, winTitle(), RW / 2, 30, FX.gold, { scale: 3, align: 'center' });
   statCard(68, [
     () => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
     () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' }),

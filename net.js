@@ -1,6 +1,6 @@
 'use strict';
 // Online play for two, each on their own phone: "EN LÍNEA". One creates a room and shares its link or its code;
-// the other opens the link (or types the code) and both play together (2 JUGADORES) or against each other (VS).
+// the other opens the link (or types the code) and both play together (one city, or the campaign) or against each other (VS).
 //
 // How two phones find each other:
 // - Both connect to the game's server (servidor.js) and talk on a channel named after the room's code. That is only to meet.
@@ -17,7 +17,7 @@
 
 const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
-  mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
+  mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, lvl: 0, pick: '', pickT: 0, g: 0, L: null,
   pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
   lastHeard: 0, openT: 0, dirT: -99, deafT: -99, trips: [], rtt: 0,   // rtt: a quick one among the last trips there and back, so slow moments (the page still loading) don't count
   pingT: 0, joinT: 0, linkT: 0, lookT: 0, lobbyT: 0, away: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
@@ -26,10 +26,12 @@ const NET = {
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
-const NET_V = 3;
+const NET_V = 4;
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const NET_MODES = ['coop', 'camp2', 'vs'], netModeOk = m => NET_MODES.includes(m) ? m : 'coop';
+const NET_ROUND = ['play', 'pause', 'over', 'results', 'perk'];   // the scenes of a round, from its start to the choice of a power
 function netRand(n, abc) { abc = abc || 'abcdefghijklmnopqrstuvwxyz0123456789'; const a = new Uint32Array(n); crypto.getRandomValues(a); let s = ''; for (const v of a) s += abc[v % abc.length]; return s; }
 function netNow() { return performance.now() / 1000; }
 
@@ -82,7 +84,7 @@ function netOpen(role, code) {
     state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, trips: [], rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
   NET.seen.clear(); NET.seenQ.length = 0;
   if (!NET.prev) NET.prev = { mode, cityNum, nightStart, kinds: PL.kinds.slice(), monKind };
-  NET.kind = monKind; NET.mode = NET.mode === 'vs' ? 'vs' : 'coop'; NET.city = cityNum; NET.night = nightStart;
+  NET.kind = monKind; NET.mode = netModeOk(NET.mode); NET.city = cityNum; NET.night = nightStart; CAMPS.two = loadCamp(CAMP2_KEY); NET.lvl = CAMPS.two.lvl; NET.pick = '';
   NET.ver = 0; NET.verT = -99;
   NET.pipes = roomPipes('sala', code, onServerMsg, onServerState);
   clearInterval(NET.pump); NET.pump = setInterval(netPump, 50);
@@ -116,7 +118,7 @@ function netJoinPing(now) {
 }
 // the other one is gone: the round stops, the room stays (the host waits for someone, the guest keeps looking)
 function peerLost(why) {
-  const inGame = NET.lock || ['play', 'pause', 'over', 'results'].includes(scene);
+  const inGame = NET.lock || NET_ROUND.includes(scene);
   dropPeer();
   NET.peerId = ''; NET.link = ''; NET.other = ''; NET.lock = false; NET.remotePause = false;
   NET.state = NET.role === 'host' ? 'waiting' : why === 'bye' ? 'closed' : 'looking';
@@ -180,7 +182,7 @@ function linkReady() {
 function sendLobby() {
   NET.lobbyT = netNow();
   const o = { t: 'lobby', kind: NET.kind };
-  if (NET.role === 'host') Object.assign(o, { mode: NET.mode, city: NET.city, night: NET.night });
+  if (NET.role === 'host') Object.assign(o, { mode: NET.mode, city: NET.city, night: NET.night, lvl: NET.lvl });
   netSend(o, 'ctl');
 }
 
@@ -196,12 +198,12 @@ function netRecv(o, via) {
     NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.verT = -99;
     viaServer({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode });
     // a join means the guest has no link (new, reloaded, or it lost us): set one up again, once a second at most
-    if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || ['play', 'pause', 'over', 'results'].includes(scene)) netToLobby(); startOffer(); }
+    if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || NET_ROUND.includes(scene)) netToLobby(); startOffer(); }
     return;
   }
   if (t === 'welcome') {
     if (NET.role !== 'guest' || NET.state === 'ready' && NET.peerId === o.f) return;
-    NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.mode = o.mode === 'vs' ? 'vs' : 'coop';
+    NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.mode = netModeOk(o.mode);
     NET.state = 'linking'; NET.link = ''; NET.linkT = netNow();
     return;
   }
@@ -217,13 +219,14 @@ function netRecv(o, via) {
   if (t === 'lobby') {
     if (NET.state === 'linking') linkReady();
     if (MON[o.kind]) NET.other = o.kind;
-    if (NET.role === 'guest' && o.mode) { NET.mode = o.mode === 'vs' ? 'vs' : 'coop'; NET.city = o.city | 0 || NET.city; NET.night = !!o.night; }
+    if (NET.role === 'guest' && o.mode) { NET.mode = netModeOk(o.mode); NET.city = o.city | 0 || NET.city; NET.night = !!o.night; NET.lvl = netLvl(o.lvl); }
     return;
   }
   if (t === 'start') { if (NET.role === 'guest' && !(NET.L && NET.L.g === o.g)) { if (NET.state === 'linking') linkReady(); netBegin(o); } return; }
   if (t === 'again') { if (NET.role === 'host' && NET.state === 'ready' && !NET.lock) netStartGame(); return; }
   if (t === 'pause') { NET.remotePause = !!o.on; return; }
-  if (t === 'bye_round') { if (NET.lock || ['play', 'pause', 'over', 'results'].includes(scene)) { netToLobby(); showBanner('TU AMIGO VOLVIÓ A LA SALA', 2.2, '#6ae8ff'); } return; }
+  if (t === 'perk') { netPerkGot(o); return; }
+  if (t === 'bye_round') { if (NET.lock || NET_ROUND.includes(scene)) { netToLobby(); showBanner('TU AMIGO VOLVIÓ A LA SALA', 2.2, '#6ae8ff'); } return; }
   if (t === 'in') { lockRecv(o); return; }
   if (t === 'h') { hashRecv(o); return; }
 }
@@ -252,6 +255,7 @@ function netPump() {
     if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t, r: NET.lock && NET.L ? NET.L.g : 0 }, 'ctl'); }
     if (NET.state === 'ready' && !NET.lock && t - NET.lobbyT > 3) sendLobby();
     if (NET.lock && NET.L.start && NET.L.have < NET.L.D0 && t - NET.L.startT > 1) { NET.L.startT = t; netSend(Object.assign({}, NET.L.start), 'ctl'); }
+    if (NET.pick && t - NET.pickT > 1) netPerkSend();   // the power this phone picked, until the next level starts
     if (t - NET.lastHeard > (NET.lock ? 10 : 14)) peerLost('lost');
   }
   if (NET.lock) lockSend(false);
@@ -273,13 +277,15 @@ function tuneDelay() { const L = NET.L; if (!NET.lock || !L) return; const D = n
 function netStartGame() {
   if (NET.role !== 'host' || NET.state !== 'ready') return;
   const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay() };
+  if (NET.mode === 'camp2') { const c = CAMPS.two; if (NET.lvl !== c.lvl) campZero(c); if (perkDue2()) { netShowPerks(true); return; } Object.assign(o, { lvl: c.lvl, perks: c.perks.slice(), total: c.total | 0 }); }   // both play the host's campaign
   netSend(Object.assign({}, o), 'ctl');
   netBegin(o);
   NET.L.start = o; NET.L.startT = netNow();
 }
 function netBegin(o) {
   NET.g = o.g;
-  mode = o.mode === 'vs' ? 'vs' : 'coop'; cityNum = o.city | 0 || 2; nightStart = !!o.night;
+  mode = netModeOk(o.mode); cityNum = o.city | 0 || 2; nightStart = !!o.night; NET.pick = '';
+  if (mode === 'camp2') { const c = CAMPS.two; c.lvl = NET.lvl = netLvl(o.lvl); c.perks = (Array.isArray(o.perks) ? o.perks : []).filter(p => PERKS.some(q => q.id === p)); c.offer = []; c.total = o.total | 0; if (NET.role === 'guest') saveCamp(); }
   PL.kinds = [MON[o.kinds[0]] ? o.kinds[0] : 'reptil', MON[o.kinds[1]] ? o.kinds[1] : 'reptil'];
   monKind = PL.kinds[0]; PL.round = null;
   const D = Math.max(1, Math.min(30, o.D | 0));
@@ -364,6 +370,7 @@ function netHash() {
   let h = 2166136261 | 0;
   const add = v => { h ^= Math.round(v * 64) | 0; h = Math.imul(h, 16777619); };
   for (const p of PL.list) { add(p.M.x); add(p.M.z); add(p.M.yaw); add(p.M.hp); add(p.M.rage); add(p.M.ray); }
+  if (BOSS.b) { add(BOSS.b.x); add(BOSS.b.z); add(BOSS.b.hp); }
   add(state.score); add(G.destroyed); add(state.t * 60); add(ARMY.soldiers.length); add(ARMY.tanks.length); add(ARMY.helis.length); add(burning.length); h ^= seed; h = Math.imul(h, 16777619); h ^= vseed; h = Math.imul(h, 16777619);
   return h >>> 0;
 }
@@ -379,7 +386,7 @@ function netEnded() { NET.lock = false; }
 
 // ---- the lobby and the menus (menu.js draws them) ---------------------------------------------------------------------------
 function netToLobby() {
-  NET.lock = false;
+  NET.lock = false; NET.pick = ''; NET.lvl = CAMPS.two.lvl;
   scene = 'title';
   UI.from = [['main', null, 'net'], ['net', null, 'make']];
   UI.scr = 'lobby'; UI.pick = null; UI.key = '';
@@ -400,7 +407,8 @@ function netKindStep(d) {
   NET.kind = MON_ORDER[(MON_ORDER.indexOf(NET.kind) + d + MON_ORDER.length) % MON_ORDER.length];
   sendLobby(); sfx('roar', 0.3);
 }
-function netModeStep() { if (NET.role !== 'host') return; NET.mode = NET.mode === 'vs' ? 'coop' : 'vs'; sendLobby(); }
+function netModeStep(d) { if (NET.role !== 'host') return; NET.mode = NET_MODES[(NET_MODES.indexOf(NET.mode) + (d || 1) + NET_MODES.length) % NET_MODES.length]; sendLobby(); }
+function netLvlStep() { if (NET.role !== 'host') return; NET.lvl = NET.lvl ? 0 : CAMPS.two.lvl; sendLobby(); }   // the level they were at, or the campaign from the start
 function netCityStep(d) { if (NET.role !== 'host') return; NET.city = stepCityNum(NET.city, d); sendLobby(); }   // cities.js: by name, one after another
 function netSkyStep() { if (NET.role !== 'host') return; NET.night = !NET.night; sendLobby(); }
 // two versions met: who has to update, and how
@@ -408,7 +416,8 @@ function netVerText() {
   if (NET.ver > NET_V) return APP ? 'ACTUALIZA LA APP PARA JUGAR JUNTOS.' : 'VUELVE A CARGAR LA PÁGINA PARA ACTUALIZAR TU JUEGO.';
   return 'TU AMIGO TIENE QUE ACTUALIZAR SU JUEGO.';
 }
-const NET_MODE_NAME = { coop: 'JUNTOS', vs: 'VS' };
+const NET_MODE_NAME = { coop: 'JUNTOS', camp2: 'CAMPAÑA', vs: 'VS' };
+function netLvl(v) { return Math.max(0, Math.min(CAMP_LEVELS.length - 1, v | 0)); }
 function netStatus() {
   const s = NET.state;
   if (s === 'ver' || s === 'waiting' && netNow() - NET.verT < 12) return { t: 'VERSIONES DISTINTAS', c: COL.red, s: netVerText() };
@@ -426,10 +435,11 @@ function netItems(L, row, y) { // the lobby's rows (menu.js titleItems, UI.scr =
   L.push({ t: 'text', label: 'SALA ' + NET.code + (host ? ' · TÚ ERES J1' : ' · TÚ ERES J2'), x: LX, y, w: LW, h: 10 }); y += 12;
   if (host && ready) { L.push({ id: 'go', t: 'big', label: 'JUGAR', x: LX, y, w: LW, h: 26, act: netStartGame }); y += 31; }
   if (host) y = row(L, y, 'invite', 'INVITAR', 'COMPARTIR', netShare);
-  y = row(L, y, 'nmode', 'MODO', NET_MODE_NAME[NET.mode], host ? netModeStep : null, host ? netModeStep : null);
+  y = row(L, y, 'nmode', 'MODO', NET_MODE_NAME[NET.mode], host ? () => netModeStep(1) : null, host ? netModeStep : null);
   y = row(L, y, 'nkind', 'TU MONSTRUO', MON[NET.kind].tag, () => netKindStep(1), netKindStep);
-  if (host) { y = row(L, y, 'ncity', 'CIUDAD', cityShort(NET.city), () => netCityStep(1), netCityStep); y = row(L, y, 'nsky', 'CIELO', NET.night ? 'NOCHE' : 'ATARDECER', netSkyStep, netSkyStep); }
-  else if (ready) { L.push({ t: 'text', label: 'J1 ELIGE CIUDAD Y EMPIEZA', x: LX, y: y + 2, w: LW, h: 10 }); y += 14; }
+  if (host && NET.mode === 'camp2') y = row(L, y, 'nlvl', 'NIVEL', (NET.lvl + 1) + ' DE ' + CAMP_LEVELS.length, netLvlStep, CAMPS.two.lvl ? netLvlStep : null);
+  else if (host) { y = row(L, y, 'ncity', 'CIUDAD', cityShort(NET.city), () => netCityStep(1), netCityStep); y = row(L, y, 'nsky', 'CIELO', NET.night ? 'NOCHE' : 'ATARDECER', netSkyStep, netSkyStep); }
+  else if (ready) { L.push({ t: 'text', label: 'J1 ELIGE Y EMPIEZA', x: LX, y: y + 2, w: LW, h: 10 }); y += 14; }
   row(L, y + 2, 'leave', 'SALIR DE LA SALA', '', () => { goBack(); });
   return L;
 }
@@ -465,7 +475,7 @@ function drawNetRight(g, x, y, w, h) {
     text5(g, 'J' + (i + 1) + (mine ? ' · TÚ' : ' · TU AMIGO'), cx + 2, my + ph + 5, PCOL[i]);
     text5(g, k && MON[k] ? MON[k].tag : 'ESPERANDO…', cx + 2, my + ph + 15, k ? COL.white : COL.gray);
   }
-  text5(g, NET.mode === 'vs' ? 'GANA QUIEN GANE 2 RONDAS' : 'JUNTOS CONTRA LA CIUDAD', x + w / 2, y + h - 12, COL.gray, { align: 'center' });
+  text5(g, NET.mode === 'vs' ? 'GANA QUIEN GANE 2 RONDAS' : NET.mode === 'camp2' ? 'NIVEL ' + (NET.lvl + 1) + ': ' + CAMP_LEVELS[NET.lvl].name : 'JUNTOS CONTRA LA CIUDAD', x + w / 2, y + h - 12, COL.gray, { align: 'center' });
 }
 // typing a room's code (or pasting the whole link): a small form over the picture
 function netAskCode() {
@@ -544,7 +554,7 @@ function drawHudNet() {
   const g = hud, st = state, vs = PL.mode === 'vs', me = ownP(), oth = PL.list[1 - NET.me];
   if (!me || !oth) return;
   const bars = (p, px, py, w, big) => {
-    const m = p.M, K = MON[p.kind], mh = tune.monsterHp * K.hp, hf = m.hp / mh;
+    const m = p.M, K = MON[p.kind], mh = tune.monsterHp * K.hp * PERK.hp, hf = m.hp / mh;
     panel5(g, px, py, w + 6, big ? 34 : 22);
     text5(g, (p.idx === NET.me ? 'TÚ · ' : 'TU AMIGO · ') + K.tag, px + 3, py + 3, PCOL[p.idx]);
     bar5(g, px + 3, py + 12, w, big ? 6 : 5, hf, hf > 0.5 ? COL.green : hf > 0.25 ? COL.yellow : COL.red);
@@ -569,11 +579,7 @@ function drawHudNet() {
     for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) { g.fillStyle = k < R.wins[i] ? PCOL[i] : 'rgba(255,255,255,0.2)'; g.fillRect(w + (i ? 6 + k * 8 : -12 - k * 8), 23, 6, 5); }
     text5(g, 'RONDA ' + R.n, w, 36, COL.gray, { align: 'center' });
   } else {
-    panel5(g, w - 46, 2, 92, 20);
-    const left = Math.max(0, tune.roundTime - st.t);
-    text5(g, fmtTime(left) + '  ' + Math.floor(st.city) + '%', w, 5, left < 30 && Math.floor(uiT * 4) % 2 ? COL.red : COL.white, { align: 'center' });
-    bar5(g, w - 40, 13, 80, 5, st.city / 100, '#e0e0ff', '#222');
-    text5(g, String(st.score), w, RH - 24, COL.yellow, { align: 'center' });
+    drawTogether(g, w);   // players.js
   }
   drawVsMsg(g);
   if (HX.banner) {
@@ -597,8 +603,33 @@ function netPauseItems(L, row, y) {
   return L;
 }
 function netEndItems() {
-  return btnRow([['again', 'OTRA VEZ', netAgain], ['lobby', 'A LA SALA', netToLobby], ['leave', 'SALIR', () => { netLeave(); toTitle(); }]], 176);
+  if (perkDue()) return btnRow([['perk', 'SEGUIR', netShowPerks], ['lobby', 'A LA SALA', netToLobby], ['leave', 'SALIR', () => { netLeave(); toTitle(); }]], 176);
+  return btnRow([['again', inCamp() && scene === 'over' ? 'REINTENTAR NIVEL ' + (camp.lvl + 1) : 'OTRA VEZ', netAgain], ['lobby', 'A LA SALA', netToLobby], ['leave', 'SALIR', () => { netLeave(); toTitle(); }]], 176);
 }
+
+// ---- the campaign for two: after each level they take turns to pick the power, which is for both ------------------------------
+// Both phones draw the same three (campaign.js perkOffer), and whoever's turn it is picks. The pick goes to the other phone
+// until the next level starts; the level always starts from J1's phone, which keeps the campaign for both.
+function perkDue2() { return CAMPS.two.offer.length > 0; }
+function netPerkMine() { return NET.alone || CAMPS.two.perks.length % 2 === NET.me; }
+function netShowPerks(alone) { mode = 'camp2'; NET.alone = alone === true; openPerks();   // alone: from the room, J1 picks the one that was left to pick
+  scene = 'perk'; UI.key = ''; sfx('ui_open'); }
+function netPerkSend() { NET.pickT = netNow(); netSend({ t: 'perk', id: NET.pick, lvl: CAMPS.two.lvl }, 'ctl'); }
+function netPerkTake(id) { // this phone's turn
+  if (NET.role === 'host') { choosePerk(id); netNextLevel(); return; }
+  NET.pick = id; netPerkSend(); sfx('ui_ok');
+}
+function netPerkGot(o) { // the other one picked: only J1's phone acts on it, once
+  if (NET.role !== 'host' || NET.lock || !NET_ROUND.includes(scene) || !perkDue2() || o.lvl !== CAMPS.two.lvl || !CAMPS.two.offer.includes(o.id)) return;
+  choosePerk(o.id); netNextLevel();
+}
+function netNextLevel() { NET.mode = 'camp2'; NET.lvl = CAMPS.two.lvl; netStartGame(); showBanner('PODER PARA LOS DOS: ' + perkName(CAMPS.two.perks[CAMPS.two.perks.length - 1]), 2.6, '#ffd34a'); }
+function netPerkItems() { // the cards (menu.js perkItems); on the other's turn they only show
+  const mine = netPerkMine() && !NET.pick, offer = HX.offer || [], cw = 112, gap = 8, x0 = Math.floor((RW - (cw * 3 + gap * 2)) / 2);
+  const L = offer.map((p, i) => ({ id: 'k' + i, t: 'card', x: x0 + i * (cw + gap), y: 55, w: cw, h: 102, tapTwice: true, act: () => { HX.psel = i; if (mine) netPerkTake(p.id); } }));
+  return L.concat(btnRow(mine ? [['take', 'ELEGIR ESTE PODER', () => { const it = L[HX.psel]; if (it) it.act(); }]] : [['lobby', 'A LA SALA', () => { netSend({ t: 'bye_round' }, 'ctl'); netToLobby(); }]], 180));
+}
+function netPerkTitle() { return NET.pick || !netPerkMine() ? (NET.pick ? 'ESPERANDO A TU AMIGO…' : 'LE TOCA ELEGIR A TU AMIGO') : 'TE TOCA: ELIGE UN PODER PARA LOS DOS'; }
 
 // ---- opening the game from a room's link ----------------------------------------------------------------------------------------
 function netBoot() {

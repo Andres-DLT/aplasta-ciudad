@@ -17,8 +17,12 @@ const MENU_SCENES = ['title', 'pause', 'over', 'results', 'perk'];
 const LX = 10, LW = 168, RX = 188, RWD = 186, PY = 42; // the left list and the right panel on the title and pause
 
 // ---- what each item does --------------------------------------------------------------------------------------
-function startPlay() { reset(); scene = 'play'; sfx('roar', 0.5); }
+function startPlay() {
+  if (perkDue()) { openPerks(); scene = 'perk'; sfx('ui_open'); return; }   // campaign.js: a level won, its power still to pick
+  reset(); scene = 'play'; sfx('roar', 0.5);
+}
 function toTitle() {
+  if (RETO.on && RETO.beat) retoOff();   // reto.js: a challenge already won is over
   reset(); scene = 'title'; UI.scr = 'main'; UI.pick = null; UI.from = []; UI.key = '';
   if (TV.on) { UI.from = [['main', null, 'friends'], ['friends', null, 'tele']]; UI.scr = 'tele'; }   // the TV goes back to its own lobby
 }
@@ -29,8 +33,12 @@ function setPlayerKind(i, kind) {
   reset(); sfx('roar', 0.3);
 }
 function cyclePlayer(i, d) { setPlayerKind(i, MON_ORDER[(MON_ORDER.indexOf(PL.kinds[i]) + d + MON_ORDER.length) % MON_ORDER.length]); }
-function setMonster(kind) { if (kind !== monKind) cycleMonster(MON_ORDER.indexOf(kind) - MON_ORDER.indexOf(monKind)); }
-function campProgress() { return camp.lvl > 0 || camp.perks.length > 0; }
+function setMonster(kind) {
+  if (kind === monKind || !monOpen(kind)) return;
+  monKind = kind; try { localStorage.setItem(MON_KEY, kind); } catch (e) { /* no storage */ }
+  monPickT = uiT; reset(); sfx('roar', 0.35);
+}
+function campProgress() { return CAMPS.one.lvl > 0 || CAMPS.one.perks.length > 0 || CAMPS.one.offer.length > 0; }
 function openScr(scr, pick) { UI.from.push([UI.scr, UI.pick, cur() && cur().id]); UI.scr = scr; UI.pick = pick || null; UI.key = ''; sfx('ui_open'); }
 function goBack() {
   if (UI.scr === 'lobby' && NET.on) netLeave();   // out of the lobby is out of the room (net.js)
@@ -72,7 +80,7 @@ function titleItems() {
     } else {
       const i = w === 'mon' ? -1 : Number(w[1]), now = i < 0 ? monKind : PL.kinds[i];
       L.push({ t: 'text', label: i < 0 ? 'ELIGE TU MONSTRUO' : 'MONSTRUO DEL JUGADOR ' + (i + 1), x: LX, y, w: LW, h: 10 }); y += 12;
-      for (const k of MON_ORDER) y = row(L, y, 'o:' + k, MON[k].tag, k === now ? 'ACTUAL' : '', () => { if (i < 0) setMonster(k); else setPlayerKind(i, k); goBack(); }, null, { opt: k, cur: k === now });
+      for (const k of MON_ORDER) y = row(L, y, 'o:' + k, MON[k].tag, k === now ? 'ACTUAL' : monOpen(k) ? '' : 'POR GANAR', () => { if (i < 0) setMonster(k); else setPlayerKind(i, k); goBack(); }, null, { opt: k, cur: k === now });
     }
     row(L, y + 2, 'back', 'VOLVER', '', goBack);
     return L;
@@ -173,14 +181,16 @@ function endRow() {
   const wb = typeof wrEndButton === 'function' ? wrEndButton() : null, W = a => wb ? a.concat([wb]) : a;   // records.js: the world table
   const again = () => { reset(); scene = 'play'; }, fresh = () => { reset(true); scene = 'play'; };
   if (inCamp()) {
-    if (scene === 'over') return btnRow(W([['again', 'REINTENTAR NIVEL ' + (camp.lvl + 1), again], ['menu', 'MENÚ PRINCIPAL', toTitle]]), 176);
+    if (scene === 'over' || retoLive()) return btnRow(W([['again', retoLive() ? 'OTRA VEZ' : 'REINTENTAR NIVEL ' + (camp.lvl + 1), again], ['menu', 'MENÚ PRINCIPAL', toTitle]]), 176);
     if (HX.campDone) return btnRow(W([['new', 'CAMPAÑA NUEVA', () => { HX.campDone = false; reset(); scene = 'play'; }], ['menu', 'MENÚ PRINCIPAL', () => { HX.campDone = false; toTitle(); }]]), 176);
     return btnRow(W([['perk', 'ELEGIR UN PODER', () => { openPerks(); scene = 'perk'; sfx('ui_open'); }]]), 176);
   }
+  if (retoLive()) return btnRow([['again', 'OTRA VEZ', again], ['menu', 'MENÚ PRINCIPAL', toTitle]], 176);   // reto.js
   if (mode === 'daily') return btnRow(W([['again', 'OTRA VEZ EL RETO', again], ['menu', 'MENÚ PRINCIPAL', toTitle]]), 176);
   return btnRow(W([['fresh', 'CIUDAD NUEVA', fresh], ['again', 'REPETIR CIUDAD', again], ['menu', 'MENÚ', toTitle]]), 176);
 }
 function perkItems() {
+  if (NET.on) return netPerkItems();   // net.js: two in a room take turns
   const offer = HX.offer || [], cw = 112, gap = 8, x0 = Math.floor((RW - (cw * 3 + gap * 2)) / 2);
   const L = offer.map((p, i) => ({ id: 'k' + i, t: 'card', x: x0 + i * (cw + gap), y: 55, w: cw, h: 102, tapTwice: true, act: () => { HX.psel = i; choosePerk(); reset(); scene = 'play'; sfx('roar', 0.6); } }));
   return L.concat(btnRow([['take', 'ELEGIR ESTE PODER', () => { const it = L[HX.psel]; if (it) it.act(); }]], 180));
@@ -336,7 +346,7 @@ function menuHint(g, x, y, w, back) {
 // ---- the right panel: what the round will be, and the monster ------------------------------------------------------
 function modeLines(m) {
   const mins = Math.round(tune.roundTime / 60) + ' MINUTOS';
-  if (m === 'campaign') return [{ s: 'NIVEL ' + (camp.lvl + 1) + ' DE ' + CAMP_LEVELS.length + ': ' + LV().name, c: COL.yellow },
+  if (m === 'campaign' || m === 'camp2') return [{ s: 'NIVEL ' + (camp.lvl + 1) + ' DE ' + CAMP_LEVELS.length + ': ' + LV().name, c: COL.yellow },
     { s: 'DERRIBA EL ' + LV().goal + '% Y VENCE AL JEFE ' + BOSS_KINDS[LV().boss].name + '.' },
     { s: camp.perks.length ? 'PODERES GANADOS: ' + camp.perks.length : 'SEIS CIUDADES CON SU JEFE.', c: COL.gray }];
   if (m === 'time') return [{ s: 'UN JUGADOR · ' + mins, c: COL.yellow }, { s: 'DERRIBA EL ' + tune.winPercent + '% DE LA CIUDAD ANTES DE QUE SE ACABE EL TIEMPO.' }];
@@ -346,7 +356,7 @@ function modeLines(m) {
   return [{ s: 'PANTALLA DIVIDIDA · 3 RONDAS', c: COL.yellow }, { s: 'MONSTRUO CONTRA MONSTRUO: GANA QUIEN GANE 2 RONDAS.' }];
 }
 function drawModeInfo(g, m, x, y, w) {
-  textFx(g, MODE_NAME[m], x + 6, y + 4, m === 'campaign' || m === 'daily' ? FX.fire : FX.gold, { scale: 2 });
+  textFx(g, MODE_NAME[m], x + 6, y + 4, m === 'campaign' || m === 'camp2' || m === 'daily' ? FX.fire : FX.gold, { scale: 2 });
   let yy = y + 22, n = 0;
   for (const l of modeLines(m)) for (const s of wrap5(l.s, w - 12)) { if (n++ < 4) text5(g, s, x + 6, yy, l.c || COL.white); yy += 9; }
 }
@@ -400,7 +410,7 @@ function drawTitleRight(g) {
   drawModeInfo(g, m, x, y, w);
   g.fillStyle = 'rgba(255,170,90,0.25)'; g.fillRect(x + 6, y + 63, w - 12, 1);
   const my = y + 65, mh = h - 67;
-  const two = m === 'coop' || m === 'vs';
+  const two = m === 'coop' || m === 'camp2' || m === 'vs';
   if (two) {
     const kinds = PL.kinds.slice();
     if (pk && UI.pick.what[0] === 'p') kinds[Number(UI.pick.what[1])] = pk;
@@ -441,7 +451,7 @@ function drawSettingsInfo(g, id, x, y, w, h) {
   else if (id === 'mods') say('MODS', MODS_INFO);
   else if (id === 'privacy') say('PRIVACIDAD', 'QUÉ SE GUARDA, DÓNDE, Y CÓMO BORRARLO.');
   else if (id === 'install') say('INSTALAR', 'AGREGA APLASTA CIUDAD A TU PANTALLA DE INICIO: ABRE COMO UNA APP Y SE JUEGA SIN CONEXIÓN.');
-  else if (id === 'zero') say('CAMPAÑA DE CERO', 'BORRA EL AVANCE (NIVEL ' + (camp.lvl + 1) + ', ' + camp.perks.length + ' PODERES) Y EMPIEZA EN EL NIVEL 1. PULSA DOS VECES PARA CONFIRMAR.');
+  else if (id === 'zero') say('CAMPAÑA DE CERO', 'BORRA EL AVANCE (NIVEL ' + (CAMPS.one.lvl + 1) + ', ' + CAMPS.one.perks.length + ' PODERES) Y EMPIEZA EN EL NIVEL 1. PULSA DOS VECES PARA CONFIRMAR.');
   else say('AJUSTES', 'SONIDO, CÁMARA, CONTROLES Y TUS MEJORES PUNTAJES.');
 }
 

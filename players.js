@@ -1,6 +1,7 @@
 'use strict';
-// Two players on one screen, split down the middle, for a TV: "2 JUGADORES" (together against the clock) and
-// "VS" (monster against monster, best of three rounds, in the city).
+// Two players on one screen, split down the middle, for a TV: "2 JUGADORES" (together against the clock), "CAMPAÑA ENTRE DOS"
+// (together through the campaign's levels, with their bosses and powers: campaign.js) and "VS" (monster against monster, best
+// of three rounds, in the city).
 // The game's own code is written for one monster (M, monster, monKind, cam). To run two, each player keeps its own
 // copy of those, and swapIn() puts one player's copy in place while its part of the step runs; the city, the army
 // and the streets then run once for both. Keys: player 1 on W A S D + F G H T, player 2 on the arrows + K L O I;
@@ -14,7 +15,7 @@ const PKEYS = [
 ];
 const PCOL = ['#ffd34a', '#6ae8ff'];
 try { const k = JSON.parse(localStorage.getItem(P2_KEY) || 'null'); if (Array.isArray(k) && k.every(x => MON[x])) PL.kinds = k; } catch (e) { /* no storage */ }
-function twoP() { return typeof mode !== 'undefined' && (mode === 'coop' || mode === 'vs'); }
+function twoP() { return typeof mode !== 'undefined' && (mode === 'coop' || mode === 'camp2' || mode === 'vs'); }
 function savePKinds() { try { localStorage.setItem(P2_KEY, JSON.stringify(PL.kinds)); } catch (e) { /* no storage */ } }
 
 // ---- the inputs of each player, from the keyboard and the controllers ------------------------------------------------------
@@ -152,10 +153,12 @@ function coopEnd(dt) {
   st.city = Math.min(100, Math.round(G.destroyed / goalTotal() * 1000) / 10);
   if (!st.ending) {
     for (const p of PL.list) if (p.M.hp <= 0 && !p.M.dead) { p.M.dead = true; p.M.deadT = 0; sfx('lose'); G.shake = 1; showBanner('¡CAYÓ EL JUGADOR ' + (p.idx + 1) + '! VUELVE EN UN MOMENTO', 2, PCOL[p.idx]); }
-    if (st.city >= tune.winPercent) { st.ending = 'win'; HX.endT = 2; sfx('win'); showBanner('¡CIUDAD ARRASADA!', 2, '#ffd34a'); }
+    const c2 = inCamp(), reached = st.city >= goalPct();   // the campaign: the goal brings the boss, and its fall wins the level
+    if (c2 && reached && !BOSS.on) spawnBoss();
+    if (c2 ? BOSS.dead : reached) { st.ending = 'win'; HX.endT = c2 ? 2.6 : 2; sfx('win'); showBanner(c2 ? '¡NIVEL SUPERADO!' : '¡CIUDAD ARRASADA!', 2, '#ffd34a'); }
     else if (PL.list.every(p => p.M.dead)) { st.ending = 'hp'; HX.endT = 1.6; sfx('lose'); }
-    else if (st.t >= tune.roundTime) { st.ending = 'time'; HX.endT = 1; sfx('lose'); }
-    if (st.ending) { st.gained = 'DESTRUYERON ' + Math.floor(st.city) + '% EN ' + fmtTime(Math.min(st.t, tune.roundTime)); HX.why = st.ending; saveBest(st.score); HX.best = readBest(); HX.place = addTop(st); }
+    else if (!(BOSS.on && !BOSS.dead) && clockT() >= tune.roundTime) { st.ending = 'time'; HX.endT = 1; sfx('lose'); }
+    if (st.ending) { st.gained = 'DESTRUYERON ' + Math.floor(st.city) + '% EN ' + fmtTime(Math.min(clockT(), tune.roundTime)); HX.why = st.ending; if (c2) campaignEnd(st); saveBest(st.score); HX.best = readBest(); HX.place = addTop(st); }
   } else { HX.endT -= dt; if (HX.endT <= 0) { scene = st.ending === 'win' ? 'results' : 'over'; HX.screenT = uiT; } }
 }
 
@@ -208,7 +211,7 @@ function vsBounds(m) { const B = CITY.T && CITY.T.bounds; if (B) { m.x = clamp(m
 function vsCut(om, i) { if (!om.breathing) return 1; om.breathing = false; om.charging = false; om.muteT = Math.max(om.muteT, 0.8); vsSay('¡CORTADO!', i); return 1.3; }
 // A blow against buildings differs a lot from one monster to the next (reach, size, strength). In a fight those gaps are
 // a third of what they are there, and VS_POW evens out the rest: measured with every character fighting every other one.
-const VS_POW = { reptil: 1.13, cangrejo: 0.97, golem: 0.68, pulpo: 1.67, ala: 1.51, escarabajo: 0.67, gorila: 1.0 };
+const VS_POW = { reptil: 0.82, cangrejo: 0.97, golem: 0.68, pulpo: 1.4, ala: 1.51, escarabajo: 0.67, gorila: 1.0 };
 function vsPow(m) { const p = PL.list.find(q => q.M === m); return p && (VS_POW[p.kind] || MON[p.kind].vs) || 1; }
 function vsPunch(m, cx, cz, rad, dmg, fwx, fwz) {
   if (!vsOn()) return;
@@ -391,11 +394,20 @@ function renderSplit() {
   camera.aspect = VIEWW / RH; camera.fov = cam.fov = tune.camFov; camera.updateProjectionMatrix();
   swapIn(PL.list[0]); swapOut(PL.list[0]);
 }
+// together, in the middle: the clock and how much of the city is down; in the campaign, the level, its goal and the boss too
+function drawTogether(g, w) {
+  const st = state, duel = BOSS.on && !BOSS.dead, left = Math.max(0, tune.roundTime - clockT());
+  panel5(g, w - 46, 2, 92, inCamp() ? 29 : 20);
+  text5(g, duel ? '¡JEFE!' : (inCamp() ? 'N' + (HX.lvl + 1) + ' ' : '') + fmtTime(left) + '  ' + Math.floor(st.city) + '%', w, 5, (duel || left < 30) && Math.floor(uiT * 4) % 2 ? COL.red : COL.white, { align: 'center' });
+  bar5(g, w - 40, 13, 80, 5, st.city / 100, '#e0e0ff', '#222');
+  if (inCamp()) { g.fillStyle = COL.yellow; g.fillRect(w - 40 + 1 + Math.round(78 * goalPct() / 100), 11, 1, 9); drawAlert(g, w, 22); }
+  if (duel) drawBossBar(); else text5(g, String(st.score), w, RH - 24, COL.yellow, { align: 'center' });
+}
 // the HUD for two: each half its own bars, the middle the clock and the city (together) or the rounds (VS)
 function drawHud2() {
   const g = hud, st = state, vs = PL.mode === 'vs', w = RW / 2;
   PL.list.forEach((p, i) => {
-    const m = p.M, x0 = i * w, K = MON[p.kind], mh = tune.monsterHp * K.hp, px = i ? RW - 101 : 3, py = vs ? 3 : 25;
+    const m = p.M, x0 = i * w, K = MON[p.kind], mh = tune.monsterHp * K.hp * PERK.hp, px = i ? RW - 101 : 3, py = vs ? 3 : 25;
     panel5(g, px, py, 98, 34);
     text5(g, 'J' + (i + 1) + ' ' + K.tag, px + 3, py + 3, PCOL[i]);
     const y = py + 12, hf = m.hp / mh;
@@ -417,11 +429,7 @@ function drawHud2() {
     for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) { g.fillStyle = k < R.wins[i] ? PCOL[i] : 'rgba(255,255,255,0.2)'; g.fillRect(w + (i ? 6 + k * 8 : -12 - k * 8), 23, 6, 5); }
     text5(g, 'RONDA ' + R.n, w, 36, COL.gray, { align: 'center' });
   } else {
-    panel5(g, w - 46, 2, 92, 20);
-    const left = Math.max(0, tune.roundTime - st.t);
-    text5(g, fmtTime(left) + '  ' + Math.floor(st.city) + '%', w, 5, left < 30 && Math.floor(uiT * 4) % 2 ? COL.red : COL.white, { align: 'center' });
-    bar5(g, w - 40, 13, 80, 5, st.city / 100, '#e0e0ff', '#222');
-    text5(g, String(st.score), w, RH - 24, COL.yellow, { align: 'center' });
+    drawTogether(g, w);
   }
   drawVsMsg(g);
   if (HX.banner) {

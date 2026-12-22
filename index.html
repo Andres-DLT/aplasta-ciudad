@@ -143,6 +143,10 @@
 <script src="instalar.js"></script>
 <script src="slowmo.js"></script>
 <script src="share.js"></script>
+<script src="racha.js"></script>
+<script src="ganar.js"></script>
+<script src="reto.js"></script>
+<script src="cuenta.js"></script>
 <script>
 'use strict';
 // Test hooks: the fixed step, the clock, window.game, the play and figures
@@ -241,6 +245,7 @@ function fit() {
   if (camera) { camera.aspect = VIEWW / RH; camera.updateProjectionMatrix(); }
   hudBox(true);   // the next step or frame sets the box for its own scene
   styleResize(sw, sh);
+  if (typeof DUI !== 'undefined' && DUI.scr) { duiLayout(); duiFades(); }   // ui.js: the menus over the picture move with it
 }
 const RW0 = 384;   // the HUD's own width: the menus are laid out on it
 // The HUD's box inside the picture. In play, from one edge of the notch to the other, so the bars and the score
@@ -293,10 +298,10 @@ function newCityNum() { // another city: never the one on screen, as the menus o
 }
 // Modes: against the clock (4 minutes), free (no clock: the army keeps coming) and the daily challenge
 // (against the clock, on the same city for everyone that day, picked from the date).
-// The campaign (campaign.js): five cities in a row, each ending with a boss, with a power to pick after each one.
-// Two players on a split screen (players.js): together against the clock, or monster against monster.
-const MODES = ['campaign', 'time', 'free', 'daily', 'coop', 'vs'], SOLO_MODES = MODES.slice(0, 4);   // coop and vs are picked in a room (net.js) or with the phones (tele.js)
-const MODE_NAME = { campaign: 'CAMPAÑA', time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO', coop: '2 JUGADORES', vs: 'VS' };
+// The campaign (campaign.js): six cities in a row, each ending with a boss, with a power to pick after each one.
+// Two players (players.js): together against the clock, together through the campaign, or monster against monster.
+const MODES = ['campaign', 'time', 'free', 'daily', 'coop', 'camp2', 'vs'], SOLO_MODES = MODES.slice(0, 4);   // coop and vs are picked in a room (net.js) or with the phones (tele.js)
+const MODE_NAME = { campaign: 'CAMPAÑA', time: 'CONTRARRELOJ', free: 'LIBRE', daily: 'RETO DIARIO', coop: '2 JUGADORES', camp2: 'CAMPAÑA ENTRE DOS', vs: 'VS' };
 const MODE_KEY = 'aplasta-ciudad-mode';
 function savedMode() { try { const m = localStorage.getItem(MODE_KEY); return SOLO_MODES.includes(m) ? m : 'campaign'; } catch (e) { return 'campaign'; } }
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : MANUAL ? 'time' : savedMode();
@@ -310,12 +315,12 @@ if (params.has('level')) { camp.lvl = Math.max(0, Math.min(CAMP_LEVELS.length - 
 if (MANUAL && !params.has('level')) { camp.lvl = 0; camp.perks = []; }
 let monPickT = -99;   // when the monster last changed: the menu shows its card for a while
 function cycleMonster(d) {
-  monKind = MON_ORDER[(MON_ORDER.indexOf(monKind) + d + MON_ORDER.length) % MON_ORDER.length];
+  monKind = ownStep(monKind, d);   // ganar.js: only the ones already won
   try { localStorage.setItem(MON_KEY, monKind); } catch (e) { /* no storage */ }
   monPickT = uiT; reset(); sfx('roar', 0.35);
 }
 function toggleNight() {
-  if (mode === 'campaign') { showBanner('EN LA CAMPAÑA CADA NIVEL TRAE SU CIELO', 1.6, '#ffd34a'); return; }
+  if (inCamp()) { showBanner('EN LA CAMPAÑA CADA NIVEL TRAE SU CIELO', 1.6, '#ffd34a'); return; }
   nightStart = !nightStart;
   try { localStorage.setItem(NIGHT_KEY, nightStart ? '1' : '0'); } catch (e) { /* no storage */ }
   reset(); sfx('ui_change');
@@ -331,9 +336,10 @@ function dailyNum(day) { // the same number for a date on every device
 let ownCity = cityNum;   // the city the other modes go back to after the daily one
 if (mode === 'daily') cityNum = dailyNum(today());
 function setMode(m) {
+  if (RETO.on) retoOff();   // reto.js: another mode leaves the friend's challenge
   if (m === mode) return;
-  if (mode === 'daily' || mode === 'campaign') cityNum = ownCity; else ownCity = cityNum;
-  if (mode === 'campaign') nightStart = savedNight();
+  if (mode === 'daily' || inCamp()) cityNum = ownCity; else ownCity = cityNum;
+  if (inCamp()) nightStart = savedNight();
   const was2 = twoP();
   mode = m;
   if (was2 && !twoP()) monKind = savedMonster();
@@ -344,7 +350,7 @@ function setMode(m) {
 function cycleMode(d) { const L = SOLO_MODES; setMode(L[(Math.max(0, L.indexOf(mode)) + d + L.length) % L.length]); sfx('ui_change'); }
 function reset(fresh) { // fresh: a new city; otherwise the same one again (the daily city stays the daily city)
   if (mode === 'daily') cityNum = dailyNum(today());
-  else if (mode === 'campaign') { cityNum = LV().city; if (!params.has('night')) nightStart = LV().night; }
+  else if (inCamp()) { cityNum = LV().city; if (!params.has('night')) nightStart = LV().night; }
   else if (fresh) cityNum = newCityNum();
   seed = cityNum;
   state = newState();   // game.js: what tests read (time, score, health, the city's percent, gained)
@@ -361,7 +367,7 @@ const scenes = {
       if (UI.scr === 'main') {
         if (pressed('KeyP')) { startPlay(); return; }   // Start on a controller plays at once
         if (pressed('KeyT') && !inCamp()) { toggleNight(); return; }
-        if (pressed('KeyN') && !inCamp() && mode !== 'daily') { otherCity(1); return; }
+        if (pressed('KeyN') && !inCamp() && mode !== 'daily' && !RETO.on) { otherCity(1); return; }
       }
       if (pressed('KeyI')) installGame();   // pads.js: add the game to the home screen, where the browser offers it
       menuStep();
@@ -387,7 +393,7 @@ const scenes = {
       ambience(false, false); endScreenTick(dt);
       if (uiT >= UI.lockT && UI.scene === scene && !NET.on) {
         if (pressed('KeyR')) { reset(); scene = 'play'; return; }
-        if (pressed('KeyN') && !inCamp() && mode !== 'daily') { reset(true); scene = 'play'; return; }
+        if (pressed('KeyN') && !inCamp() && mode !== 'daily' && !retoLive()) { reset(true); scene = 'play'; return; }
       }
       menuStep();   // menu.js: the buttons under the figures
     },
@@ -398,7 +404,7 @@ const scenes = {
       ambience(false, false); endScreenTick(dt);
       if (uiT >= UI.lockT && UI.scene === scene && !inCamp() && !NET.on) {
         if (pressed('KeyR')) { reset(); scene = 'play'; return; }
-        if (pressed('KeyN') && mode !== 'daily') { reset(true); scene = 'play'; return; }
+        if (pressed('KeyN') && mode !== 'daily' && !retoLive()) { reset(true); scene = 'play'; return; }
       }
       menuStep();
     },
@@ -406,7 +412,7 @@ const scenes = {
   },
   perk: { // between campaign levels: pick one of three powers (menu.js: arrows, click or tap a card)
     update(dt) { ambience(false, false); endScreenTick(dt); menuStep(); },
-    draw() { hudClear(true); if (!renderer) { drawNoGL(); return; } renderWorld(true); drawPerkHud(); },
+    draw() { hudClear(true); if (!renderer) { drawNoGL(); return; } if (PL.n > 1) renderSplit(); else renderWorld(true); drawPerkHud(); },
   },
 };
 
@@ -437,6 +443,7 @@ function tick() {
   while (acc >= STEP) { if (!step()) { acc = Math.min(acc, STEP * 1.5); break; } acc -= STEP; }
   ALPHA = Math.min(1, acc / STEP); // draw between steps, so the view never judders
   musicTick();   // music.js: schedules the next notes ahead of time
+  cuentaTick(); cuentaFrame();   // cuenta.js: how it is played, in totals
   drawFrame();
   slowAfterDraw(fdt);   // slowmo.js: keeps the moment for the share card
 }
@@ -483,7 +490,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 reset();
 makeFavicon();
 scene = params.get('scene') || 'title';
+cuentaOpen();   // cuenta.js
 netBoot();   // net.js: the game opened from a room's link joins that room
+retoBoot();  // reto.js: or from a friend's challenge
 teleBoot();  // tele.js: ?tele=1 opens the game as the TV, waiting for phones
 if (params.get('touch') === '1') enableTouch(); // to see the touch controls without a touch screen
 last = clock.now();

@@ -69,10 +69,10 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
   G.curCause = 'shock';
   const seen = new Set();
   let cur = best;
-  for (let hop = 0; hop < (golf ? 7 : 5) && cur; hop++) {
+  for (let hop = 0; hop < 5 && cur; hop++) {
     seen.add(cur.b);
     arc(from, [cur.x, cur.y, cur.z]);
-    if (golf) { hitBlocks(cur.x, cur.y, cur.z, 3.4, 2, { cause: 'shock', dx, dz, speed: 14, settle: false }); fx('flash', cur.x, cur.y, cur.z, 0, 0, 0, 0.1, 1.4, 2.6); }
+    if (golf) { hitBlocks(cur.x, cur.y, cur.z, 3.1, 2, { cause: 'shock', dx, dz, speed: 14, settle: false }); fx('flash', cur.x, cur.y, cur.z, 0, 0, 0, 0.1, 1.4, 2.6); }
     else zap(cur);
     // the next: a block of another building, close enough to leap to
     from = [cur.x, cur.y, cur.z];
@@ -89,7 +89,7 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
 }
 function zap(bl) { // a strike on one block: glass bursts, the rest cracks, the building loses its power
   if (bl.b.power === 2) cutPower(bl.b);
-  bl.hp -= bl.mat === 3 ? 9 : 1;
+  bl.hp -= bl.mat === 3 ? 9 : 1.5;
   if (bl.hp <= 0) killBlock(bl, 'shock', vspread(1), vspread(1), 8, 0);
   else darken(bl, 0.85);
   fxSparks(bl.x, bl.y, bl.z, 4, 10);
@@ -111,7 +111,7 @@ function arc(a, b) { // a jagged line of light between two points (mods.js: a go
 function heatOf(m) { return MK().own === 'sol' ? 1 + Math.min(2.2, m.holdT * 1.1) : 1; }
 function homeSwing(m) {
   const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), cx = m.x + fwx * 6, cz = m.z + fwz * 6;
-  hitBlocks(cx, 6, cz, 7, 4, { cause: 'charge', dx: fwx, dz: fwz, speed: 26 });
+  hitBlocks(cx, 6, cz, 6, 4, { cause: 'charge', dx: fwx, dz: fwz, speed: 26 });
   meleeArmy(cx, cz, 7, fwx, fwz, 'punch'); bossMelee(cx, cz, 6, 18, 'punch'); breakLamps(cx, cz, 7);
   if (typeof vsHome === 'function') vsHome(m, cx, cz, fwx, fwz);
   fx('smear', cx, 7, cz, 0, 0, 0, 0.18, 7, 10, 1.0, 0.95, 0.8, 1.2); fx('ring', cx, 0.12, cz, 0, 0, 0, 0.4, 2, 9);
@@ -154,7 +154,7 @@ function iceStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
     if ((vx * dx + vy * dy + vz * dz) / Math.sqrt(d2) < cosA - 0.08) continue;
     bl.heat += dt;
     if (!bl.frozen) { if (bl.heat > 0.25) freezeBlock(bl); }
-    else if (bl.heat > (bl.mat === 3 ? 0.6 : bl.mat === 1 ? 1.0 : 1.7)) { // kept in the cold it cracks by itself: glass, wood, then brick
+    else if (bl.heat > (bl.mat === 3 ? 0.45 : bl.mat === 1 ? 0.7 : 0.9)) { // kept in the cold it cracks by itself: glass, wood, then brick
       if (vrng() < 0.5) fx('glint', bl.x, bl.y, bl.z, vspread(6), vrand(2, 6), vspread(6), 0.7, 0.5, 0.3, 0.7, 0.9, 1.0);
       G.accGlass++; G.curCause = 'ice'; killBlock(bl, 'ice', dx, dz, 6, 0); broke = true;
     }

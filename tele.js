@@ -100,7 +100,7 @@ function telePads() {
   teleState();
   return out;
 }
-// the TV's lobby offers the modes that fit how many phones are in: one, the one-player modes; two, together or VS
+// the TV's lobby offers the modes that fit how many phones are in: one, the one-player modes; two, together, the campaign or VS
 function teleModes() {
   const n = teleN();
   if (n === TV.lastN || scene !== 'title') return;
@@ -108,7 +108,8 @@ function teleModes() {
   if (n >= 2 && !twoP()) { TV.mode1 = mode; setMode('coop'); }
   else if (n < 2 && twoP()) setMode(TV.mode1 || 'campaign');
 }
-function teleModeList() { return teleN() >= 2 ? ['coop', 'vs'] : ['campaign', 'time', 'free', 'daily']; }
+function teleModeList() { return teleN() >= 2 ? ['coop', 'camp2', 'vs'] : ['campaign', 'time', 'free', 'daily']; }
+function teleLvlStep() { const c = CAMPS.two; if (c.lvl) campZero(c); else CAMPS.two = loadCamp(CAMP2_KEY); reset(); sfx('ui_change'); }   // the campaign for two: the level they were at, or from the start
 function teleModeStep(d) { const L = teleModeList(), i = L.indexOf(mode); setMode(L[(i + d + L.length) % L.length]); sfx('ui_change'); }
 
 // ---- what each phone shows: the remote, the controller, or a word on why it waits ----------------------------------------
@@ -145,6 +146,7 @@ function teleItems(L, row, y) {
   if (n) { L.push({ id: 'play', t: 'big', label: 'JUGAR', x: LX, y, w: LW, h: 26, act: startPlay }); y += 31; }
   else { L.push({ t: 'text', label: 'ESPERANDO CELULARES…', x: LX, y: y + 4, w: LW, h: 10 }); y += 18; }
   y = row(L, y, 'mode', 'MODO', MODE_NAME[mode], () => teleModeStep(1), teleModeStep);
+  if (mode === 'camp2') { const far = loadCamp(CAMP2_KEY).lvl; y = row(L, y, 'lvl', 'NIVEL', (camp.lvl + 1) + ' DE ' + CAMP_LEVELS.length, far ? teleLvlStep : null, far ? teleLvlStep : null); }
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'J' + (i + 1), MON[PL.kinds[i]].tag, () => cyclePlayer(i, 1), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => cycleMonster(1), d => cycleMonster(d));
   const asking = uiT - TV.askT < 3;   // two presses: a phone's OK by mistake doesn't close the room on everyone

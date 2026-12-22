@@ -46,6 +46,10 @@ const DUI_CSS = `
 #dui .hint { position: relative; margin-top: -2px; background: var(--card); border: 2px solid var(--ink); border-radius: 14px 10px 14px 12px; padding: 6px 10px; font-size: 16px; box-shadow: 0 3px 0 rgba(var(--inkr),0.3); max-width: 240px; pointer-events: auto; }
 #dui .hint::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -6px; width: 12px; height: 12px; background: var(--card); border: 2px solid var(--ink); border-width: 2px 0 0 2px; transform: rotate(45deg); }
 #dui .hint b { color: var(--acc); }
+#dui .hint.reto { max-width: 330px; }
+#dui .chip.fl { border-style: solid; border-color: var(--acc); } #dui .chip.fl .ico { width: 20px; height: 20px; color: var(--acc); vertical-align: -4px; }
+#dui .lockd { font-size: 17px; max-width: 320px; } #dui .lockd .ico { width: 22px; height: 22px; vertical-align: -5px; margin-right: 5px; color: var(--gold); }
+#dui .dots i.lk { background: none; border: 1.5px solid rgba(var(--inkr),0.35); } #dui .dots i.lk.on { border-color: var(--acc); }
 #dui .hint button { border: 0; background: none; color: var(--ink2); text-decoration: underline; font-size: 15px; padding: 0 0 0 6px; }
 #dui .paper { position: absolute; background: rgba(var(--papr),0.94); border-left: 2px solid rgba(var(--inkr),0.5); pointer-events: none; }
 /* sheets and lists */
@@ -159,6 +163,7 @@ const DICO = {
   slow: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
   lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
+  flame: '<path d="M12 3c.6 3.4 5.2 5.3 5.2 10.2A5.2 5.2 0 0 1 12 18.500a5.200 5.200 0 0 1-5.200-5.300c0-2.200 1.200-3.500 2.200-4.600.2 1.700.8 2.700 1.700 3.100C10.400 8.600 10.700 5.700 12 3z"/><path d="M8.500 21h7"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/>',
 };
 const dico = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + DICO[k] + '</svg>';
@@ -191,10 +196,10 @@ function bars(K) { return '<div class="stats">' + [[t('Vida', 'Health'), 'var(--
 function tog(on) { return '<span class="tog' + (on ? ' on' : '') + '"><i></i></span>'; }
 function modeLine(m) { // each mode in a few words
   const p = tune.winPercent + '%', min = Math.round(tune.roundTime / 60);
-  if (m === 'campaign') return t('Nivel ', 'Level ') + (camp.lvl + 1) + ': ' + desc(LV().name);
+  if (m === 'campaign') { const c = m === mode ? camp : CAMPS.one; return t('Nivel ', 'Level ') + (c.lvl + 1) + ': ' + desc(CAMP_LEVELS[c.lvl].name); }
   if (m === 'time') return t('Derriba el ' + p + ' en ' + min + ' minutos', 'Smash ' + p + ' in ' + min + ' minutes');
   if (m === 'free') return t('Derriba el ' + p + ', sin reloj', 'Smash ' + p + ', no clock');
-  if (m === 'daily') return t('La misma ciudad para todos hoy', 'The same city for everyone today');
+  if (m === 'daily') return t('La misma ciudad para todos hoy', 'The same city for everyone today') + (rachaN() ? ' · ' + rachaText() : '');   // racha.js
   return desc(modeLines(m)[1].s);
 }
 function monSwap(d) { cycleMonster(d); }
@@ -206,16 +211,17 @@ function homeHtml(sheet) {
   h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
   h += '<div class="side">';
   h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small></div>';
-  h += btn('pb main play', t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
-  if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b> para empezar.', 'Tap <b>PLAY</b> to start.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
-  h += btn('chip', dEsc(desc(MODE_NAME[md])) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
+  h += btn('pb main play', RETO.on ? t('ACEPTAR RETO', 'TAKE IT ON') : t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
+  if (RETO.on && !sheet) h += '<div class="hint inst reto"><b>' + dEsc(retoHome()) + '</b><br>' + dEsc(desc(MODE_NAME[md]) + ' · ' + shareCity()) + btn('', t('Quitar', 'Remove'), retoOff) + '</div>';   // reto.js: a friend's challenge
+  else if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b> para empezar.', 'Tap <b>PLAY</b> to start.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
+  if (!RETO.on || sheet) h += btn('chip', dEsc(desc(MODE_NAME[md])) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
   if (twoP()) h += '<div class="p2">' + [0, 1].map(i => btn('chip', t('J', 'P') + (i + 1) + ': ' + dEsc(desc(MON[PL.kinds[i]].tag)), () => openScr('pick', { what: 'p' + i }))).join('') + '</div>';
-  else h += '<div class="goal">' + dEsc(modeLine(md)) + '</div>';
+  else if (!RETO.on) h += rachaNudge() && !sheet && DUI.hintOff ? btn('chip fl', dico('flame') + ' ' + rachaText() + ' · <u>' + t('jugar el reto de hoy', "play today's challenge") + '</u>', () => setMode('daily')) : '<div class="goal">' + dEsc(modeLine(md)) + '</div>';
   h += '<div class="icons">' + btn('', '<span>' + dico('friends') + '</span>' + t('Amigos', 'Friends'), () => openScr('friends')) +
     btn('', '<span>' + dico('trophy') + '</span>' + t('Récords', 'Records'), () => { if (typeof wrOn === 'function' && wrOn()) wrOpen('list'); else openScr('records'); }) +
     (typeof postCount === 'function' && postCount() ? btn('', '<span>' + dico('card') + (postUnseen() ? '<em class="dot"></em>' : '') + '</span>' + t('Postales', 'Postcards'), () => openScr('postales')) : '') +   // postales.js
     btn('', '<span>' + dico('gear') + '</span>' + t('Ajustes', 'Settings'), () => openScr('set')) + '</div>';
-  if (!sheet && typeof instNudge === 'function' && instNudge() && DUI.hintOff) h += '<div class="hint inst">' + t('<b>Instálalo</b> como app y juega sin internet.', '<b>Install it</b> as an app and play offline.') + btn('', t('Cómo', 'How'), instOpen) + btn('', t('Ahora no', 'Not now'), instNudgeOff) + '</div>';   // instalar.js, once
+  if (!sheet && !RETO.on && typeof instNudge === 'function' && instNudge() && DUI.hintOff) h += '<div class="hint inst">' + t('<b>Instálalo</b> como app y juega sin internet.', '<b>Install it</b> as an app and play offline.') + btn('', t('Cómo', 'How'), instOpen) + btn('', t('Ahora no', 'Not now'), instNudgeOff) + '</div>';   // instalar.js, once
   if (!sheet && typeof isOffline === 'function' && isOffline()) h += '<div class="goal">' + t('Sin internet: se juega igual, menos en línea y en la tele.', 'Offline: it still plays, except online and on the TV.') + '</div>';
   h += '</div>';
   if (sheet) {
@@ -245,10 +251,12 @@ function monHtml() {
   h += '<div class="blob" data-blob="1" data-lr="pick"></div>';
   h += btn('arw al', '‹', () => { DUI.monI = (DUI.monI + MON_ORDER.length - 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"') + btn('arw ar', '›', () => { DUI.monI = (DUI.monI + 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"');
   h += '<div class="side mon"><div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + dEsc(desc(K.line.split(' · ')[0])) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small></div>';
+  const open = i >= 0 || monOpen(k);   // ganar.js
   h += '<div class="dim" style="font-size:16px;max-width:320px">' + dEsc(desc(K.line.split(' · ')[1] || '')) + '</div>' + bars(K);
   if (K.parody) h += '<div class="dim" style="font-size:14px;max-width:320px">' + PARODY_NOTE() + '</div>';   // mods.js
-  h += '<div class="dots">' + MON_ORDER.map((x, j) => '<i class="' + (j === DUI.monI ? 'on' : '') + '"></i>').join('') + '</div>';
-  h += btn('pb main', k === now ? t('Elegido', 'Picked') : t('Elegir este', 'Pick this one'), () => { if (i < 0) setMonster(k); else setPlayerKind(i, k); DUI.monI = -1; goBack(); }, ' data-first="1" data-lr="pick" style="font-size:24px;padding:6px 34px"') + '</div>';
+  h += '<div class="dots">' + MON_ORDER.map((x, j) => '<i class="' + (i >= 0 || monOpen(x) ? '' : 'lk ') + (j === DUI.monI ? 'on' : '') + '"></i>').join('') + '</div>';
+  if (!open) h += '<div class="lockd">' + dico('lock') + ownHow(k) + '</div>' + btn('pb main', t('Ir a la campaña', 'Go to the campaign'), () => { setMode('campaign'); DUI.monI = -1; goBack(); UI.want = 'play'; }, ' data-first="1" data-lr="pick" style="font-size:22px;padding:6px 26px"') + '</div>';
+  else h += btn('pb main', k === now ? t('Elegido', 'Picked') : t('Elegir este', 'Pick this one'), () => { if (i < 0) setMonster(k); else setPlayerKind(i, k); DUI.monI = -1; goBack(); }, ' data-first="1" data-lr="pick" style="font-size:24px;padding:6px 34px"') + '</div>';
   return h;
 }
 function setHtml() {
@@ -284,7 +292,7 @@ function setHtml() {
   h += btn('row', dico('lock') + '<div><b>' + t('Privacidad', 'Privacy') + '</b></div><span class="end">›</span>', privacyOpen);   // nativa.js
   if (campProgress()) {
     const asking = uiT - UI.askT < 3;
-    h += btn('row', dico('book') + '<div><b>' + (asking ? t('¿Seguro? Toca otra vez', 'Sure? Tap again') : t('Campaña de cero', 'Restart campaign')) + '</b><small>' + t('Borra el avance: nivel ', 'Erases progress: level ') + (camp.lvl + 1) + '</small></div>', () => {
+    h += btn('row', dico('book') + '<div><b>' + (asking ? t('¿Seguro? Toca otra vez', 'Sure? Tap again') : t('Campaña de cero', 'Restart campaign')) + '</b><small>' + t('Borra el avance: nivel ', 'Erases progress: level ') + (CAMPS.one.lvl + 1) + '</small></div>', () => {
       if (uiT - UI.askT < 3) { restartCampaign(); UI.askT = -9; if (mode === 'campaign') reset(); showBanner('CAMPAÑA DESDE EL NIVEL 1', 1.6, '#ffd34a'); }
       else { UI.askT = uiT; }
     });
@@ -326,11 +334,14 @@ function pauseHtml() {
 }
 function endHtml() {
   const st = state, win = scene === 'results';
-  const head = win ? (inCamp() ? (HX.campDone ? '¡CAMPAÑA COMPLETA!' : '¡NIVEL ' + (camp.lvl + 1) + ' SUPERADO!') : '¡CIUDAD ARRASADA!') : HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!';
+  const head = win ? winTitle() : HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!';
   let h = '<div class="over"><div class="card"><div class="stamp' + (win ? ' win' : '') + '">' + dEsc(desc(head)) + '</div>';
   h += '<div class="score" data-live="1">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
   if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
   h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div>';
+  const rl = retoEndLine(); if (rl) h += '<div class="line wr' + (rl[1] ? ' hot' : '') + '">' + dEsc(rl[0]) + '</div>';   // reto.js
+  if (OWN.fresh) h += '<div class="newrec" style="margin-bottom:10px">' + t('¡Nuevo monstruo! ', 'New monster! ') + dEsc(descName(MON[OWN.fresh].name)) + '</div>';   // ganar.js
+  const sl = rachaEndLine(); if (sl) h += '<div class="line wr">' + dEsc(sl) + '</div>';   // racha.js
   const pl = typeof postEndLine === 'function' ? postEndLine() : '';   // postales.js: the postcards this round
   if (pl) h += '<div class="line wr">' + dEsc(pl) + '</div>';
   const wl = typeof wrEndLine === 'function' ? wrEndLine() : null;   // records.js: the world table
@@ -341,7 +352,7 @@ function endHtml() {
   h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });
   if (DUI.det) {
     const top = readTop(), best = Math.max(top[0] ? top[0].s : 0, st.score);
-    h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (camp.lvl + 1) + ': ' + LV().name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + dEsc(cityLine(cityNum)) + '</div>';
+    h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (HX.lvl + 1) + ': ' + CAMP_LEVELS[HX.lvl].name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + dEsc(cityLine(cityNum)) + '</div>';
   }
   return h + '</div></div>';
 }
@@ -569,4 +580,5 @@ function duiDrawTitle(g) {
   else if (twoP()) kind = PL.kinds[0];
   g.clearRect(b.x, b.y, b.w, b.h);
   withMon(kind, () => drawMonsterPreview(b.x, b.y, b.w, b.h));
+  if (s === 'mon' && !(UI.pick && UI.pick.what[0] === 'p') && !monOpen(kind)) { g.fillStyle = veil(0.62); g.fillRect(b.x, b.y, b.w, b.h); }   // ganar.js: one still to win, in the shade
 }

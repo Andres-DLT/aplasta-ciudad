@@ -424,17 +424,25 @@ function hitBlocks(cx, cy, cz, r, dmg, o) {
 }
 
 // ---- fire --------------------------------------------------------------------------------------------------
-function ignite(bl) {
-  if (!bl.alive || bl.mat !== 1 || bl.burn > 0) return false;
-  bl.burn = tune.burnTime * (0.75 + 0.5 * rng());
+// Wood catches at once and passes it on far. The real cities have next to none: there it is brick that catches, once the
+// monster's own fire has heated it for a moment (inside: game.js breath). It burns from within, and climbs the building.
+function ignite(bl, inside) {
+  if (!bl.alive || (bl.mat !== 1 && !inside) || bl.burn > 0 || bl.frozen) return false;
+  bl.burn = (bl.mat === 1 ? tune.burnTime : tune.burnInside) * (0.75 + 0.5 * rng());
   burning.push(bl); touchBlock(bl);
   return true;
+}
+function climbFire(s) { // half a second of a brick or glass block burning: up to the floor above, or to the room next door
+  const b = s.b, at = (x, y, z) => x < 0 || z < 0 || x >= b.nx || z >= b.nz || y >= b.ny ? null : b.grid[(y * b.nz + z) * b.nx + x];
+  const up = at(s.ix, s.iy + 1, s.iz), k = Math.floor(rng() * 4), side = at(s.ix + (k === 0 ? 1 : k === 1 ? -1 : 0), s.iy, s.iz + (k === 2 ? 1 : k === 3 ? -1 : 0));
+  if (up && rng() < tune.climbChance) ignite(up, true);
+  if (side && rng() < tune.climbChance * 0.6) ignite(side, true);
 }
 function updateFire(dt) {
   // each burning block counts down, then falls in pieces
   for (let k = burning.length - 1; k >= 0; k--) {
     const bl = burning[k];
-    if (!bl.alive) { burning.splice(k, 1); continue; }
+    if (!bl.alive || bl.frozen) { burning.splice(k, 1); continue; }   // frost puts it out
     bl.burn -= dt;
     if (bl.burn <= 0) { burning.splice(k, 1); G.curCause = 'fire'; killBlock(bl, 'fire', 0, 0, 0, 0.05 + vrng() * 0.3); }
   }
@@ -452,6 +460,7 @@ function updateFire(dt) {
       }
     }
     for (const bl of fresh) ignite(bl);
+    for (let k = 0, n = burning.length; k < n; k++) if (burning[k].mat !== 1) climbFire(burning[k]);
     if (burning.length) {
       const R3 = R2 * 6;
       for (let n = 0; n < 2; n++) { // an ember: a random wooden block within reach of a burning one, more than a step away
@@ -746,7 +755,12 @@ function updatePuddles(dt) {
     if (p.tick > 0) continue;
     p.tick = 0.4;
     const r2 = (p.r + 1.2) * (p.r + 1.2);
-    for (const bl of CITY.blocks) if (bl.alive && bl.mat === 1 && bl.y < 3 && bl.burn <= 0) { const dx = bl.x - p.x, dz = bl.z - p.z; if (dx * dx + dz * dz < r2) ignite(bl); }
+    G.curCause = 'lava';
+    for (const bl of CITY.blocks) if (bl.alive && bl.y < 3 && bl.burn <= 0) { // it sets wood on fire and eats into the ground floor of the rest, until what stands on it comes down
+      const dx = bl.x - p.x, dz = bl.z - p.z; if (dx * dx + dz * dz >= r2) continue;
+      if (bl.mat === 1) ignite(bl); else { bl.hp -= tune.lavaMelt; if (bl.hp <= 0) killBlock(bl, 'lava', dx, dz, 3, 0); else if (vrng() < 0.5) darken(bl, 0.9); }
+    }
+    settleColumns();
     for (const s of ARMY.soldiers) if (s.st !== 2) { const dx = s.x - p.x, dz = s.z - p.z; if (dx * dx + dz * dz < p.r * p.r) killSoldier(s, dx, dz, 6, 'lava'); }
     for (const t of ARMY.tanks.slice()) { const dx = t.x - p.x, dz = t.z - p.z; if (dx * dx + dz * dz < (p.r + 2) * (p.r + 2)) hurtTank(t, 1.4, 'lava'); }
     vsPuddle(p);   // players.js: it burns the other monster too

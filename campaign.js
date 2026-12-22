@@ -1,6 +1,6 @@
 'use strict';
-// The challenge and the progression: the army's alert level, the fighter jets, the campaign's five levels,
-// the boss at the end of each one, and the powers you pick between levels.
+// The challenge and the progression: the army's alert level, the fighter jets, the campaign's six levels,
+// the boss at the end of each one, and the powers you pick between levels. One player, or two together ('camp2').
 // Everything here runs on the fixed step and draws from rng() like the rest of the game, so a city with the
 // same inputs plays out the same way.
 
@@ -23,7 +23,7 @@ const BOSS_KINDS = [
   { name: 'ACORAZADO', hp: 330, scale: 1.22, speed: 6.4, laser: true, salvo: 8, color: [0.74, 0.62, 0.42], trim: [0.9, 0.2, 0.12], core: [1.0, 0.6, 0.2] },
   { name: 'TITÁN DE ACERO', hp: 420, scale: 1.32, speed: 7.6, laser: true, salvo: 9, color: [0.20, 0.20, 0.24], trim: [1.0, 0.82, 0.25], core: [1.0, 0.2, 0.9] },
 ];
-// the powers: one of three offered after each level; each can be taken once
+// the powers: three of them, drawn at random, are offered after each level; each can be taken once
 const PERKS = [
   { id: 'vida', name: 'PIEL GRUESA', desc: '+30% DE VIDA MÁXIMA' },
   { id: 'puno', name: 'PUÑOS DE ROCA', desc: 'TUS GOLPES HACEN +50% DE DAÑO' },
@@ -33,23 +33,36 @@ const PERKS = [
   { id: 'coraza', name: 'ESCAMAS DE ACERO', desc: 'RECIBES 25% MENOS DAÑO' },
   { id: 'regen', name: 'REGENERACIÓN', desc: 'RECUPERAS VIDA POCO A POCO' },
   { id: 'rugido', name: 'RUGIDO SÍSMICO', desc: 'TU RUGIDO DERRIBA SOLDADOS Y ATURDE TANQUES' },
+  { id: 'zancada', name: 'ZANCADA', desc: 'CAMINAS 20% MÁS RÁPIDO' },
+  { id: 'aliento', name: 'ALIENTO LARGO', desc: 'TU ESPECIAL GASTA 35% MENOS FURIA' },
+  { id: 'hambre', name: 'HAMBRE', desc: 'CADA EDIFICIO QUE CAE TE CURA EL DOBLE' },
+  { id: 'imparable', name: 'IMPARABLE', desc: 'TU COMBO DURA EL DOBLE' },
 ];
-const CAMP_KEY = 'aplasta-ciudad-campana';
-const PERK = { hp: 1, punch: 1, stomp: 1, stompCd: 1, ray: 1, rage: 1, rageFull: false, armor: 1, regen: 0, roar: false };
-function loadCamp() {
+const CAMP_KEY = 'aplasta-ciudad-campana', CAMP2_KEY = CAMP_KEY + '-2j';
+const PERK0 = { hp: 1, punch: 1, stomp: 1, stompCd: 1, ray: 1, rage: 1, rageFull: false, armor: 1, regen: 0, roar: false, walk: 1, cost: 1, heal: 1, combo: 1 }, PERK = Object.assign({}, PERK0);
+// lvl: the level to play · perks: the powers held · offer: the three to pick from, once a level is won (kept, so closing the
+// game then loses nothing and the three don't change) · total, best, wins: the points of the whole campaign, and how often it was won
+function loadCamp(key) {
   try {
-    const c = JSON.parse(localStorage.getItem(CAMP_KEY) || 'null');
-    if (c && typeof c.lvl === 'number' && Array.isArray(c.perks)) return { lvl: Math.max(0, Math.min(CAMP_LEVELS.length - 1, c.lvl)), perks: c.perks.filter(p => PERKS.some(q => q.id === p)), wins: c.wins | 0, best: c.best | 0 };
+    const c = JSON.parse(localStorage.getItem(key) || 'null'), ids = a => a.filter(p => PERKS.some(q => q.id === p));
+    if (c && typeof c.lvl === 'number' && Array.isArray(c.perks)) return { lvl: Math.max(0, Math.min(CAMP_LEVELS.length - 1, c.lvl | 0)), perks: ids(c.perks), offer: Array.isArray(c.offer) ? ids(c.offer).slice(0, 3) : [], total: c.total | 0, wins: c.wins | 0, best: c.best | 0 };
   } catch (e) { /* no storage */ }
-  return { lvl: 0, perks: [], wins: 0, best: 0 };
+  return { lvl: 0, perks: [], offer: [], total: 0, wins: 0, best: 0 };
 }
-let camp = loadCamp();
-function saveCamp() { try { localStorage.setItem(CAMP_KEY, JSON.stringify(camp)); } catch (e) { /* no storage */ } }
+// the campaign being played: this player's own, the one played by two (each phone keeps a copy), or a friend's challenge (reto.js)
+const CAMPS = { one: loadCamp(CAMP_KEY), two: loadCamp(CAMP2_KEY) };
+function campNow() { return mode === 'camp2' ? CAMPS.two : mode === 'campaign' && RETO.on && RETO.camp ? RETO.camp : CAMPS.one; }
+Object.defineProperty(window, 'camp', { get: campNow });
+function saveCamp() {
+  const c = campNow(); if (c === RETO.camp) return;
+  if (c === CAMPS.two && NET.on && NET.role === 'guest' && loadCamp(CAMP2_KEY).lvl > c.lvl) return;   // a guest who got further with someone else keeps that
+  try { localStorage.setItem(c === CAMPS.two ? CAMP2_KEY : CAMP_KEY, JSON.stringify(c)); } catch (e) { /* no storage */ }
+}
 function LV() { return CAMP_LEVELS[camp.lvl]; }
-function inCamp() { return typeof mode !== 'undefined' && mode === 'campaign'; }
+function inCamp() { return typeof mode !== 'undefined' && (mode === 'campaign' || mode === 'camp2'); }
 function goalPct() { return inCamp() ? LV().goal : tune.winPercent; }
-function applyPerks() { // the powers you hold change these numbers; outside the campaign they are all neutral
-  Object.assign(PERK, { hp: 1, punch: 1, stomp: 1, stompCd: 1, ray: 1, rage: 1, rageFull: false, armor: 1, regen: 0, roar: false });
+function applyPerks() { // the powers you hold change these numbers; outside the campaign they are all neutral. With two, they are for both
+  Object.assign(PERK, PERK0);
   if (!inCamp()) return;
   for (const p of camp.perks) {
     if (p === 'vida') PERK.hp = 1.3;
@@ -60,14 +73,18 @@ function applyPerks() { // the powers you hold change these numbers; outside the
     else if (p === 'coraza') PERK.armor = 0.75;
     else if (p === 'regen') PERK.regen = 0.7;    // % of max health per second
     else if (p === 'rugido') PERK.roar = true;
+    else if (p === 'zancada') PERK.walk = 1.2;
+    else if (p === 'aliento') PERK.cost = 0.65;
+    else if (p === 'hambre') PERK.heal = 2;
+    else if (p === 'imparable') PERK.combo = 2;
   }
 }
 function perkName(id) { const p = PERKS.find(q => q.id === id); return p ? p.name : id; }
-// the three powers offered after a level: the same three for the same level and the same powers held
+// the three powers offered after a level: at random. Two phones in a room draw the same three, from the round they just played
 function perkOffer() {
   const left = PERKS.filter(p => !camp.perks.includes(p.id));
-  let s = (camp.lvl + 1) * 7919 + camp.perks.length * 31;
-  const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  let s = NET.on || MANUAL ? (camp.lvl + 1) * 7919 + camp.perks.length * 31 + Math.round(state.score) * 7 + G.destroyed * 13 | 0 : Math.floor(Math.random() * 0x7fffffff);
+  const r = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x80000000; };
   for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = left[i]; left[i] = left[j]; left[j] = t; }
   return left.slice(0, 3);
 }
@@ -257,7 +274,7 @@ function spawnBoss() {
   const a = cam.yaw + (rng() - 0.5) * 0.8;
   let x = clamp(M.x + Math.sin(a) * 30, -66, 66), z = clamp(M.z + Math.cos(a) * 30, -60, 70);
   if (Math.hypot(x - M.x, z - M.z) < 18) { x = clamp(M.x, -60, 60); z = clamp(M.z - 28, -60, 70); }
-  const hp = K.hp;
+  const hp = K.hp * (PL.n > 1 ? BOSS_TWO : 1);
   const b = { k, K, R, x, z, px: x, pz: z, y: 70, py: 70, yaw: Math.atan2(M.x - x, M.z - z), hp, max: hp, st: 'drop', t: 0, atkCd: 2.4, act: null, actT: 0, aim: [0, 0],
     marks: [], walk: 0, hurtT: 0, stagger: 0, deadT: 0, crushT: 0, hitBy: 0, boomT: 0, laserHit: false, stepIdx: 0, show: 0 };
   R.root.position.set(x, 70, z); R.root.rotation.set(0, b.yaw, 0);
@@ -270,6 +287,18 @@ function spawnBoss() {
   showBanner('¡ALERTA! ¡LLEGA ' + K.name + '!', 2.6, '#ff3a3a');
   sfx('siren'); sfx('jet', 0.6);
   logEvent({ kind: 'boss', step: 'spawn' });
+}
+const BOSS_TWO = 1.7;   // how much more it takes against two monsters
+// with two players it goes after one for a while, then after the other; never after a fallen one
+function bossAim(b, dt) {
+  if (PL.n < 2) return;
+  b.tgT = (b.tgT || 0) - dt;
+  if (!b.tg || b.tg.M.dead || b.tgT <= 0 && !b.act) {
+    const up = PL.list.filter(p => !p.M.dead);
+    b.tg = up.length < 2 ? up[0] || PL.list[0] : b.tg && !b.tg.M.dead ? up.find(p => p !== b.tg) : nearestPlayer(b.x, b.z);
+    b.tgT = 5 + rng() * 3;
+  }
+  aimAt(b.tg);
 }
 function bossHit(dmg, how) { // the monster lands a blow on the boss
   const b = BOSS.b;
@@ -298,6 +327,7 @@ function bossInCone(test, dt) { const b = BOSS.b; if (b && b.hp > 0 && b.st !== 
 function updateBoss(dt) {
   const b = BOSS.b;
   if (!b) return;
+  bossAim(b, dt);
   b.px = b.x; b.pz = b.z; b.py = b.y;
   b.hurtT = Math.max(0, b.hurtT - dt); b.stagger = Math.max(0, b.stagger - dt);
   const K = b.K, S = K.scale, dk = inCamp() ? LV().dmg : 1;
@@ -316,7 +346,7 @@ function updateBoss(dt) {
       for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; fx('dust', b.x + Math.cos(a) * 4, 1, b.z + Math.sin(a) * 4, Math.cos(a) * 22, vrand(2, 5), Math.sin(a) * 22, vrand(0.8, 1.3), 2, 5); }
       G.shake = 1.4; cam.kick = 1; G.freeze = Math.max(G.freeze, 5);
       sfx('boom', 1); sfx('stomp', 1); rumblePattern([140, 60, 220, 60, 90], 1);
-      if (d < 9 * S) hurtMonster(10 * dk, 'boss');
+      forPlayers(() => { if (Math.hypot(M.x - b.x, M.z - b.z) < 9 * S) hurtMonster(10 * dk, 'boss'); });
       meleeArmy(b.x, b.z, 8 * S, 0, 0, 'stomp');
       startRoar(0.6);
     }
@@ -355,7 +385,7 @@ function updateBoss(dt) {
     if (si !== b.stepIdx) { b.stepIdx = si; G.shake = Math.max(G.shake, 0.35); sfxAt('mechStep', 0.9, b.x, b.z); rumble(0.3, 40); fxStep(b.x + Math.cos(b.yaw) * 2.2 * (si & 1 ? 1 : -1), b.z - Math.sin(b.yaw) * 2.2 * (si & 1 ? 1 : -1), false); }
   }
   // it shoves the monster back if they stand too close
-  if (d < 6.5 * S && d > 0.01) { const push = (6.5 * S - d) * 0.5; moveSlide(M, dx / d * push, dz / d * push, MK().rad); }
+  forPlayers(() => { const ox = M.x - b.x, oz = M.z - b.z, e = Math.hypot(ox, oz); if (e < 6.5 * S && e > 0.01) { const push = (6.5 * S - e) * 0.5; moveSlide(M, ox / e * push, oz / e * push, MK().rad); } });
   // choosing an attack
   if (!b.act && b.stagger <= 0) {
     b.atkCd -= dt;
@@ -405,7 +435,7 @@ function updateBoss(dt) {
           if (t >= 0 && t <= L && Math.abs(vx * uz - vz * ux) <= 2.6) killBlock(bl, 'boss', ux, uz, 12, t / L * 0.3);
         }
         settleColumns();
-        { const vx = M.x - sx, vz = M.z - sz, t = vx * ux + vz * uz; if (t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= 3.0 + MK().rad * 0.6) hurtMonster(19 * dk, 'boss'); }
+        forPlayers(() => { const vx = M.x - sx, vz = M.z - sz, t = vx * ux + vz * uz; if (t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= 3.0 + MK().rad * 0.6) hurtMonster(19 * dk, 'boss'); });
         for (const s of ARMY.soldiers) if (s.st !== 2) { const vx = s.x - sx, vz = s.z - sz, t = vx * ux + vz * uz; if (t >= 0 && t <= L && Math.abs(vx * uz - vz * ux) <= 3) killSoldier(s, ux, uz, 14, 'boss'); }
         HX.laser = { sx, sz, ux, uz, L, y0: 16 * S, t: 0.5, max: 0.5 };
         for (let dd = 0; dd < L; dd += 2) {
@@ -535,35 +565,43 @@ function roarBlast() {
 // ---- one step: everything in this file that moves --------------------------------------------------------------
 function resetChallenge() { resetAlert(); resetJets(); resetBoss(); HX.laser = null; HX.bossHurt = 0; if (ALERT.lvl >= 3) JETS.next = 30; }
 function updateChallenge(dt) {
+  const m0 = M, k0 = monKind;
   updateAlert(dt);
+  if (PL.n > 1) { const p = PL.list[Math.floor(state.t / 9) % 2]; aimAt(p.M.dead ? PL.list[1 - p.idx] : p); }   // the jets go for one, then for the other
   updateJets(dt);
   updateBoss(dt);
+  M = m0; monKind = k0;
   updateLaser(dt);
   if (BOSS.on && !BOSS.dead) HX.bossClock = (HX.bossClock || 0) + dt;
   HX.bossHurt = Math.max(0, (HX.bossHurt || 0) - dt);
-  if (PERK.regen > 0 && !M.dead && !state.ending) M.hp = Math.min(maxHp(), M.hp + PERK.regen / 100 * maxHp() * dt);
+  if (PERK.regen > 0 && !state.ending) forPlayers(() => { if (!M.dead) M.hp = Math.min(maxHp(), M.hp + PERK.regen / 100 * maxHp() * dt); });
 }
 function challengeSprites() { jetSprites(); bossSprites(); }
 
 // ---- the end of a campaign level, and the choice of a power ---------------------------------------------------------
 function campaignEnd(st) {
   HX.campDone = false;
-  if (st.ending !== 'win') return;
+  if (st.ending !== 'win' || camp === RETO.camp) return;   // a friend's challenge doesn't move this player's campaign
+  ownWin(camp.lvl);   // ganar.js: the first bosses give a monster
+  camp.total = (camp.total || 0) + st.score;
   if (camp.lvl >= CAMP_LEVELS.length - 1) {   // the last city: the campaign is won, and starts again from the first
-    HX.campDone = true; HX.campTotal = (camp.total || 0) + st.score;
+    HX.campDone = true; HX.campTotal = camp.total;
     camp.wins = (camp.wins | 0) + 1; camp.best = Math.max(camp.best | 0, HX.campTotal);
-    camp.lvl = 0; camp.perks = []; camp.total = 0; saveCamp();
-  }
+    campZero(camp);
+  } else camp.offer = perkOffer().map(p => p.id);
+  saveCamp();
 }
-function openPerks() { HX.offer = perkOffer(); HX.psel = 0; HX.screenT = uiT; }
-function choosePerk() {
-  const p = HX.offer && HX.offer[HX.psel];
-  if (p) camp.perks.push(p.id);
-  camp.total = (camp.total || 0) + state.score;
+function perkDue() { return inCamp() && !!camp.offer && camp.offer.length > 0; }   // a level is won and its power is still to pick
+function openPerks() { HX.offer = camp.offer.map(id => PERKS.find(p => p.id === id)); HX.psel = 0; HX.screenT = uiT; }
+function choosePerk(id) {
+  id = id || (HX.offer && HX.offer[HX.psel] || {}).id;
+  if (id && !camp.perks.includes(id)) camp.perks.push(id);
+  camp.offer = [];
   camp.lvl = Math.min(CAMP_LEVELS.length - 1, camp.lvl + 1);
   saveCamp();
 }
-function restartCampaign() { camp.lvl = 0; camp.perks = []; camp.total = 0; saveCamp(); }
+function campZero(c) { c.lvl = 0; c.perks = []; c.offer = []; c.total = 0; }
+function restartCampaign() { campZero(CAMPS.one); try { localStorage.setItem(CAMP_KEY, JSON.stringify(CAMPS.one)); } catch (e) { /* no storage */ } }
 // words wrapped to fit a width in pixels of the 5x7 font (6 px a letter)
 function wrap5(s, w) {
   const out = [], max = Math.floor((w + 1) / 6);
@@ -577,7 +615,7 @@ function drawPerkHud() {
   dimAll(0.62);
   topShade(70, 0.6);
   textFx(g, '¡NIVEL ' + (camp.lvl + 1) + ' SUPERADO!', RW / 2, 14, FX.gold, { scale: 3, align: 'center' });
-  text5(g, 'ELIGE UN PODER PARA EL NIVEL ' + (camp.lvl + 2) + ': ' + CAMP_LEVELS[camp.lvl + 1].name, RW / 2, 42, COL.white, { align: 'center' });
+  text5(g, NET.on ? netPerkTitle() : 'ELIGE UN PODER PARA EL NIVEL ' + (camp.lvl + 2) + ': ' + CAMP_LEVELS[Math.min(camp.lvl + 1, CAMP_LEVELS.length - 1)].name, RW / 2, 42, COL.white, { align: 'center' });
   const cw = 112, gap = 8, x0 = Math.floor((RW - (cw * 3 + gap * 2)) / 2);
   offer.forEach((p, i) => {
     const x = x0 + i * (cw + gap), on = i === HX.psel, y = 58 + (on ? -3 : 0);
