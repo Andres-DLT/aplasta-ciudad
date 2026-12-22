@@ -136,6 +136,12 @@ async function main() {
     const bad = []; for (const [w, h] of [[390, 844], [667, 331]]) { const p = await open('render=cheap', { vp: { width: w, height: h }, touch: true }); await slow(p); await p.evaluate(() => { DUI.hintOff = true; setMode('time'); }); for (const s of ['main', 'mode', 'mon', 'set', 'mods']) { await goto(p, s); await wait(260); bad.push(...(await p.evaluate(() => [...document.querySelectorAll('#dui button[data-a]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 36; }).map(e => e.textContent.trim().slice(0, 20) + ' ' + Math.round(e.getBoundingClientRect().height) + ' px'))).map(x => w + 'x' + h + ' ' + s + ': ' + x)); } await p.shut(); } return none([...new Set(bad)]);
   });
 
+  await req('MEN-8', 'Un deslizamiento rápido cuenta aunque el teléfono vaya lento y solo avise dónde empezó y dónde terminó', async () => {
+    const p = await open('render=cheap&lang=es', { vp: { width: 402, height: 874 }, touch: true }), bad = []; await slow(p); const flick = (sel, dx, dy) => p.evaluate(([sel, dx, dy]) => { const e = document.querySelector(sel), r = e.getBoundingClientRect(), x = r.left + r.width / 2 - dx / 2, y = r.top + r.height / 2 - (dy ? 0 : 0); for (const [t, a, b] of [['pointerdown', x, y], ['pointerup', x + dx, y + dy]]) e.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, isPrimary: true, pointerType: 'touch', clientX: a, clientY: b })); }, [sel, dx, dy]);
+    await wait(500); const a = await p.evaluate(() => monKind); await flick('#dui [data-blob]', -120, 0); await wait(400); if (await p.evaluate(() => monKind) === a) bad.push('el monstruo no cambia');
+    await p.evaluate(() => openScr('pick', { what: 'mode' })); await wait(600); await flick('#dui .sheet .hd', 0, 320); await wait(700); if (await p.evaluate(() => UI.scr) !== 'main') bad.push('la hoja no se cierra'); await p.shut(); return none(bad);
+  });
+
   // ---- CTL: los controles táctiles en la partida
   await req('CTL-1', 'Ningún botón táctil tapa a otro ni se sale, en 10 tamaños de pantalla', async () => {
     const p = await hand('touch=1&mode=time', { touch: true }), bad = []; await p.evaluate(() => { enableTouch(); reset(); scene = 'play'; });
@@ -257,6 +263,11 @@ async function main() {
       for (const p of [r.h, r.g]) await p.evaluate(() => { window.__b = setInterval(() => { if (scene !== 'play') return; for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space'][Math.floor(Math.random() * 2)]); }, 90); });
       const d0 = (await lee())[0][4]; for (const q of quien) await r[q].evaluate(muda); await wait(5000); const a = await lee(); await wait(9000); const b = await lee(); if (!b.every((x, i) => x[0] === 'relay' && !x[2] && x[3] === 'play' && x[1] - a[i][1] > 180)) bad.push(n + ': ' + JSON.stringify([d0, a, b]));
       for (const q of quien) await r[q].evaluate(() => window.__habla()); await wait(8000); const c = await lee(); if (!c.every((x, i) => x[0] === 'p2p' && !x[2] && x[1] > b[i][1] + 150)) bad.push(n + ', al volver: ' + JSON.stringify([b, c])); if (!(await r.h.evaluate(() => NET.checks)) ) bad.push(n + ': sin comprobaciones'); bad.push(...r.h.errs, ...r.g.errs); await r.end(); } return none(bad);
+  });
+
+  await req('LIN-12', 'Si la partida se corta mientras golpeas, los golpes no tocan nada de la sala', async () => {
+    const r = await room(); await start(r, 'coop', 'reptil', 'golem'); await r.h.evaluate(() => { window.__n = 0; netShare = () => { window.__n++; }; NET.city0 = NET.city; window.__b = setInterval(() => { hit.add('KeyJ'); hit.add('Space'); if (scene === 'title' && !window.__t) window.__t = setTimeout(() => clearInterval(window.__b), 400); }, 60); }); await r.g.evaluate(() => { netSend = viaServer = () => {}; }); await r.g.shut();
+    const ok = await r.h.waitForFunction(() => scene === 'title' && UI.scr === 'lobby', null, { timeout: 30000 }).then(() => true, () => 'no vuelve a la sala'); await wait(2500); const s = await r.h.evaluate(() => [window.__n, UI.scr, NET.city === NET.city0]); await r.h.evaluate(() => hit.add('KeyJ')); await wait(500); const luego = await r.h.evaluate(() => window.__n); await r.h.shut(); return ok === true && s.join() === '0,lobby,true' && luego === 1 || ok + ' ' + s + ', después ' + luego;
   });
 
   // ---- TEL: el celular como control

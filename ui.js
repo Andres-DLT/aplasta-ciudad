@@ -490,6 +490,7 @@ function swMove(e) {
 }
 function swUp(e) {
   if (e.pointerId !== SW.id) return;
+  if (e.type === 'pointerup') { SW.dx = e.clientX - SW.x; SW.dy = e.clientY - SW.y; }   // a slow phone may tell of a quick flick only at its two ends
   const { kind, el, dx, dy } = SW, dt = Math.max(1, performance.now() - SW.t);
   SW.id = null;
   if (kind === 'mon') {

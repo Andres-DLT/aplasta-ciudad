@@ -364,6 +364,7 @@ function netToLobby() {
   scene = 'title';
   UI.from = [['main', null, 'net'], ['net', null, 'make']];
   UI.scr = 'lobby'; UI.pick = null; UI.key = '';
+  hit.clear(); down.clear(); UI.scene = 'title'; UI.pdown = null; UI.lockT = uiT + 0.8;   // the punches still going when the round broke off must not press the room's buttons (menu.js)
 }
 function netResume() { scene = 'play'; netSend({ t: 'pause', on: false }, 'ctl'); }
 function netAgain() { if (NET.role === 'host') netStartGame(); else { netSend({ t: 'again' }, 'ctl'); showBanner('ESPERANDO A J1', 1.6, '#6ae8ff'); } }
