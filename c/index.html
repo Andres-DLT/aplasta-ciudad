@@ -76,7 +76,7 @@
   <p>Tu celular será el control.<br><span class="soft">Escribe el código que sale en la tele.</span></p>
   <form id="codeform"><input id="code" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" aria-label="Código de la tele"><button class="main" type="submit">Entrar</button></form>
   <p class="soft" style="font-size:16px">En la tele: abre el juego, toca <b>Con amigos</b> y luego <b>Celular como control</b>.</p>
-  <button id="code-back" hidden>Volver al juego</button>
+  <button id="code-back">Volver al juego</button>
 </div>
 <div class="scr" id="s-msg" hidden>
   <h1 id="msg-h">Buscando la tele…</h1>
@@ -240,11 +240,7 @@ addEventListener('pagehide', () => { if (C.S) C.S.close(); });
 
 // ---- the start: the code from the QR's link, or typed ------------------------------------------------------------------------
 function askCode() { if (C.S) C.S.close(); C.S = null; C.ui = 'code'; show('s-code'); setTimeout(() => $('#code').focus(), 50); }
-// opened from the app or from its icon there is no browser to go back with
-if (APP || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) {
-  $('#code-back').hidden = false;
-  $('#code-back').addEventListener('click', () => location.replace('../index.html'));
-}
+$('#code-back').addEventListener('click', () => location.replace('../index.html'));
 $('#codeform').addEventListener('submit', e => { e.preventDefault(); const c = codeOf($('#code').value); if (!c) { $('#code').value = ''; $('#code').placeholder = '5 letras'; return; } $('#code').blur(); join(c); awake(); });
 $('#msg-b').addEventListener('click', askCode);
 const first = codeOf('?S=' + (Q.get('s') || ''));

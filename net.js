@@ -18,7 +18,7 @@
 const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
-  pipes: null, ver: 0, verT: -99, par: false, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
+  pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
   lastHeard: 0, rtt: 0, pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
@@ -26,7 +26,6 @@ const NET = {
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
 const NET_V = 3;
-const PARODY = typeof PARODY_ORDER !== 'undefined' && PARODY_ORDER.length > 0;   // the app goes without them (app/sin-mods.js)
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -71,7 +70,7 @@ function netOpen(role, code) {
   NET.seen.clear(); NET.seenQ.length = 0;
   if (!NET.prev) NET.prev = { mode, cityNum, nightStart, kinds: PL.kinds.slice(), monKind };
   NET.kind = monKind; NET.mode = NET.mode === 'vs' ? 'vs' : 'coop'; NET.city = cityNum; NET.night = nightStart;
-  NET.ver = 0; NET.verT = -99; NET.par = PARODY;
+  NET.ver = 0; NET.verT = -99;
   NET.pipes = roomPipes('sala', code, onServerMsg, onServerState);
   clearInterval(NET.pump); NET.pump = setInterval(netPump, 50);
 }
@@ -100,7 +99,7 @@ function netJoinPing(now) {
   const t = netNow();
   if (!now && t - NET.joinT < 1.5) return;
   NET.joinT = t;
-  viaServer({ t: 'join', kind: NET.kind, v: NET_V, par: PARODY });
+  viaServer({ t: 'join', kind: NET.kind, v: NET_V });
 }
 // the other one is gone: the round stops, the room stays (the host waits for someone, the guest keeps looking)
 function peerLost(why) {
@@ -171,14 +170,6 @@ function sendLobby() {
   netSend(o, 'ctl');
 }
 
-// the parody characters (mods.js) only when both games have them: the app doesn't
-function netParody(theirs) {
-  NET.par = PARODY && !!theirs;
-  if (NET.par || !PARODY || !isParody(NET.kind)) return;
-  NET.kind = 'reptil'; showBanner('TU AMIGO JUEGA SIN PERSONAJES DE PARODIA', 2.6, '#6ae8ff');
-}
-function netKinds() { return NET.par ? MON_ORDER : MON_ORDER.filter(k => !MON[k].parody); }
-
 // ---- what comes in --------------------------------------------------------------------------------------------------------
 function netRecv(o, via) {
   if (!NET.on) return;
@@ -189,8 +180,7 @@ function netRecv(o, via) {
     if (o.v !== NET_V) { NET.ver = o.v | 0; NET.verT = netNow(); viaServer({ t: 'ver', to: o.f, v: NET_V }); return; }
     const fresh = NET.peerId !== o.f;
     NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.verT = -99;
-    netParody(o.par);
-    viaServer({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode, par: PARODY });
+    viaServer({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode });
     // a join means the guest has no link (new, reloaded, or it lost us): set one up again, once a second at most
     if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || ['play', 'pause', 'over', 'results'].includes(scene)) netToLobby(); startOffer(); }
     return;
@@ -198,7 +188,6 @@ function netRecv(o, via) {
   if (t === 'welcome') {
     if (NET.role !== 'guest' || NET.state === 'ready' && NET.peerId === o.f) return;
     NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.mode = o.mode === 'vs' ? 'vs' : 'coop';
-    netParody(o.par);
     NET.state = 'linking'; NET.link = ''; NET.linkT = netNow();
     return;
   }
@@ -370,7 +359,7 @@ function netShare() {
   else showBanner('EL CÓDIGO ES ' + NET.code, 2.6, '#ffd34a');
 }
 function netKindStep(d) {
-  const L = netKinds(); NET.kind = L[(L.indexOf(NET.kind) + d + L.length) % L.length];
+  NET.kind = MON_ORDER[(MON_ORDER.indexOf(NET.kind) + d + MON_ORDER.length) % MON_ORDER.length];
   sendLobby(); sfx('roar', 0.3);
 }
 function netModeStep() { if (NET.role !== 'host') return; NET.mode = NET.mode === 'vs' ? 'coop' : 'vs'; sendLobby(); }

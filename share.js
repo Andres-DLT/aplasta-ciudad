@@ -183,6 +183,7 @@ function shareFile(kind) {
   } else shareSave(blob, name);
 }
 function shareSave(blob, name) {
+  if (APP) { appShareFile(blob, name).catch(() => { SHARE.err = t('No se pudo guardar.', "Couldn't save it."); shareRender(); }); return; }   // the phone's own sheet has «save»
   const u = URL.createObjectURL(blob); SHARE.urls.push(u);
   const a = document.createElement('a'); a.href = u; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
@@ -250,7 +251,7 @@ function shareRender(focus) {
     h += '<button data-k="clip"' + (ready ? '' : ' disabled') + '>' + (ready ? (sClip ? t('Compartir clip', 'Share clip') : t('Descargar clip', 'Download clip')) : t('Grabando clip ', 'Recording clip ') + '<small>' + Math.max(0, Math.round(SHARE.prog * 100)) + '%</small>') + '</button>';
   }
   h += '</div>';
-  if (sImg && SHARE.img && !APP) h += '<div class="dl"><button class="link" data-k="dimg">' + t('Descargar imagen', 'Download picture') + '</button>' + (SHARE.clip && sClip ? '<button class="link" data-k="dclip">' + t('Descargar clip', 'Download clip') + '</button>' : '') + '</div>';
+  if (sImg && SHARE.img) h += '<div class="dl"><button class="link" data-k="dimg">' + t('Descargar imagen', 'Download picture') + '</button>' + (SHARE.clip && sClip ? '<button class="link" data-k="dclip">' + t('Descargar clip', 'Download clip') + '</button>' : '') + '</div>';
   if (SHARE.err) h += '<p class="note">' + SHARE.err + '</p>';
   if (SHARE.msg) h += '<p class="mine">' + SHARE.msg + '</p>';
   h += '</div>';

@@ -8,12 +8,12 @@ const ROOT = path.join(__dirname, '..'), PORT = 8780, SITIO = 'http://localhost:
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', ttf: 'font/ttf', webmanifest: 'application/manifest+json', json: 'application/json' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const results = [], DIR = path.join(__dirname, 'capturas');
-const only = (process.env.SOLO || '').split(/[ ,]+/).filter(Boolean);
+const LIMITE = 60000 * (Number(process.env.MINUTOS) || 4), only = (process.env.SOLO || '').split(/[ ,]+/).filter(Boolean);
 
 async function req(id, text, fn) {
   if (only.length && !only.some(a => id.startsWith(a))) return;
   const t0 = Date.now(); let r;
-  try { r = await Promise.race([fn(), wait(240000).then(() => 'pasaron 4 minutos')]); } catch (e) { r = 'la prueba no terminó: ' + String(e && e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 400); }
+  try { r = await Promise.race([fn(), wait(LIMITE).then(() => 'pasaron ' + LIMITE / 60000 + ' minutos')]); } catch (e) { r = 'la prueba no terminó: ' + String(e && e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 400); }
   const ok = r === true || r === undefined; results.push({ id, ok });
   console.log((ok ? 'pasa  ' : 'FALLA ') + id + '  ' + text + (ok ? '' : '\n        → ' + r) + '  (' + Math.round((Date.now() - t0) / 100) / 10 + ' s)');
 }
@@ -103,7 +103,7 @@ async function pruebas(T) {
     if (!(await espera(T, () => NET.state === 'ready', 60000))) { const s = await T.js(() => [NET.state, NET.pipes.list.map(c => [!!c.main, c.up])]), g = await b.evaluate(() => [NET.state, NET.pipes.list.map(c => [!!c.main, c.up])]); await b.shut(); return 'no se conectan: app ' + JSON.stringify(s) + ', navegador ' + JSON.stringify(g); }
     await wait(1500); const con = await T.js(() => [NET.link, Math.round(NET.rtt * 1000), !!NET.pipes.list.find(c => c.main && c.up), NET.pipes.spared]); console.log('        conexión ' + con[0] + ', ' + con[1] + ' ms ida y vuelta, servidor del juego: ' + con[2] + ', reserva: ' + con[3]); if (!con[2]) bad.push('no fue por el servidor del juego'); await T.cap('9-sala');
     const teclas = () => { window.__b = setInterval(() => { for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space', 'KeyL'][Math.floor(Math.random() * 3)]); }, 90); };
-    for (const [m, a, k] of [['coop', 'reptil', 'golem'], ['vs', 'gorila', 'pulpo']]) {
+    for (const [m, a, k] of [['coop', 'reptil', 'golem'], ['vs', 'putin', 'pulpo']]) {
       await b.evaluate(k => { NET.kind = k; sendLobby(); }, k); await wait(800); await T.js((a, m) => { NET.kind = a; NET.mode = m; sendLobby(); netStartGame(); }, a, m); if (!(await espera(T, () => scene === 'play' && NET.lock && NET.L.f > 60, 90000))) { bad.push(m + ': no arranca'); break; }
       await T.js(teclas); await b.evaluate(teclas); const t0 = Date.now(), f0 = await T.js(() => NET.L.f); if (!(await espera(T, () => NET.checks >= 5, 150000))) bad.push(m + ': se atora'); const f1 = await T.js(() => NET.L.f), s = (Date.now() - t0) / 1000; await T.cap('9-' + m);
       const r = [await T.js(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; }), await b.evaluate(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; })]; console.log('        ' + m + ': ' + Math.round((f1 - f0) / s) + ' pasos por segundo, ' + r[0][1] + ' comprobaciones'); if (r[0][0] || r[1][0]) bad.push(m + ': se separaron en el paso ' + (r[0][0] || r[1][0]));
@@ -115,8 +115,10 @@ async function pruebas(T) {
     if (ok) { await tv.evaluate(() => { TUT.done = true; tipRounds = 3; setMode('time'); startPlay(); window.__h = new Set(); const o = telePads; telePads = () => { const r = o(); if (r[0]) for (const c of r[0].hit) window.__h.add(c); return r; }; }); if (!(await espera(T, () => !document.getElementById('s-play').hidden, 30000))) bad.push('no sale el control'); await wait(1000); await T.cap('10-control'); for (const k of ['KeyJ', 'Space']) { const c = await caja(T, '#s-play [data-k=' + k + ']'); await T.tocar(c.x, c.y); if (!(await tv.waitForFunction(k => window.__h.has(k), k, { timeout: 8000 }).then(() => true, () => false))) bad.push(k + ' no llega a la tele'); } console.log('        conexión con la tele: ' + await T.js(() => C.S.link())); }
     await tv.shut(); await T.js(() => { C.S.close(); C.S = null; askCode(); }); await wait(1200); await T.cap('10-codigo'); await tocarEn(T, '#code-back'); if (!(await listo(T))) bad.push('no regresa al juego'); await ligero(T); return none(bad);
   });
-  await req(T.p + '-11', 'En la app no salen los personajes de parodia, ni instalar, ni pantalla completa', async () => {
-    await inicio(T); await T.js(() => openScr('set')); await wait(900); const r = await T.js(() => [document.querySelector('#dui').innerText, MON_ORDER.length, Object.keys(MON).length, PARODY_ORDER.length]); await inicio(T); return !/mods|parodia|instalar|pantalla completa/i.test(r[0]) && /Privacidad/.test(r[0]) && r[1] === 7 && r[2] === 7 && !r[3] || JSON.stringify(r);
+  await req(T.p + '-11', 'Los ajustes son los de la web, y los personajes de parodia se activan y juegan', async () => {
+    const bad = [], lee = () => [...document.querySelectorAll('#dui .page .row b, #dui .page .sub, #dui .page .opt')].map(e => e.textContent.trim()); await inicio(T); await T.js(() => { setLang('es'); openScr('set'); }); await wait(900); const app = await T.js(lee), b = await navegador('', { width: 402, height: 874 }); await b.evaluate(() => { enableTouch(); openScr('set'); }); await wait(900); const web = await b.evaluate(lee); await b.shut();
+    const falta = web.filter(x => !app.includes(x) && !/^(Instalar el juego|Pantalla completa)$/.test(x)), sobra = app.filter(x => !web.includes(x)); if (falta.length || sobra.length || app.length < 15) bad.push('faltan ' + falta + ', sobran ' + sobra);
+    await inicio(T); await T.js(() => { openScr('set'); openScr('mods'); setMods(true); }); await wait(1500); await T.cap('11-mods'); await T.js(() => { setMonster('amlo'); }); await inicio(T); await wait(1500); await T.cap('11-parodia'); await T.js(() => { setMode('time'); TUT.done = true; startPlay(); }); if (!(await espera(T, () => scene === 'play' && state.t > 1 && monKind === 'amlo', 60000))) bad.push('no juega'); await inicio(T); await T.js(() => { setMods(false); }); if (await T.js(() => MON_ORDER.length) !== 7) bad.push('no se apagan'); return none(bad);
   });
   await req(T.p + '-12', 'La tabla mundial contesta desde la app, y la política de privacidad abre y regresa', async () => {
     const bad = [], j = await T.js(() => wrCall('ac_board', { p_mode: 'campaign', p_monster: null, p_day: 0, p_token: null }).then(j => j.ok, e => String(e))); if (j !== true) bad.push('la tabla: ' + j); await T.js(() => { wrOpen('list'); }); await wait(2500); await T.cap('12-records'); await T.js(() => { wrClose(); privacyOpen(); }); if (!(await espera(T, () => /Privacidad|Privacy/.test(document.title) && !!document.getElementById('back'), 20000))) return 'la política no abre'; await wait(700); await T.cap('12-privacidad'); await tocarEn(T, '#back'); if (!(await listo(T))) bad.push('no regresa al juego'); await ligero(T); return none(bad);

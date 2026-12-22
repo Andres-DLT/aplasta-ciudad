@@ -269,7 +269,7 @@ function setHtml() {
   h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Menos temblor', 'Less shake') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
   h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('En derrumbes grandes', 'On big collapses') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
-  if (PARODY_ORDER.length) h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
+  h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
   if (typeof isStandalone === 'function' && !isStandalone()) {
     if (canFullscreen()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b></div><span class="end">' + tog(isFull()) + '</span>', toggleFullscreen);
     else if (isIOS()) h += btn('row', dico('full') + '<div><b>' + t('Pantalla completa', 'Full screen') + '</b><small>' + t('Cómo hacerlo en iPhone', 'How to on iPhone') + '</small></div><span class="end">›</span>', () => openScr('home'));

@@ -85,7 +85,7 @@ function titleItems() {
     y = row(L, y, 'slow', 'CÁMARA LENTA', SLOW.on ? 'SÍ' : 'NO', () => setSlowOn(!SLOW.on), () => setSlowOn(!SLOW.on));
     y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
-    if (PARODY_ORDER.length) y = row(L, y, 'mods', 'MODS', MODS.on ? 'PARODIA: SÍ' : 'PARODIA: NO', () => setMods(!MODS.on), () => setMods(!MODS.on));   // mods.js
+    y = row(L, y, 'mods', 'MODS', MODS.on ? 'PARODIA: SÍ' : 'PARODIA: NO', () => setMods(!MODS.on), () => setMods(!MODS.on));   // mods.js
     y = fullRow(L, y, row, false);   // pads.js
     y = row(L, y, 'privacy', 'PRIVACIDAD', '', privacyOpen, null, { more: true });   // nativa.js
     if (canInstall()) y = row(L, y, 'install', 'INSTALAR EL JUEGO', '', installGame);

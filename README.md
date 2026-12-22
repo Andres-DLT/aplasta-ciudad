@@ -193,7 +193,7 @@ npm run android   # abre el proyecto en Android Studio
 
 En la rama `app-movil`, GitHub arma las dos apps con cada cambio, las corre en simuladores de Android y de iPhone con toques de verdad (`pruebas/app-android.js`, `pruebas/app-iphone.js`) y deja un `.apk` de prueba en Actions › App › `aplasta-ciudad-android`.
 
-La app no lleva los personajes de parodia: `copiar.js` pone `app/sin-mods.js` en lugar de `mods.js`.
+La app muestra las mismas pantallas que la web instalada; `pruebas/espec.js` (UI-1) las compara.
 
 ## Licencia
 

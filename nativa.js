@@ -16,7 +16,7 @@ function appShare(o) { return Capacitor.Plugins.Share.share(o).catch(() => { /* 
 async function appShareFile(blob, name, text) {
   const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
   const f = await Capacitor.Plugins.Filesystem.writeFile({ path: name, data, directory: 'CACHE' });
-  await appShare({ text, files: [f.uri] });
+  await appShare(text ? { text, files: [f.uri] } : { files: [f.uri] });
 }
 
 // Android's back button: closes what is open, goes back a screen, pauses the round; on the home screen it leaves the app

@@ -242,15 +242,10 @@ async function main() {
       await r.h.evaluate(c => { NET.city = c; NET.night = false; }, city); await start(r, m, a, b); await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => window.__huella, null, { timeout: 150000 }))); const [x, y] = await Promise.all([r.h, r.g].map(p => p.evaluate(() => window.__huella))); h.push(x === y ? x.toString(36) : x + '≠' + y); await Promise.all([r.h, r.g].map(p => p.evaluate(() => netToLobby()))); await wait(700); }
     const v = await r.h.evaluate(() => NET_V), now = v + ':' + h.join('.'); await r.end(); return now === HUELLA || 'la partida cambió: sube NET_V en net.js y pon aquí HUELLA = \'' + now + '\' (era ' + HUELLA + ')';
   });
-  await req('LIN-9', 'Con alguien que juega en la app, sin personajes de parodia, nadie elige uno', async () => {
-    const app = { 'mods.js': () => fs.readFileSync(path.join(ROOT, 'app/sin-mods.js'), 'utf8') }, r = await room({ raw: true, gcon: app, hinit: () => { localStorage.setItem('aplasta-ciudad-mods', '1'); localStorage.setItem('aplasta-ciudad-monstruo', 'trump'); } }), bad = [];
-    await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 60000 }))); await wait(500); const a = await r.h.evaluate(() => { const k = NET.kind, all = new Set(); for (let i = 0; i < 20; i++) { netKindStep(1); all.add(NET.kind); } return [k, [...all].filter(x => MON[x].parody).length, all.size]; }); if (a[0] !== 'reptil' || a[1] || a[2] !== 7) bad.push(JSON.stringify(a));
-    await start(r, 'vs', 'reptil', 'golem'); await wait(6000); const d = await Promise.all([r.h, r.g].map(p => p.evaluate(() => NET.desync + '/' + NET.checks))); if (d.some(x => !/^0\/[1-9]/.test(x))) bad.push('desync ' + d); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
-  });
-  await req('LIN-10', 'Las direcciones de los teléfonos no pasan por los servidores de reserva', async () => {
+  await req('LIN-9', 'Las direcciones de los teléfonos no pasan por los servidores de reserva', async () => {
     pasa.mq.length = pasa.rt.length = 0; const r = await room({ espera: 9500 }), sp = await r.h.evaluate(() => NET.pipes.spared); await wait(1500); await r.end(); const n = l => l.filter(x => /"t":"(sdp|ice)"/.test(x.s)).length; return sp && n(pasa.rt) > 0 && n(pasa.mq) === 0 || 'reserva abierta: ' + sp + ', por el del juego ' + n(pasa.rt) + ', por la reserva ' + n(pasa.mq);
   });
-  await req('LIN-11', 'Sin conexión directa, la partida sigue por el servidor y no pasa de 13 mensajes por segundo por teléfono', async () => {
+  await req('LIN-10', 'Sin conexión directa, la partida sigue por el servidor y no pasa de 13 mensajes por segundo por teléfono', async () => {
     const r = await room({ hq: BROKER + '&p2p=0', gq: BROKER + '&p2p=0' }); await start(r, 'vs', 'reptil', 'golem'); const f0 = await r.h.evaluate(() => NET.L.f); pasa.rt.length = 0; const t0 = Date.now(); await wait(10000); const s = (Date.now() - t0) / 1000, per = pasa.rt.length / s / 2, a = await Promise.all([r.h, r.g].map(p => p.evaluate(() => [NET.link, NET.desync, NET.L.f, NET.L.D]))); await r.end();
     return a.every(x => x[0] === 'relay' && !x[1]) && per < 13 && a[0][2] - f0 > 200 || Math.round(per * 10) / 10 + ' por segundo, ' + (a[0][2] - f0) + ' pasos en ' + Math.round(s) + ' s, ' + JSON.stringify(a);
   });
@@ -298,8 +293,33 @@ async function main() {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), fuera = new Set(); ctx.on('request', q => { const h = new URL(q.url()).hostname; if (h && h !== 'localhost') fuera.add(h); }); const p = await open('render=cheap&lang=es', { ctx }); await slow(p);
     await p.evaluate(() => { setMode('time'); startPlay(); }); await wait(4000); for (const s of ['set', 'mode', 'install']) { await p.evaluate(() => toTitle()); await goto(p, s); await wait(300); } await p.shut(); return none([...fuera].filter(h => !/^obhrdmbonbiwzxbgkcnl\.supabase\.co$/.test(h)));
   });
-  await req('SEG-6', 'La app no lleva los personajes de parodia ni sus nombres', async () => {
-    require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'app/copiar.js')], { stdio: 'pipe' }); const W = path.join(ROOT, 'app/www'), m = fs.readFileSync(path.join(W, 'mods.js'), 'utf8'); return /PARODY_ORDER = \[\]/.test(m) && !fs.existsSync(path.join(W, 'sw.js')) && fs.existsSync(path.join(W, 'privacidad.html')) || 'app/www no quedó como debe';
+
+  // ---- UI: la app y la web son la misma
+  const APPDE = () => { const P = ms => Object.fromEntries(ms.map(m => [m, () => Promise.resolve({ uri: 'file:///x' })])); window.Capacitor = { isNativePlatform: () => true, Plugins: { App: Object.assign(P(['minimizeApp']), { addListener() {} }), Share: P(['share']), Filesystem: P(['writeFile']) } }; };   // como si fuera la app
+  const WEBDE = () => { Object.defineProperty(navigator, 'standalone', { value: true }); };   // la web, abierta desde su ícono
+  const COMP = () => { navigator.share = () => Promise.resolve(); navigator.canShare = () => true; };   // los dos teléfonos saben compartir
+  await req('UI-1', 'La app y la web muestran exactamente las mismas pantallas', async () => {
+    const bad = [], TODAS = ['main', 'mode', 'mon', 'set', 'mods', 'friends', 'net', 'controls', 'records', 'postales', 'play', 'pause', 'results', 'compartir', 'mundial', 'nombre', 'borrar', 'conparodia'];
+    for (const [w, h, lang, safe] of [[402, 874, 'es', '0,0,62,34'], [874, 402, 'en', '62,62,0,21'], [390, 700, 'en', '0,0,0,0']]) {
+      const [app, web] = await Promise.all([APPDE, WEBDE].map(async f => { const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }); await c.addInitScript(COMP); return open('manual=1&touch=1&render=cheap&seed=1776&mode=time&lang=' + lang + '&safe=' + safe, { ctx: c, init: f }); }));
+      for (const p of [app, web]) await p.evaluate(() => { const s = document.createElement('style'); s.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }'; document.head.appendChild(s); clipType = () => ''; });   // quietas, para compararlas
+      const ver = async p => p.evaluate(() => { const q = s => { const e = document.querySelector(s); return e ? e.innerHTML : ''; }, abs = [...document.querySelectorAll('#dui *, #touch *, #tlist *, #wr *, .card *')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(); }).join(' '); return q('#dui') + q('#tlist') + q('#touch') + q('#wr') + (typeof SHARE !== 'undefined' && SHARE.el ? SHARE.el.innerHTML.replace(/blob:[^"]+/g, 'blob') : '') + abs; });
+      for (const s of TODAS) {
+        const pon = p => p.evaluate(s => { DUI.hintOff = true; if (SHARE.el) shareClose(); if (WR.el) wrClose(); if (scene !== 'title') toTitle(); while (UI.from.length) goBack(); WR.me = { nick: '', token: '', pend: [] };
+          if (s === 'mode' || s === 'mon') openScr('pick', { what: s }); else if (s === 'play' || s === 'pause') { startPlay(); game.step(90, false); if (s === 'pause') scene = 'pause'; } else if (s === 'results' || s === 'compartir') { startPlay(); game.step(30, false); state.score = 900; HX.why = 'time'; scene = 'results'; if (s === 'compartir') { game.step(2, true); shareOpen(); } }
+          else if (s === 'mundial' || s === 'nombre' || s === 'borrar') { wrBoard = () => ({ data: { top: [{ r: 1, n: 'KAIJU', m: 'reptil', s: 900, l: 0, me: s !== 'nombre' }], total: 1 } }); if (s !== 'nombre') WR.me = { nick: 'KAIJU', token: 'x', pend: [] }; wrOpen('list'); if (s !== 'mundial') wrView(s === 'nombre' ? 'join' : 'forget'); } else if (s === 'conparodia') { setMods(true); setMonster('amlo'); } else if (s !== 'main') openScr(s); game.step(6, true); }, s);
+        await Promise.all([pon(app), pon(web)]); await wait(s === 'compartir' ? 1500 : 250); await Promise.all([app, web].map(p => p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); game.step(1, true); }))); await wait(120);
+        const [x, y] = [await ver(app), await ver(web)]; if (x !== y) { let i = 0; while (x[i] === y[i]) i++; bad.push(s + ' ' + w + 'x' + h + ': «' + x.slice(Math.max(0, i - 30), i + 50) + '» y «' + y.slice(Math.max(0, i - 30), i + 50) + '»'); continue; }
+        if (s !== 'compartir') { const [a, b] = await Promise.all([app, web].map(p => p.screenshot({ animations: 'disabled' }))); if (!a.equals(b)) bad.push(s + ' ' + w + 'x' + h + ': la imagen cambia'); }
+      } bad.push(...app.errs, ...web.errs); await app.shut(); await web.shut(); } return none(bad);
+  });
+  await req('UI-2', 'En Ajustes, la app solo deja fuera lo que ya tiene: instalar y pantalla completa', async () => {
+    const lista = async (init, q = '') => { const p = await open('render=cheap&lang=es&' + q, { vp: { width: 402, height: 874 }, touch: true, init }); await slow(p); await p.evaluate(() => { openScr('set'); }); await wait(600); const l = await p.evaluate(() => [...document.querySelectorAll('#dui .page .row b, #dui .page .sub, #dui .page .opt')].map(e => e.textContent.trim())); await p.shut(); return l; };
+    const app = await lista(APPDE), web = await lista(() => {}), falta = web.filter(x => !app.includes(x)), sobra = app.filter(x => !web.includes(x)); return falta.every(x => /^(Instalar el juego|Pantalla completa)$/.test(x)) && !sobra.length && app.includes('Mods') && app.length > 15 || 'faltan ' + falta + ', sobran ' + sobra;
+  });
+  await req('UI-3', 'La app lleva los mismos archivos que la web, sin cambiarles nada', async () => {
+    require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'app/copiar.js')], { stdio: 'pipe', env: Object.assign({}, process.env, { APP_PRUEBA: '' }) }); const W = path.join(ROOT, 'app/www'), bad = [], anda = d => { for (const f of fs.readdirSync(path.join(W, d))) { const k = path.join(d, f); if (fs.statSync(path.join(W, k)).isDirectory()) anda(k); else if (!fs.readFileSync(path.join(W, k)).equals(fs.readFileSync(path.join(ROOT, k)))) bad.push(k + ' es distinto'); } }; anda('');
+    const usa = (f, d) => { for (const m of fs.readFileSync(path.join(W, f), 'utf8').matchAll(/(?:src|href)="([^"#?:]+)"/g)) if (!/^(\/\/|data)/.test(m[1]) && !fs.existsSync(path.join(W, d, m[1]))) bad.push(f + ' pide ' + m[1]); }; usa('index.html', ''); usa('c/index.html', 'c'); usa('privacidad.html', ''); return none(bad);
   });
 
   await browser.close(); server.close(); mq.close(); rt.close();

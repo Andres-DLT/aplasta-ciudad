@@ -64,7 +64,7 @@ jobs:
   iphone:
     if: ${{ !contains(github.event.head_commit.message, '[solo android]') }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -72,7 +72,9 @@ jobs:
       - name: Lo que trae esta máquina
         run: |
           xcodebuild -version; sw_vers
-          xcrun simctl list runtimes; xcrun simctl list devices available | head -40
+          sudo mdutil -a -i off > /dev/null 2>&1 || true   # Spotlight, off: these machines are small
+          node pruebas/app-iphone.js encender &
+          sleep 5; xcrun simctl list runtimes | grep iOS
       - name: Armar la app
         run: |
           cd app && npm ci --no-audit --no-fund && npm run sync > /dev/null
@@ -80,8 +82,8 @@ jobs:
           ls -d build/Build/Products/Debug-iphonesimulator/*.app
       - name: Probar en iPhone
         run: |
-          cd pruebas && npm install --no-audit --no-fund --silent && npx playwright install chromium > /dev/null
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install chromium > /dev/null
           npm install --no-save --no-audit --no-fund --silent appium@4 && export APPIUM_HOME="$RUNNER_TEMP/appium" && npx appium driver install xcuitest 2>&1 | tail -2
           npx appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda" 2>&1 | tail -4 || true
           export WDA="$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name '*.app' 2>/dev/null | head -1)"; echo "WDA: $WDA"
-          node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app"
+          MINUTOS=7 node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app"
