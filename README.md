@@ -21,9 +21,9 @@ Derriba al menos el 90 % de la ciudad antes de que el reloj de 4:00 llegue a cer
 
 **El menú** se usa igual con el mouse, el teclado, un control o el dedo. JUGAR está siempre arriba y empieza con lo que ves a la derecha: el modo, su meta y tu monstruo. Debajo cambias el modo, el monstruo, el cielo (atardecer o noche) y la ciudad, con las flechas `<` `>` de cada fila (clic, o ← → en el teclado) o abriendo la lista completa (clic en la fila, o Enter). Abajo, CON AMIGOS tiene las dos formas de jugar con alguien más (una sala en línea, o los celulares como control de una pantalla grande) y AJUSTES tiene los controles, el sonido (todo, la música y los efectos, cada uno con su volumen; la música se puede apagar para jugar solo con los efectos), la cámara tranquila, tus récords, instalar el juego y empezar la campaña de cero. En el teclado: ↑ ↓ para elegir (mantenidas, recorren la lista hasta el final), ← → para cambiar, Enter para aceptar y Esc para volver. Con el dedo, las listas largas (AJUSTES, el modo y sus ciudades) se deslizan, muestran una orilla suave donde siguen, y al tocar un interruptor o volver de otra pantalla se quedan donde ibas; deslizar de lado sobre el monstruo muestra el siguiente, y la hoja del modo se cierra arrastrando su orilla. En la pausa (P o Esc) puedes seguir, reiniciar, cambiar el sonido, la música, los efectos y la cámara o salir al menú principal. Lo que elijas del sonido se guarda en el navegador. Si cambias de pestaña o de ventana a media partida, el juego se pone en pausa solo. En un teléfono en vertical, el menú aparece también como botones grandes bajo la imagen.
 
-Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega distinto:
+Hay siete monstruos, todos diseños propios hechos con bloques, y cada uno juega distinto. Se empieza con tres (Reptil, Cangrejo y Pulpo); los jefes de los niveles 1 al 4 de la campaña dan los otros cuatro. Con amigos están todos abiertos.
 
-- **Reptil de fuego:** el equilibrado; su aliento prende la madera y el fuego se propaga.
+- **Reptil de fuego:** el equilibrado; su aliento prende los edificios y el fuego trepa de piso en piso.
 - **Cangrejo blindado:** aguanta más golpes y sus pinzas cortan una columna entera, del techo a la calle; su especial es vapor hirviente.
 - **Gólem de lava:** lento y pesado, de puño fuerte; deja charcos de lava al caminar que queman soldados, tanques y casas de madera, y escupe lava.
 - **Pulpo marino:** sale del mar lejos de la costa y nada rápido; sus tentáculos llegan lejos y arrastran pedazos de los edificios hacia él.
@@ -40,6 +40,7 @@ Los modos:
 - **Libre:** sin reloj; la partida acaba cuando llegas al 90 % o te quedas sin vida.
 - **Reto diario:** una ciudad que sale de la fecha, la misma para todos ese día, con sus propios récords.
 - **2 Jugadores:** los dos monstruos juntos contra el reloj y el ejército. Se juega en una sala en línea, cada quien en su pantalla, o con los celulares como control, con la pantalla dividida. Si uno cae, vuelve del mar a los pocos segundos; pierden si caen los dos a la vez.
+- **Campaña entre dos:** los mismos seis niveles y sus jefes, en equipo, en una sala o con los celulares como control. Después de cada nivel se turnan para elegir el poder, que es para los dos.
 - **VS:** monstruo contra monstruo, en los mismos dos lugares, al mejor de tres rondas de dos minutos. Los dos salen frente a frente en un lugar despejado de la ciudad, y una flecha señala al rival cuando no se ve.
   - Tres golpes seguidos hacen COMBO: el tercero pega más y aturde. Un golpe o un pisotón corta el especial del rival, el pisotón frena un golpe a medias, y dos golpes a la vez chocan.
   - Pegar carga la furia y el rayo; derribar edificios también, y cura.
@@ -75,6 +76,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **Alerta:** mientras más ciudad cae, más sube la alerta (de una a cinco estrellas bajo el reloj). Con cada nivel el ejército llega más seguido y pega más fuerte. Desde la alerta 3 pasan cazas: una línea roja marca su ruta y luego sueltan una fila de bombas sobre ella. No se pueden derribar, hay que salirse de la línea.
 - **Los jefes:** Centinela, Centinela MK-II, Martillo, Acorazado y Titán de Acero, robots originales hechos de bloques. Golpean el suelo frente a ellos (círculo rojo; después se quedan atorados un momento, que es cuando más conviene pegarles), disparan misiles desde los hombros (círculos rojos pequeños) y, desde el tercero, un láser que barre la calle marcada en rojo. Mientras dura el duelo el reloj se detiene y no llegan tropas nuevas.
 - **Los poderes de la campaña:** Piel gruesa (+30 % de vida), Puños de roca (+50 % de daño al golpear), Terremoto (pisotón más amplio y más seguido), Núcleo radiante (el rayo carga 60 % más rápido), Sangre caliente (empiezas con la furia llena y ganas más), Escamas de acero (25 % menos daño), Regeneración (recuperas vida poco a poco) y Rugido sísmico (cada rugido derriba soldados y frena a los tanques cercanos).
+- **La gente:** hasta cien personas en la calle ven venir al monstruo, lo graban, gritan y corren; salen de los edificios que golpeas y de los coches que vas a pisar. Nadie sale herido. También hay perros que ladran, parvadas de palomas y patrullas con sirena.
 - Golpear y pisar llena la furia, que gasta el ataque especial. Derribar un edificio entero cura un poco.
 - Derribar edificios carga el rayo: cuando la barra está llena, el monstruo lanza un rayo del color de su especie que arrasa toda la calle que tiene enfrente, con edificios, tanques y helicópteros, y deja una marca quemada en el suelo.
 - Los edificios se derrumban con trozos grandes, polvo y una sacudida de cámara que crece con su tamaño, un estruendo grave, el crujido de la estructura y escombros que siguen cayendo un rato.
@@ -93,6 +95,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - La música chiptune se acelera en el último minuto, aprieta contra los jefes y baja un momento bajo los golpes grandes; en los menús suena suave.
 - **El sonido:** cada monstruo tiene su propio rugido, sus pisadas y el sonido de su especial (llama, vapor, lava, agua, electricidad, el zumbido del escarabajo, aire helado). Los golpes, derrumbes y explosiones tienen capas (el crujido, el golpe grave, los escombros que siguen cayendo) y un eco de ciudad. Lo que pasa lejos se oye más bajo y apagado, y a la izquierda o a la derecha según dónde está; en dos jugadores, lo que pasa junto al jugador 1 suena a la izquierda y junto al jugador 2 a la derecha. Se oyen los coches aplastados (a veces con su alarma), los cláxones, los árboles, los hidrantes, el viento, una sirena lejana y el fuego que crece con los incendios.
 - Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
+- **Reta a un amigo:** al terminar una partida, MANDAR RETO comparte un enlace. Quien lo abre juega la misma ciudad y el mismo modo con tu puntaje a superar, cuando quiera.
+- **Racha:** cada día que juegas el reto diario suma uno; si faltas un día, empieza de nuevo.
 - **Récords mundiales:** una tabla para todos los que juegan, por modo (campaña, contrarreloj, libre y el reto de hoy) y por monstruo, con el top y tu puesto. Entra quien quiera: basta escribir un nombre, sin cuenta, correo ni datos personales, y ese aparato lo recuerda para los siguientes récords. Si rompes un récord sin nombre, el juego te ofrece ponerlo y lo sube después. Sin conexión, o si la tabla no responde, el juego sigue igual y envía la partida más tarde.
 - **El primer minuto:** quien abre el juego por primera vez juega un comienzo guiado, una cosa a la vez: caminar, girar la cámara, golpear, el pisotón, el especial de su monstruo, derribar un edificio entero y el rayo. Cada paso se cumple haciéndolo, con las palabras de lo que usa (teclado, control, botones táctiles o el celular en la tele); una flecha marca el edificio al que ir y, en el teléfono, brilla el botón del paso. Mientras dura, el reloj y el ejército esperan. Se salta con «Saltar», con Enter en el teclado o desde la pausa, y AJUSTES › Repetir el tutorial lo vuelve a poner. Es de un jugador; no sale en línea ni en dos jugadores.
 - **Postales:** cada monumento que derribas se guarda como una postal, con la imagen del momento en que cayó, el día y el monstruo. En el menú, el ícono de Postales (aparece con la primera) muestra las de cada ciudad, las que faltan con su nombre y los logros: tu primera postal de una ciudad, la mitad de sus postales (en las que tienen tres o más) y todas, y dos para el mundo: una postal de cada ciudad y todas las postales. La lista de cada ciudad sale de la ciudad misma al jugarla, así que un monumento nuevo en un mapa aparece solo. Se guarda en el navegador (las imágenes en IndexedDB).
@@ -122,6 +126,9 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `city.js` | ciudad, bloques, fuego y escombros |
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
 | `campaign.js` | campaña, alerta, cazas, jefes, poderes y sus pantallas |
+| `reto.js` | retar a un amigo: el enlace con la ciudad, el modo y el puntaje a superar |
+| `racha.js` | la racha del reto diario |
+| `ganar.js` | los monstruos que se ganan con los jefes de la campaña |
 | `props.js` | lo que hay en techos y fachadas: tejados, tanques de agua, antenas, letreros, toldos, balcones |
 | `cities.js` | las ciudades reales: sus nombres, los números que hay detrás y las herramientas para armar una ciudad desde su mapa |
 | `map-cdmx.js` | la Ciudad de México: Reforma, sus glorietas, monumentos y torres en sus coordenadas, y de dónde salen esos datos |
@@ -133,6 +140,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `detalle.js` | el detalle de las ciudades reales: torres escalonadas, escaparates, cornisas, escaleras de incendio, letreros, balcones y lo que hay en los techos |
 | `perf.js` | `?perf=1`: la línea de rendimiento para medir en un celular |
 | `street.js` | la calle: árboles, coches, semáforos, hidrantes, paradas, bancas, la fuente y el horizonte lejano |
+| `gente.js` | la gente, los perros y las palomas: ven al monstruo, gritan y corren; solo se ven y se oyen, nunca cambian la partida |
 | `abilities.js` | lo propio de Ala Relámpago, Escarabajo Titán y Gorila Glaciar |
 | `players.js` | dos jugadores en pantalla dividida y el modo VS |
 | `net.js` | el modo en línea: salas, conexión entre los dos navegadores y el juego paso a paso |
@@ -151,10 +159,14 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `mods.js` | los mods: seis personajes de parodia que se activan en Ajustes, con su figura y su especial |
 | `pruebas/` | la especificación del juego como pruebas automáticas (`cd pruebas && npm install && npx playwright install chromium && npm test`) |
 | `audio.js` | todo el sonido: efectos, voces de los monstruos, ambiente, eco, volumen de música y efectos |
+| `voces.js` | las voces: gritos, la multitud, las órdenes de los soldados y los ladridos, hechas con fórmulas |
+| `ruidos.js` | los ruidos de las cosas: disparos, cohetes, coches, claxon, vidrio, concreto, explosiones y motores |
+| `motores.js` | los motores y sirenas que siguen a los helicópteros, tanques y coches que tienes cerca |
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |
 | `records.js` | los récords mundiales: el nombre del jugador, envío de partidas y la tabla |
 | `supabase/records.sql` | la base de datos de los récords mundiales y las revisiones del servidor |
+| `cuenta.js`, `supabase/conteo.sql` | cuánto se juega, sumado en totales por día y sin saber quién; se apaga en la página de privacidad |
 | `config.js` | valores de ajuste |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalación y juego sin internet: guarda todo lo que nombra `index.html`, y con conexión siempre pregunta primero al servidor |
 | `privacidad.html` | qué se guarda, dónde y cómo borrarlo, en español e inglés; se abre desde Ajustes |
@@ -176,6 +188,14 @@ La tabla vive en un proyecto gratuito de [Supabase](https://supabase.com). El ju
 - límites de envío por jugador y por conexión, y de nombres nuevos por conexión.
 
 Para montarla en otro proyecto: pega `supabase/records.sql` en el SQL Editor y ejecútalo (se puede volver a ejecutar sin perder datos), y pon la Project URL y la Publishable key en `SERVER`. Sin esos dos valores el juego funciona igual, sin la tabla. Los proyectos gratuitos se pausan tras una semana sin uso; se reactivan desde el panel de Supabase.
+
+## Cuánto se juega
+
+El juego suma en el mismo servidor cuántas veces pasa algo cada día (se abrió, se jugó un modo, se terminó el tutorial). Son totales, sin saber quién: [`supabase/conteo.sql`](supabase/conteo.sql) trae la tabla y, al final, la consulta para verlos. Cada jugador lo puede apagar en la página de privacidad.
+
+## Pruebas
+
+`pruebas/espec.js` juega de verdad en un navegador y revisa cada requisito del juego. GitHub las corre todas con cada cambio ([`pruebas.yml`](.github/workflows/pruebas.yml)); un cambio pasa a `main`, que es lo que se publica, cuando salen bien en su rama.
 
 ## Ejecutarlo en local
 
