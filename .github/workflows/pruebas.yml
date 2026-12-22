@@ -18,7 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { que: Menús y app, areas: ARR MEN UI }
+          - { que: Abrir y app, areas: ARR UI }
+          - { que: Menús, areas: MEN }
           - { que: Partida, areas: CTL JUE GUA RET GAN VIV MED VS PUB SEG }
           - { que: 'En línea', areas: LIN-2 LIN-3 LIN-4 LIN-5 LIN-6 LIN-7 LIN-8 LIN-9 }
           - { que: 'En línea, conexión', areas: LIN-1 }   # LIN-1 and LIN-10 on
