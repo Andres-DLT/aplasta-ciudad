@@ -17,7 +17,7 @@ function salaOpen(opt) {
     tv: '', tvHeard: 0, holaT: -9, closed: false, pump: 0,
   };
   const tv = S.role === 'tv';
-  const sig = o => { if (!S.pipes) return false; o.f = S.id; if (!o.n) o.n = ++S.n; return S.pipes.send(JSON.stringify(o), o.to); };
+  const sig = (o, n) => { if (!S.pipes) return false; o.f = S.id; o.n = n || ++S.n; return S.pipes.send(JSON.stringify(o), o.to); };
   S.up = () => !!S.pipes && S.pipes.up();
   const open = dc => dc && dc.readyState === 'open';
   function peer(id) {
@@ -31,10 +31,10 @@ function salaOpen(opt) {
   S.link = id => { const p = S.peers.get(id || S.tv); return p ? (direct(p) ? 'p2p' : open(p.dc) ? 'relay' : p.link) : ''; };
   S.send = (to, o) => { // the direct channel when it is open, the server otherwise
     if (S.closed || !to) return;
-    const p = S.peers.get(to), only = p && direct(p);
+    const p = S.peers.get(to), only = p && direct(p); let n = 0;
     if (p && !only && quiet(p)) o.deaf = 1;
-    if (p && open(p.dc)) { if (!only) o.n = ++S.n; try { o.f = S.id; p.dc.send(JSON.stringify(o)); if (only) return; } catch (e) { /* fall back */ } }
-    o.to = to; sig(o);
+    if (p && open(p.dc)) { if (!only) o.n = n = ++S.n; try { o.f = S.id; p.dc.send(JSON.stringify(o)); if (only) return; } catch (e) { /* fall back */ } }
+    o.to = to; sig(o, n);
   };
   S.all = o => { for (const id of S.peers.keys()) S.send(id, Object.assign({}, o)); };
   function drop(p) { try { if (p.dc) p.dc.close(); if (p.pc) p.pc.close(); } catch (e) { /* gone */ } p.pc = p.dc = null; p.ice = []; p.dirT = p.deafT = -99; }

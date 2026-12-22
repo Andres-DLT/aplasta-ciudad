@@ -7,7 +7,7 @@ const ya = (p, fn, ms, a) => p.waitForFunction(fn, a, { timeout: ms }).then(() =
 const estado = p => p.evaluate(() => ({ st: NET.state, link: NET.link, ms: Math.round(NET.rtt * 1000), nuestro: !!NET.pipes.list.find(c => c.main && c.up), reserva: NET.pipes.spared }));
 async function sala(q = '') {
   const a = await navegador(q), t0 = Date.now(), code = await a.evaluate(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); return NET.code; }); await ya(a, () => NET.pipes.up(), 30000); const abre = Date.now() - t0;
-  const b = await navegador('sala=' + code + (q ? '&' + q : '')), t1 = Date.now(), ok = (await Promise.all([a, b].map(p => ya(p, () => NET.state === 'ready', 45000)))).every(Boolean), junta = Date.now() - t1; await wait(2500);
+  const b = await navegador('sala=' + code + (q ? '&' + q : '')), t1 = Date.now(), ok = (await Promise.all([a, b].map(p => ya(p, () => NET.state === 'ready', 45000)))).every(Boolean), junta = Date.now() - t1; if (ok && !/p2p=0/.test(q)) await Promise.all([a, b].map(p => ya(p, () => NET.link === 'p2p', 15000))); await wait(3500);
   const s = [await estado(a), await estado(b)]; console.log('        el servidor contesta en ' + abre + ' ms, los dos se encuentran en ' + junta + ' ms: ' + s[0].link + ', ' + s[0].ms + ' ms ida y vuelta' + (s[0].reserva ? ', con la reserva abierta' : ''));
   return { a, b, code, ok, s, end: async () => { await a.shut(); await b.shut(); } };
 }

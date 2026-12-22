@@ -19,7 +19,8 @@ const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
   pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
-  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, rtt: 0, pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
+  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, trips: [], rtt: 0,   // rtt: the middle one of the last trips there and back, so one slow moment (the page still loading) doesn't count
+  pingT: 0, joinT: 0, linkT: 0, lookT: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
@@ -34,9 +35,9 @@ function netNow() { return performance.now() / 1000; }
 
 // ---- sending: the meeting through the server, the rest on the direct channel when it is open ---------------------------
 function serverUp() { return !!NET.pipes && NET.pipes.up(); }
-function viaServer(o) {
+function viaServer(o, n) { // n: the number it already went out with on the direct channel
   if (!NET.pipes) return false;
-  o.f = NET.id; if (!o.n) o.n = ++NET.n;
+  o.f = NET.id; o.n = n || ++NET.n;
   return NET.pipes.send(JSON.stringify(o), o.to || (o.t === 'sdp' || o.t === 'ice' ? NET.peerId : ''));
 }
 function dcOpen(dc) { return dc && dc.readyState === 'open'; }
@@ -47,13 +48,14 @@ function dirQuiet() { return netNow() - NET.dirT > (NET.lock ? 1.5 : 3); }
 function linkNow() { return dcOpen(NET.dcR) && (!dirQuiet() && netNow() - NET.deafT > 3 || !serverUp()) ? 'p2p' : 'relay'; }
 function netSend(o, kind) { // kind: 'sig' (always the server), 'ctl' (reliable), 'in' (keys, may be lost)
   if (!NET.on) return;
+  let n = 0;
   if (kind !== 'sig') {
     const dc = kind === 'in' ? (dcOpen(NET.dcU) ? NET.dcU : NET.dcR) : NET.dcR, both = NET.link !== 'p2p';
     if (both && dirQuiet()) o.deaf = 1;
-    if (dcOpen(dc)) { if (both) o.n = ++NET.n; try { o.f = NET.id; dc.send(JSON.stringify(o)); if (!both) return; } catch (e) { /* fall back */ } }
+    if (dcOpen(dc)) { if (both) o.n = n = ++NET.n; try { o.f = NET.id; dc.send(JSON.stringify(o)); if (!both) return; } catch (e) { /* fall back */ } }
   }
   if (NET.peerId && kind !== 'sig') o.to = NET.peerId;
-  viaServer(o);
+  viaServer(o, n);
 }
 function onServerMsg(s, pipe) {
   const o = JSON.parse(s);
@@ -77,7 +79,7 @@ function netOpen(role, code) {
   clearTimeout(NET.closeT);   // the room just left closes now, not later on top of this one
   if (NET.on || NET.pipes) netClose();
   Object.assign(NET, { on: true, role, code, id: netRand(10), peerId: '', link: '', me: role === 'host' ? 0 : 1, lock: false, other: '', g: 0, L: null,
-    state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
+    state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, trips: [], rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
   NET.seen.clear(); NET.seenQ.length = 0;
   if (!NET.prev) NET.prev = { mode, cityNum, nightStart, kinds: PL.kinds.slice(), monKind };
   NET.kind = monKind; NET.mode = NET.mode === 'vs' ? 'vs' : 'coop'; NET.city = cityNum; NET.night = nightStart;
@@ -104,7 +106,7 @@ function netLeave(quiet) { // out of the room: tell the other, then the game as 
 }
 function dropPeer() {
   try { if (NET.dcR) NET.dcR.close(); if (NET.dcU) NET.dcU.close(); if (NET.pc) NET.pc.close(); } catch (e) { /* gone */ }
-  NET.pc = NET.dcR = NET.dcU = null; NET.pendingIce = []; NET.dirT = NET.deafT = -99;
+  NET.pc = NET.dcR = NET.dcU = null; NET.pendingIce = []; NET.dirT = NET.deafT = -99; NET.trips = [];
 }
 function netJoinPing(now) {
   const t = netNow();
@@ -209,7 +211,7 @@ function netRecv(o, via) {
   if (t === 'sdp') { onSdp(o.d); return; }
   if (t === 'ice') { onIce(o.c); return; }
   if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); return; }
-  if (t === 'pong') { const r = netNow() - o.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; if (NET.lock && NET.L.moved && NET.link !== 'p2p') farther(); return; }
+  if (t === 'pong') { const r = netNow() - o.ts; NET.trips.push(r); if (NET.trips.length > 7) NET.trips.shift(); NET.rtt = [...NET.trips].sort((a, b) => a - b)[(NET.trips.length - 1) >> 1]; if (NET.lock && NET.L.moved && NET.link !== 'p2p') farther(); return; }
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
     if (NET.state === 'linking') linkReady();
