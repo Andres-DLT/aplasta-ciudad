@@ -12,6 +12,7 @@ env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:
   android:
+    if: ${{ !contains(github.event.head_commit.message, '[solo iphone]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -52,8 +53,11 @@ jobs:
       - name: Probar en Android
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          cd pruebas && npm install --no-audit --no-fund --silent && npx playwright install chromium > /dev/null && node app-android.js ../app/android/app/build/outputs/apk/debug/app-debug.apk
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error
+          npx playwright install chromium 2>&1 | tail -3
+          adb devices; node app-android.js ../app/android/app/build/outputs/apk/debug/app-debug.apk
   iphone:
+    if: ${{ !contains(github.event.head_commit.message, '[solo android]') }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
