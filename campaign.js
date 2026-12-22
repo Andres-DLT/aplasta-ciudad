@@ -347,7 +347,7 @@ function updateBoss(dt) {
       G.shake = 1.4; cam.kick = 1; G.freeze = Math.max(G.freeze, 5);
       sfx('boom', 1); sfx('stomp', 1); rumblePattern([140, 60, 220, 60, 90], 1);
       forPlayers(() => { if (Math.hypot(M.x - b.x, M.z - b.z) < 9 * S) hurtMonster(10 * dk, 'boss'); });
-      meleeArmy(b.x, b.z, 8 * S, 0, 0, 'stomp');
+      meleeArmy(b.x, b.z, 8 * S, 0, 0, 'stomp'); geShock(b.x, b.z, 20 * S, 9);
       startRoar(0.6);
     }
     return;

@@ -116,6 +116,7 @@ function updatePlay2(dt) {
   swapOut(L[0]);
   aimAt(L[1]); streetTrample(); aimAt(L[0]);
   if (NET.lock) breakProps();   // online the roofs' pieces fall in the step, the same on both phones
+  genteStep(dt);
 }
 // the world once for both: like worldStep, with the end of a round for two
 function worldStep2(dt) {
@@ -353,14 +354,14 @@ function vsRoundTick(dt) {
 function endScreenTick2(dt) {
   for (const p of PL.list) { swapIn(p); cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice(); cam.yaw += dt * 0.12; computeCamera(); swapOut(p); }
   swapIn(PL.list[0]); swapOut(PL.list[0]);
-  fireVisuals(); updateParticles(dt); updateWrecks(dt);
+  fireVisuals(); updateParticles(dt); updateWrecks(dt); genteStep(dt);
 }
 
 // ---- drawing: both monsters posed once, then the city drawn twice, left half and right half ------------------------------------------
 function renderSplit() {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet();
-  collectSprites(); challengeSprites();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente();
+  collectSprites(); challengeSprites(); poseBoss();
   const given = [];
   for (const p of PL.list) {
     swapIn(p);

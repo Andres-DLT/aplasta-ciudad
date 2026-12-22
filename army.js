@@ -90,7 +90,7 @@ function killSoldier(s, dx, dz, power, cause) {
   s.st = 2;
   const d = Math.hypot(dx, dz) || 1;
   s.vx = dx / d * power * (0.7 + 0.6 * rng()); s.vz = dz / d * power * (0.7 + 0.6 * rng()); s.vy = 11 + rng() * 8;
-  award(tune.pointsSoldier, s.x, 2, s.z, cause, 's');
+  award(tune.pointsSoldier, s.x, 2, s.z, cause, 's'); sfxAt('ouch', 0.7, s.x, s.z);
   M.rage = Math.min(100, M.rage + tune.rageSoldier);
   G.accEnemies = (G.accEnemies | 0) + 1;
   for (let k = 0; k < 4; k++) puffDust(s.x, 0.8, s.z, 0.8);
@@ -112,7 +112,7 @@ function updateSoldiers(dt) {
     const want = Math.atan2(dx, dz);
     s.yaw += angDiff(s.yaw, want) * Math.min(1, dt * 8);
     if (s.st === 0) {
-      if (d <= tune.soldierRange) s.st = 1;
+      if (d <= tune.soldierRange) { s.st = 1; if (Math.random() < 0.4) sfxAt('order', 0.9, s.x, s.z); }   // "¡fuego!"
       else {
         s.sideT -= dt;
         const a = want + (s.sideT > 0 ? s.side : 0);
@@ -133,7 +133,7 @@ function updateSoldiers(dt) {
         const ex = tx - s.x, ey = ty - 1.8, ez = tz - s.z, el = Math.hypot(ex, ey, ez) || 1, v = 52;
         ARMY.bullets.push({ x: s.x, y: 1.8, z: s.z, vx: ex / el * v, vy: ey / el * v, vz: ez / el * v, life: el / v + 0.4 });
         fxMuzzle(s.x + Math.sin(s.yaw) * 1.0, 1.8, s.z + Math.cos(s.yaw) * 1.0, 0.5, false);
-        sfxAt('shot', 0.5, s.x, s.z);
+        sfxAt('shot', 0.8, s.x, s.z);
       }
     }
   }
@@ -247,7 +247,7 @@ function updateTanks(dt) {
         t.fireT = tune.tankFire * (0.85 + 0.3 * rng());
         fxMuzzle(s.sx, 3, s.sz, 1.7, true); t.recoil = 0.25;
         for (let k = 0; k < 4; k++) fx('smoke', s.sx, 3, s.sz, Math.sin(ang) * vrand(3, 8) + vspread(1.5), vrand(0.5, 2), Math.cos(ang) * vrand(3, 8) + vspread(1.5), vrand(0.8, 1.4), 0.8, 2.6, 0.45, 0.42, 0.42);
-        sfxAt('shell', 0.8, s.sx, s.sz); sfx('beep', 0.5);
+        sfxAt('shell', 0.8, s.sx, s.sz); sfxAt('whistle', 0.7, tx, tz); sfx('beep', 0.5);
       }
     }
   }
@@ -324,6 +324,7 @@ function boom(x, y, z, r, cause, o) {
   fxExplosion(x, y, z, r, !o.air);
   G.shake = Math.max(G.shake, (o.shake !== undefined ? o.shake : 0.5));
   sfxAt('boom', Math.min(1, 0.4 + r / 12), x, z);
+  if (o.air) geNoise(x, z, 40); else geShock(x, z, r * 1.7, 6);   // gente.js
   if (!o.air) {
     hitBlocks(x, y, z, r, o.dmg !== undefined ? o.dmg : 3, { cause, radial: true, speed: 9 + r, settle: true });
     if (!o.soft) {
@@ -408,7 +409,7 @@ function updateWaves() {
   const extra = ALERT.lvl >= 4 ? 1 : 0;
   if (t >= w.soldierNext) {
     const n = Math.min(SMAX - ARMY.soldiers.length, tune.soldierMax - ARMY.soldiers.length, tune.soldierGroup + 2 * Math.floor(w.soldierWave / 2));
-    if (n > 0) { spawnSoldiers(n); if (w.soldierWave === 0) showBanner('¡EL EJÉRCITO!', 2.4, '#ffd34a'); }
+    if (n > 0) { spawnSoldiers(n); sfx('radio', w.soldierWave ? 0.6 : 0.9); if (w.soldierWave === 0) showBanner('¡EL EJÉRCITO!', 2.4, '#ffd34a'); }
     w.soldierWave++;
     w.soldierNext = t + Math.max(9, tune.soldierEvery - 1.5 * w.soldierWave) * fin;
   }

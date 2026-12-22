@@ -22,9 +22,9 @@ Object.assign(MON, {
   },
   amlo: {
     name: 'AMLO', tag: 'AMLO', line: 'BEISBOLERO · BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', parody: true, vs: 0.96,
-    hp: 1.2, armor: 0.85, walk: 0.95, water: 1, rad: 2.6, stepShake: 1, stomp: 1,
+    hp: 1.2, armor: 0.85, walk: 0.9, water: 1, rad: 2.6, stepShake: 1, stomp: 1,
     punch: { kind: 'wing', reach: 1.0, radius: 0.98, dmg: 1.2 },
-    special: 'charge', own: 'home', spName: 'AL HOME', spLong: 'CARRERA AL HOME', range: 1, angle: 1, cost: 1.35,
+    special: 'charge', own: 'home', spName: 'AL HOME', spLong: 'CARRERA AL HOME', range: 1, angle: 1, cost: 1.5,
     mouthY: 15, mouthF: 3, startZ: 86, fist: [0, -3.4, 0.3],
     beam: [1.0, 0.95, 0.85], beamHex: '#fff2d8', roar: [150, 80, 200, 'triangle'], hiss: 600,
     stats: [4, 3, 3],

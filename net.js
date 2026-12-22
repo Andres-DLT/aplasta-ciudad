@@ -522,8 +522,8 @@ body.paint #netask button.no { background: rgba(246,239,224,0.94); color: #33261
 function ownP() { return PL.list[NET.me] || PL.list[0]; }
 function renderNet() {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet();
-  collectSprites(); challengeSprites();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente();
+  collectSprites(); challengeSprites(); poseBoss();
   const given = [];
   for (const p of PL.list) {
     swapIn(p);
@@ -569,6 +569,7 @@ function drawHudNet() {
   rivalArrow(g, me, oth, 0, RW);
   if (me.M.dead && !vs) text5(g, 'VUELVES EN ' + Math.max(0, Math.ceil(6 - me.M.deadT)), RW / 2, 100, PCOL[me.idx], { align: 'center', scale: 1 });
   if (oth.M.dead && !vs) text5(g, 'TU AMIGO VUELVE EN ' + Math.max(0, Math.ceil(6 - oth.M.deadT)), RW / 2, 112, PCOL[oth.idx], { align: 'center' });
+  genteHud(g);
   const hurt = me.M.hurtFx || 0;
   if (hurt > 0) { g.fillStyle = 'rgba(255,30,10,' + clamp(hurt * 1.6, 0, 0.5).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, 3); g.fillRect(-SAFE_L, RH - 3, VIEWW, 3); g.fillRect(-SAFE_L, 0, 3, RH); g.fillRect(VIEWW - SAFE_L - 3, 0, 3, RH); me.M.hurtFx = Math.max(0, hurt - STEP); }
   const w = RW / 2;

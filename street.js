@@ -140,7 +140,7 @@ function resetStreet() {
   };
   if (CITY.T && CITY.T.street) {   // a real map (cities.js) lays out its own street life, without the bay's plaza fountain
     if (ST.fountain) ST.fountain.visible = false;
-    CITY.T.street({ r, free, tree, car, bench, hydrant, busStop, trafficLight, addItem, part });
+    CITY.T.street({ r, free, tree, car, bench, hydrant, busStop, trafficLight, addItem, part }); stPolice();
     for (const it of ST.items) writeItem(it);
     ST.box.count = ST.nb; ST.cone.count = ST.nc;
     ST.box.geometry.attributes.aTint.needsUpdate = true; ST.cone.geometry.attributes.aTint.needsUpdate = true;
@@ -186,9 +186,18 @@ function resetStreet() {
     const it = car(x, z, alongX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI), r);
     if (it) { it.move = { alongX, dir, lane, sp: 8 + r() * 5, honk: 0 }; ST.movers.push(it); }
   }
+  stPolice();
   for (const it of ST.items) writeItem(it);
   ST.box.count = ST.nb; ST.cone.count = ST.nc;
   ST.box.geometry.attributes.aTint.needsUpdate = true; ST.cone.geometry.attributes.aTint.needsUpdate = true;
+}
+// two of the cars on the move are on duty: a police car and an ambulance, with their lights and their siren (motores.js)
+function stPolice() {
+  const on = ST.movers.filter(it => it.kind === 'car' && it.parts.length < 6 && !(it.y > 0.5) && it.move.sp > 5 && !(CITY.T && CITY.T.wet && CITY.T.wet(it.x, it.z)));
+  for (const [k, body, cabin, em] of [[1, [0.94, 0.95, 0.98], [0.10, 0.16, 0.42], 'policia'], [4, [0.98, 0.98, 0.97], [0.86, 0.16, 0.16], 'ambulancia']]) {
+    const it = on[k % Math.max(1, on.length)]; if (!it || it.em) continue;
+    it.em = em; it.move.sp *= 1.25; it.parts[1].tint = body; if (it.parts[2]) it.parts[2].tint = cabin;
+  }
 }
 function l24(v) { return ((v + 12) % 24 + 24) % 24 - 12; }   // where a point sits inside its plot, from -12 to 12
 function car(x, z, yaw, r) {
@@ -219,6 +228,7 @@ function knock(it, dx, dz, how) {
   it.fx = dx / d; it.fz = dz / d;
   if (it.move) it.move = null;
   if (it.kind === 'car') {
+    geCar(it.x, it.z, it.fx, it.fz);   // gente.js: whoever was in it got out in time
     it.st = 'crushed'; it.t = 0; it.squash = 0.4; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0.5;
     fxSparks(it.x, 1, it.z, 6, 9); for (let k = 0; k < 3; k++) puffDust(it.x, 0.8, it.z, 0.9);
     sfxAt('car', 0.8, it.x, it.z);
@@ -295,6 +305,7 @@ function updateStreet(dt) {
     if (ahead > 0 && ahead < 22 && side < 9 && state.t > 2) { // panic: a U-turn into the other lane
       mv.dir = -mv.dir; it.yaw += Math.PI;
       if (ax) it.z = mv.lane + mv.dir * 1.1; else it.x = mv.lane - mv.dir * 1.1;
+      sfxAt('skid', 0.9, it.x, it.z);
       if (mv.honk <= 0) { sfxAt('honk', 1, it.x, it.z); mv.honk = 3; }
     }
     mv.honk -= dt;
@@ -327,6 +338,9 @@ function syncStreet() {
       const c = (uiT * 0.25 + it.ph) % 1, col = c < 0.45 ? [1, 0.15, 0.1] : c < 0.9 ? [0.2, 1, 0.35] : [1, 0.75, 0.1];
       const hx = it.x + Math.sin(it.yaw) * 1.8, hz = it.z + Math.cos(it.yaw) * 1.8;
       fxNow('glow', hx, 3.9, hz, 0.45 + 0.35 * night, col[0], col[1], col[2], 1, 0.7 + 0.6 * night);
+    } else if (it.em && it.move) { // the lights on the roof: red, blue, red, blue
+      const on = Math.floor(uiT * 7) % 2, top = it.parts[2] ? it.parts[2].y + it.parts[2].h + 0.25 : 2.2, c = on ? [1, 0.12, 0.1] : [0.15, 0.35, 1], s = on ? 0.4 : -0.4;
+      fxNow('glow', it.x + Math.cos(it.yaw) * s, top, it.z - Math.sin(it.yaw) * s, 0.9 + 0.7 * night, c[0], c[1], c[2], 1, 1.2 + 0.6 * night);
     } else if (it.kind === 'car' && night > 0.3 && it.move) { // headlights on the moving cars
       const fx0 = Math.sin(it.yaw), fz0 = Math.cos(it.yaw);
       fxNow('glow', it.x + fx0 * 2.1, 0.8, it.z + fz0 * 2.1, 0.7, 1, 0.95, 0.7, 1, 0.9 * night);

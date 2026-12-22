@@ -1,5 +1,7 @@
 'use strict';
-// Sound: every effect is synthesised with Web Audio, nothing is loaded. One graph for the whole game:
+// Sound: every effect is synthesised, nothing is loaded. Voices and noises are built once on a thread of their own
+// (voces.js, ruidos.js) and played like recordings; engines follow what moves (motores.js); the monster's own sounds, and
+// any of the others that isn't ready yet, are made here on the spot. One graph for the whole game:
 //
 //   each sound -> its own distance gain, muffle filter and stereo pan -> EFFECTS bus --+
 //                                         \-> a send to the city's echo (reverb) ------+-> master -> limiter -> speakers
@@ -69,7 +71,7 @@ function startAudio() {
       send.connect(tone).connect(conv).connect(ret).connect(fxBus);
       audio.verb = send;
     } catch (e) { audio.verb = null; }
-    ensureAmbience();
+    ensureAmbience(); vocesStart();
   }
   if ((audio.ac.state === 'suspended' || audio.ac.state === 'interrupted') && !(window.OfflineAudioContext && audio.ac instanceof OfflineAudioContext)) {
     try { const r = audio.ac.resume(); if (r && r.catch) r.catch(() => { /* a later touch tries again */ }); } catch (e) { /* later */ }
@@ -306,9 +308,9 @@ function loseSound() { // four notes down, the last one wavers and fades
 // ---- where a sound is: pan, distance and the echo ----------------------------------------------------------------------
 // how much of each sound goes to the city's echo (big ones carry)
 const VERB = { boom: 0.6, collapse: 0.55, roar: 0.5, stomp: 0.45, siren: 0.7, jet: 0.5, laser: 0.5, ray: 0.55, shell: 0.45, shot: 0.3,
-  clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
+  cry_hi: 0.35, cry_lo: 0.35, order: 0.4, ouch: 0.25, bark: 0.3, skid: 0.25, whistle: 0.2, wings: 0.15, clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
 // the least time between two of the same sound, so a burst of hits doesn't pile into noise
-const GAP = { shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
+const GAP = { cry_hi: 0.12, cry_lo: 0.12, order: 1.6, radio: 6, ouch: 0.14, bark: 0.3, skid: 0.35, whistle: 0.25, whiz: 0.1, wings: 0.4, tree: 0.05, shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
 const GLOBAL = new Set(['siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet']); // heard the same everywhere
 function placeOf(name) { // { gain, pan, lp } for the sound being built
   const out = { gain: 1, pan: 0, lp: 0 };
@@ -341,6 +343,31 @@ function placeOf(name) { // { gain, pan, lp } for the sound being built
 }
 function sfxAt(name, v, x, z) { SND.pos = { x, z }; sfx(name, v); SND.pos = null; }
 
+// ---- the ones built beforehand (voces.js, ruidos.js): true when that sound was ready ------------------------------------------
+function sfxBuilt(name, v) {
+  switch (name) {
+    case 'shot': case 'rocket': case 'whiz': case 'honk': case 'skid': case 'hydrant': case 'tree': case 'wings': case 'crash': case 'glass': return rzPlay(name, v);
+    case 'whistle': return rzPlay(name, v, 0, { rate: 1 });
+    case 'clang': return rzPlay(name, v);
+    case 'shell': return rzPlay(name, v);
+    case 'boom': if (!rzPlay(name, v, 0, { rate: 1.22 - 0.27 * v })) return false; duckMusic(0.3 + 0.3 * v, 0.8); return true;   // a small one is higher and shorter
+    case 'collapse': if (!rzPlay(name, v, 0, { rate: 1.38 - 0.42 * v })) return false; duckMusic(0.35 + 0.25 * v, 1.0); return true;
+    case 'car': if (!rzPlay(name, v)) return false; if (Math.random() < 0.3) rzPlay('alarm', v, 0.35); return true;   // now and then its alarm goes off
+    case 'missile': if (!voPick('rocket')) return false; for (let i = 0; i < 6; i++) rzPlay('rocket', 0.55 * v, i * 0.09); return true;
+    case 'siren': return rzPlay('sirena', 0.62 * v, 0, { rate: 0.6, fade: 0.8 });   // the alert goes up: an air raid siren over the city
+    // people, soldiers and dogs
+    case 'cry_hi': case 'cry_lo': rzPlay(name, 0.36 * v); return true;
+    case 'ouch': rzPlay('cry_lo', 0.34 * v, 0, { rate: 1.32, fade: 0.2, most: 0.34 }); return true;
+    case 'order': rzPlay(name, 0.62 * v, 0, { bp: 1500, q: 0.55 }); return true;
+    case 'bark': rzPlay(name, 0.5 * v); return true;
+    case 'radio': // a soldier's radio: a click, an order through its tiny speaker, a click
+      if (!voPick('order')) return true;
+      sndNoise(0.06, 0.16 * v, 0, { type: 'bandpass', f0: 2300, q: 1.4 }); rzPlay('order', 0.5 * v, 0.07, { bp: 1750, q: 1.7, dirt: true }); rzPlay('order', 0.42 * v, 0.72, { bp: 1750, q: 1.7, dirt: true, rate: 0.93 }); sndNoise(0.14, 0.13 * v, 1.32, { type: 'bandpass', f0: 2600, q: 1.1 });
+      return true;
+    default: return false;
+  }
+}
+
 // ---- the sounds ------------------------------------------------------------------------------------------------------
 function sfx(name, v) {
   if (!audio || muted || SND.sfx <= 0) return;
@@ -364,21 +391,21 @@ function sfx(name, v) {
     setTimeout(() => { try { chain.disconnect(); } catch (e) { /* gone */ } }, 6000);
   } catch (e) { SND.dest = null; }
   try {
-    switch (name) {
+    if (!sfxBuilt(name, v)) switch (name) {
       // the monster
       case 'swing': sndNoise(0.22, 0.3 * v, 0, { type: 'bandpass', f0: 350, f1: 1600, glide: 0.12, q: 1.6, atk: 0.06 }); sndNoise(0.18, 0.12 * v, 0.08, { type: 'bandpass', f0: 1600, f1: 500, q: 1.6 }); break;
       case 'punchHit':
         sndNoise(0.03, 0.7 * v, 0, { type: 'highpass', f0: 1800 });                         // the crack of the hit
         sndThump(150, 45, 0.3, 0.7 * v); sndThump(70, 30, 0.45, 0.55 * v);
         sndNoise(0.35, 0.45 * v, 0, { type: 'lowpass', f0: 1300, f1: 300, dirt: true });
-        sndNoise(0.6, 0.3 * v, 0.02, { buf: 'crackle', type: 'lowpass', f0: 3000, f1: 900 });  // what it broke, crumbling
+        if (!rzPlay('crash', 0.8 * v, 0.01)) sndNoise(0.6, 0.3 * v, 0.02, { buf: 'crackle', type: 'lowpass', f0: 3000, f1: 900 });  // what it broke, crumbling
         duckMusic(0.25, 0.3); break;
       case 'stomp':
         sndNoise(0.05, 0.6 * v, 0, { type: 'lowpass', f0: 2500 });
         sndThump(95, 24, 0.7, 1.0 * v); sndThump(46, 16, 1.2, 0.9 * v, 0.02);
         sndNoise(0.8, 0.55 * v, 0, { type: 'lowpass', f0: 600, f1: 120, dirt: true });
         sndNoise(1.1, 0.3 * v, 0.06, { type: 'bandpass', f0: 420, f1: 70, q: 0.9 });             // the shock rolling out over the ground
-        sndNoise(1.2, 0.32 * v, 0.05, { buf: 'crackle', type: 'lowpass', f0: 2600, f1: 600 });    // everything around rattles
+        if (!rzPlay('crash', 0.9 * v, 0.04, { rate: 0.72 })) sndNoise(1.2, 0.32 * v, 0.05, { buf: 'crackle', type: 'lowpass', f0: 2600, f1: 600 });    // everything around rattles
         duckMusic(0.45, 0.6); break;
       case 'step': stepSound(v, false); break;
       case 'mechStep': stepSound(v, true); break;
@@ -518,6 +545,7 @@ function ambience(playing, breathing) {
   try {
     const t = audio.ac.currentTime, tc = 0.08;
     const city = playing && scene === 'play';
+    motoresTick(city);   // motores.js: what moves, and the crowd
     A.wg.gain.setTargetAtTime(scene === 'title' ? 0.05 : city ? 0.07 : 0.03, t, 0.5);
     A.wf.frequency.setTargetAtTime(300 + 160 * Math.sin(uiT * 0.23) + 90 * Math.sin(uiT * 0.71), t, 0.3);
     // the far siren: one wail every so often, while the round goes on

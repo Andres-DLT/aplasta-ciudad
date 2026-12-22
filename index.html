@@ -119,6 +119,7 @@
 <script src="campaign.js"></script>
 <script src="props.js"></script>
 <script src="street.js"></script>
+<script src="gente.js"></script>
 <script src="abilities.js"></script>
 <script src="mods.js"></script>
 <script src="players.js"></script>
@@ -128,6 +129,9 @@
 <script src="i18n.js"></script>
 <script>i18nHook();</script>
 <script src="audio.js"></script>
+<script src="ruidos.js"></script>
+<script src="voces.js"></script>
+<script src="motores.js"></script>
 <script src="music.js"></script>
 <script src="pads.js"></script>
 <script src="nozoom.js"></script>
@@ -363,7 +367,7 @@ const scenes = {
   },
   title: { // menu.js: JUGAR, MODO, MONSTRUO, CIELO, CIUDAD, AJUSTES; the keys below are shortcuts
     update() {
-      ambience(false, false);
+      ambience(false, false); genteStep(STEP);
       if (UI.scr === 'main') {
         if (pressed('KeyP')) { startPlay(); return; }   // Start on a controller plays at once
         if (pressed('KeyT') && !inCamp()) { toggleNight(); return; }

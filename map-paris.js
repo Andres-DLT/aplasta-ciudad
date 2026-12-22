@@ -228,6 +228,7 @@ THEMES.paris = {
   cars: [[0.62, 0.64, 0.68], [1.2, 1.2, 1.22], [0.14, 0.14, 0.16], [0.75, 0.2, 0.18], [0.3, 0.36, 0.5], [0.9, 0.86, 0.78]],
   skyHide: () => true,
   bounds: [-96, 96, -94, 62],
+  wet: (x, z) => x > Math.min(PA.x(PA_RIVER.u0), PA.x(PA_RIVER.u1)) - 0.5 && x < Math.max(PA.x(PA_RIVER.u0), PA.x(PA_RIVER.u1)) + 0.5 && Math.abs(z - PA.z(0)) > 1.6,   // the Seine, but not its bridge: nobody walks on it (gente.js)
   tint(b) {
     const A = ARCH[b.key];
     if (A && A.paintAll) return { c: A.paintAll };

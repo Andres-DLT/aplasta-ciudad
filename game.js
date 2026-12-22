@@ -146,6 +146,7 @@ function resetRun() {
   SHARED.uBlackAmt.value = 0;
   applyTimeOfDay(nightStart ? 1 : 0, 0);
   if (PL.n > 1) setupPlayers();
+  resetGente();   // gente.js: who lives here
   if (CITY.T && CITY.T.name) showBanner(CITY.T.name, 2.6, '#ffd34a');   // a real city says its name as the round starts
 }
 function newState() { // what tests read: small, plain and JSON-safe
@@ -248,7 +249,7 @@ function doStomp() {
   const R = tune.stompRadius * MK().stomp * PERK.stomp;
   hitBlocks(cx, 0, cz, R, tune.stompDamage, { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight, radial: true, speed: 13 });
   meleeArmy(cx, cz, R, 0, 0, 'stomp'); bossMelee(cx, cz, R, tune.bossStompDamage * PERK.stomp, 'stomp'); vsStomp(m, cx, cz, R);
-  breakLamps(cx, cz, R + 1);
+  breakLamps(cx, cz, R + 1); geShock(cx, cz, R * 1.6, 7);
   G.shake = Math.max(G.shake, 0.9); G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60 * 1.5));
   sfx('stomp'); rumble(0.8, 110); cam.kick = Math.max(cam.kick, 0.7);
   // a ring of dust running out over the ground, a ring of force, cracks left in the street
@@ -324,7 +325,7 @@ function doRay() {
   for (let k = 0; k < 3; k++) { const d = L * (0.2 + 0.3 * k); fxLight(sx + ux * d, 4, sz + uz * d, 26, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 0.8); }
   HX.beam = { sx, sz, ux, uz, L, y0, t: 0.55, max: 0.55 };
   HX.flashT = 0.3; G.shake = 1.2; G.freeze = Math.max(G.freeze, 4); cam.kick = 1;
-  sfx('ray', 1); sfxAt('boom', 0.9, ex, ez); rumble(1, 320);
+  sfx('ray', 1); sfxAt('boom', 0.9, ex, ez); rumble(1, 320); geNoise(m.x, m.z, 70); geShock(ex, ez, 14, 8);
   showBanner('¡RAYO!', 1, K.beamHex);
 }
 // the beam stays a moment after it fires: a white core inside a coloured glow, thinning out
@@ -451,7 +452,7 @@ function onBuildingDown(b) {
   fxCollapse(b, sz);
   G.shake = Math.max(G.shake, 0.3 + Math.min(0.6, b.total / 90)); rumblePattern(b.total > 40 ? [70, 40, 120, 40, 60] : [50, 30, 70], Math.min(1, 0.3 + b.total / 100));
   cam.kick = Math.max(cam.kick, Math.min(0.8, 0.2 + b.total / 120));
-  sfxAt('collapse', Math.min(1, 0.4 + b.total / 60), b.cx, b.cz);
+  sfxAt('collapse', Math.min(1, 0.4 + b.total / 60), b.cx, b.cz); geShock(b.cx, b.cz, 9 + Math.min(9, b.total / 14), 4);
   if (mine && b.total >= 18) startRoar(0.8);
   if (mine) {
     const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total) * PERK.heal;
@@ -594,7 +595,7 @@ function startRoar(v) {
   const m = M;
   if (m.roarCd > 0 || m.dead || state.ending) return;
   m.roarT = 1.25; m.roarCd = 6;
-  sfx('roar', v || 1);
+  sfx('roar', v || 1); geNoise(m.x, m.z, 62);
   if (state.t > 3) roarBlast();
   G.shake = Math.max(G.shake, 0.45);
 }
@@ -603,7 +604,7 @@ function endScreenTick(dt) {
   if (PL.n > 1) { endScreenTick2(dt); return; }
   cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice();
   cam.yaw += dt * 0.12; computeCamera();
-  fireVisuals(); updateParticles(dt); updateWrecks(dt);
+  fireVisuals(); updateParticles(dt); updateWrecks(dt); genteStep(dt);
 }
 function splashes(x, z, n) { fxSplash(x, z, n); }
 function updatePlay(dt) {
@@ -618,6 +619,7 @@ function updatePlay(dt) {
   state.t += dt;
   playerStep(dt);
   worldStep(dt);
+  genteStep(dt);
   if (typeof tutStep === 'function') tutStep(dt);   // tutorial.js: the guided first minute
 }
 // ---- one player's part of a step: what was pressed, the moves, the special, the camera -----------------------------------
@@ -828,7 +830,7 @@ function titleCamera() { // a slow look over the city from the sea, before the m
 }
 function renderWorld(showMonster) {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente();
   collectSprites(); challengeSprites();
   monster.root.visible = showMonster;
   if (showMonster) { poseMonster(); poseBoss(); drawBeam(); drawPuddles(); }
@@ -953,6 +955,7 @@ function drawPlayHud() {
     g.globalAlpha = 1;
   }
   g.restore();
+  genteHud(g);   // gente.js: what somebody shouts
   // popups over where the points came from
   for (const p of HX.popups) {
     const s = project(p.x, p.y + p.age * 5, p.z);
