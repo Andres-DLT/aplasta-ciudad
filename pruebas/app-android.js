@@ -32,7 +32,7 @@ const T = {
   async js(fn, ...a) { const r = await pide('Runtime.evaluate', { expression: '(' + fn + ')(' + a.map(x => JSON.stringify(x)).join(',') + ')', awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text).split('\n')[0]); return r.result.value; },
   async tocar(x, y) { adb('shell', 'input', 'tap', String(Math.round(x * dpr + off.x)), String(Math.round(y * dpr + off.y))); },
   async deslizar(x1, y1, x2, y2, ms = 300) { adb('shell', 'input', 'swipe', ...[[x1, off.x], [y1, off.y], [x2, off.x], [y2, off.y]].map(([v, o]) => String(Math.round(v * dpr + o))), String(ms)); },
-  cap: async s => foto('android-' + s, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 60000 })),
+  cap: async s => { const b = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 60000 }), i = b.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])); if (i < 0) { console.log('sin captura: ' + b.subarray(0, 200)); return; } await foto('android-' + s, b.subarray(i)); },   // Android puede anteponer un aviso
   async girar(ac) { adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'settings', 'put', 'system', 'user_rotation', ac ? '1' : '0'); await wait(2500); if (ws) await medir(); },
   async abrir() { adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'); await conectar(); if (!(await listo(T, 180000))) throw new Error('el juego no termina de abrir'); await medir(); },   // desde su ícono
   async cerrar() { adb('shell', 'am', 'force-stop', PKG); await wait(1200); },
