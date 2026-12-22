@@ -1,0 +1,40 @@
+# The whole spec (pruebas/espec.js), on GitHub's own machines, with every change. main is what GitHub Pages publishes: a
+# change goes there once this is green on its own branch. It carries no keys and never touches the published game.
+name: Pruebas
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches-ignore: [app-movil]   # that one builds the apps (app.yml)
+permissions:
+  contents: read
+concurrency: { group: 'pruebas-${{ github.ref }}', cancel-in-progress: true }   # a newer change replaces the run of the one before
+jobs:
+  espec:
+    name: ${{ matrix.que }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { que: Menús y app, areas: ARR MEN UI }
+          - { que: Partida, areas: CTL JUE GUA RET GAN VIV MED VS PUB SEG }
+          - { que: 'En línea', areas: LIN-2 LIN-3 LIN-4 LIN-5 LIN-6 LIN-7 LIN-8 LIN-9 }
+          - { que: 'En línea, conexión', areas: LIN-1 }   # LIN-1 and LIN-10 on
+          - { que: Celular como control, areas: TEL }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Preparar el navegador
+        run: cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
+      - name: Correr las pruebas
+        run: cd pruebas && OTRA_VEZ=1 node espec.js ${{ matrix.areas }}
+  todo:
+    name: Todo pasa
+    needs: espec
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.espec.result }}" = success

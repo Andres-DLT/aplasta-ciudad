@@ -6,7 +6,7 @@
 // ---- blows -----------------------------------------------------------------------------------------------------------------
 // wing: a wide sweep, low and long, that knocks everything sideways · horn: a toss that flings blocks high ·
 // slam: both fists into the street, a ring of force that breaks the lower floors
-function specialPunch(m, P, reach, rad, dmg, fwx, fwz) {
+function specialPunch(m, P, reach, rad, dmg, fwx, fwz, cy) {
   const cx = m.x + fwx * reach, cz = m.z + fwz * reach;
   if (P.kind === 'wing') {
     const sx = Math.cos(m.yaw) * (m.arm ? 1 : -1), sz = -Math.sin(m.yaw) * (m.arm ? 1 : -1);
@@ -17,7 +17,7 @@ function specialPunch(m, P, reach, rad, dmg, fwx, fwz) {
     return [cx, cz, rad * 1.1];
   }
   if (P.kind === 'horn') {
-    hitBlocks(cx, 4, cz, rad, dmg + 1, { cause: 'punch', dx: fwx * 0.4, dz: fwz * 0.4, speed: 24 });
+    hitBlocks(cx, Math.min(4, cy), cz, rad, dmg + 1, { cause: 'punch', dx: fwx * 0.4, dz: fwz * 0.4, speed: 24 });
     for (let k = 0; k < 6; k++) fx('chip', cx, 4, cz, vspread(5), vrand(14, 22), vspread(5), 1.1, 0.4, 0.35);
     fx('smear', cx, 6, cz, 0, 0, 0, 0.14, 3, 5, 0.8, 1.0, 0.7, 1.1);
     return [cx, cz, rad];

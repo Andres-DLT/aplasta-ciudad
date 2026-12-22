@@ -17,7 +17,7 @@ const DUI_CSS = `
 #dui .box { position: absolute; pointer-events: none; }
 #dui .box > * { pointer-events: auto; }
 #dui .mk { font-family: "Permanent Marker", "Patrick Hand", cursive; line-height: 1.05; font-weight: 400; }
-#dui .logo { position: absolute; font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--acc); white-space: nowrap; text-shadow: 2px 2px 0 rgba(var(--papr),0.9), 3px 3px 0 rgba(var(--inkr),0.2); pointer-events: none; }
+#dui .logo { position: absolute; z-index: 1; font: 34px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--acc); white-space: nowrap; text-shadow: 2px 2px 0 rgba(var(--papr),0.9), 3px 3px 0 rgba(var(--inkr),0.2); pointer-events: none; }
 #dui .logo span { color: var(--gold); }
 #dui .pb { border: 2px solid var(--ink); background: var(--pap); border-radius: 18px 14px 20px 13px; box-shadow: 0 3px 0 rgba(var(--inkr),0.4); padding: 8px 14px; min-height: 46px; }
 #dui .pb:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(var(--inkr),0.4); }
@@ -115,6 +115,10 @@ const DUI_CSS = `
 /* the card over the round: pause and the end */
 #dui .over { position: absolute; display: grid; place-items: center; pointer-events: none; }
 #dui .over .card { pointer-events: auto; width: min(360px, 92%); padding: 16px 18px; text-align: center; max-height: 96%; overflow: auto; }
+/* a phone held sideways: how it went on one side, what to do next on the other */
+#dui .low .card.end { width: min(680px, 94%); display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 22px; align-items: center; }
+#dui .low .card.end .btns { flex-direction: column; flex-wrap: nowrap; } #dui .low .card.end .btns .pb { flex: none; width: 100%; }
+#dui .low .card.end .stamp { font-size: 34px; } #dui .low .card.end .line:last-child { margin-bottom: 0; }
 #dui .col { display: flex; flex-direction: column; gap: 9px; }
 #dui .col .pb { font-size: 21px; }
 #dui .col .pb.main { font-size: 25px; }
@@ -335,7 +339,7 @@ function pauseHtml() {
 function endHtml() {
   const st = state, win = scene === 'results';
   const head = win ? winTitle() : HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡TE DERRIBARON!';
-  let h = '<div class="over"><div class="card"><div class="stamp' + (win ? ' win' : '') + '">' + dEsc(desc(head)) + '</div>';
+  let h = '<div class="over"><div class="card end"><div><div class="stamp' + (win ? ' win' : '') + '">' + dEsc(desc(head)) + '</div>';
   h += '<div class="score" data-live="1">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
   if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
   h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div>';
@@ -346,7 +350,7 @@ function endHtml() {
   if (pl) h += '<div class="line wr">' + dEsc(pl) + '</div>';
   const wl = typeof wrEndLine === 'function' ? wrEndLine() : null;   // records.js: the world table
   if (wl) h += '<div class="line wr' + (wl[2] ? ' hot' : '') + '">' + dEsc(desc(wl[0])) + '</div>';
-  h += '<div class="btns">';
+  h += '</div><div><div class="btns">';
   const locked = uiT < UI.lockT;
   UI.items.filter(it => it.t === 'btn').forEach((it, j) => { h += btn('pb' + (j === 0 ? ' main' : '') + (it.id === 'share' ? ' shr' : ''), (it.id === 'share' && DICO.share ? dico('share') + ' ' : '') + dEsc(desc(it.label)), () => { if (uiT >= UI.lockT && it.act) it.act(); }, (j === 0 ? ' data-first="1"' : '') + (locked ? ' disabled' : '')); });
   h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });
@@ -354,7 +358,7 @@ function endHtml() {
     const top = readTop(), best = Math.max(top[0] ? top[0].s : 0, st.score);
     h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (HX.lvl + 1) + ': ' + CAMP_LEVELS[HX.lvl].name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + dEsc(cityLine(cityNum)) + '</div>';
   }
-  return h + '</div></div>';
+  return h + '</div></div></div>';
 }
 
 // ---- layout: over the picture, or the whole screen on an upright phone ------------------------------------------
@@ -367,10 +371,12 @@ function duiLayout() {
   const bx = tall ? { l: 0, t: 0, w: W, h: H } : { l: r.left, t: r.top, w: r.width, h: r.height };
   Object.assign(box.style, { left: bx.l + 'px', top: bx.t + 'px', width: bx.w + 'px', height: bx.h + 'px' });
   const q = s => box.querySelector(s), put = (n, o) => { if (n) Object.assign(n.style, o); };
+  box.classList.toggle('low', !tall && bx.h < 470);
   const pg = q('.page.full'); if (pg) put(pg, { left: '0', top: '0', width: '100%', height: '100%' });
   const ov = q('.over'); if (ov) put(ov, { left: '0', top: '0', width: '100%', height: '100%' });
   const blob = q('[data-blob]'), side = q('.side'), logo = q('.logo'), al = q('.arw.al'), ar = q('.arw.ar'), hint = q('.hint');
   if (!blob) { DUI.blob = null; return; }
+  if (pg && scr === 'mon') put(pg.querySelector('header'), { position: 'relative', zIndex: 1 });   // its title goes over the window's frame
   let b;   // the window of the monster, in the box's pixels
   const k = Math.min(r.width / 384, r.height / 216);
   if (tall) {
@@ -379,7 +385,6 @@ function duiLayout() {
     b = { x: r.left + r.width / 2 - bw / 2, y: top + (sh - bh) / 2 + (scr === 'mon' ? 6 : 10), w: bw, h: bh };
     if (logo) put(logo, { left: '0', right: '0', textAlign: 'center', top: Math.max(8, top - 50) + 'px', fontSize: top > 56 ? '34px' : '28px' });
     if (side) put(side, { left: '16px', right: '16px', top: (r.bottom - bx.t + (scr === 'mon' ? 14 : 18)) + 'px', bottom: 'max(14px, var(--sb, env(safe-area-inset-bottom)))', justifyContent: scr === 'mon' ? 'flex-start' : 'space-evenly' });
-    if (pg && scr === 'mon') { const hd = pg.querySelector('header'); if (hd) put(hd, { position: 'relative', zIndex: 1 }); }
   } else {
     const half = bx.w * 0.46, bh = Math.min(bx.h * 0.62, half * 1.05), bw = bh * 0.82;
     b = { x: bx.l + half / 2 - bw / 2 + 10, y: bx.t + (bx.h - bh) / 2 + 8, w: bw, h: bh };

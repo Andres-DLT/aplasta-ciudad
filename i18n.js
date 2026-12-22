@@ -100,8 +100,8 @@ const TR_PHRASES = [
   ['CENTINELA MK-II', 'SENTINEL MK-II'], ['CENTINELA', 'SENTINEL'], ['MARTILLO', 'HAMMER'], ['ACORAZADO', 'DREADNOUGHT'], ['TITÁN DE ACERO', 'STEEL TITAN'],
   ['ZANCADA', 'LONG STRIDE'], ['CAMINAS 20% MÁS RÁPIDO', 'YOU WALK 20% FASTER'], ['ALIENTO LARGO', 'DEEP BREATH'], ['TU ESPECIAL GASTA 35% MENOS FURIA', 'YOUR SPECIAL SPENDS 35% LESS FURY'],
   ['HAMBRE', 'HUNGER'], ['CADA EDIFICIO QUE CAE TE CURA EL DOBLE', 'EVERY BUILDING THAT FALLS HEALS YOU TWICE AS MUCH'], ['IMPARABLE', 'UNSTOPPABLE'], ['TU COMBO DURA EL DOBLE', 'YOUR COMBO LASTS TWICE AS LONG'],
-  ['CAMPAÑA ENTRE DOS', 'CAMPAIGN FOR TWO'], ['TE TOCA: ELIGE UN PODER PARA LOS DOS', 'YOUR TURN: PICK A POWER FOR BOTH'], ['LE TOCA ELEGIR A TU AMIGO', "IT'S YOUR FRIEND'S TURN TO PICK"], ['PODER PARA LOS DOS: ', 'A POWER FOR BOTH: '],
-  ['J1 ELIGE Y EMPIEZA', 'P1 PICKS AND STARTS'], ['POR GANAR', 'TO WIN'], ['¡SUPERASTE EL RETO!', 'YOU BEAT THE CHALLENGE!'], ['¡RETO SUPERADO!', 'CHALLENGE BEATEN!'], ['RETO: ', 'TO BEAT: '],
+  ['CAMPAÑA ENTRE DOS', 'CAMPAIGN FOR TWO'], ['TE TOCA: ELIGE UN PODER PARA LOS DOS', 'YOUR TURN: PICK A POWER FOR BOTH'], ['LE TOCA ELEGIR A TU AMIGO', "IT'S YOUR FRIEND'S TURN TO PICK"], ['PODER PARA LOS DOS:', 'A POWER FOR BOTH:'],
+  ['J1 ELIGE Y EMPIEZA', 'P1 PICKS AND STARTS'], ['POR GANAR', 'TO WIN'], ['¡SUPERASTE EL RETO!', 'YOU BEAT THE CHALLENGE!'], ['¡RETO SUPERADO!', 'CHALLENGE BEATEN!'], ['RETO:', 'TO BEAT:'],
   ['PIEL GRUESA', 'THICK SKIN'], ['+30% DE VIDA MÁXIMA', '+30% MAX HEALTH'], ['PUÑOS DE ROCA', 'ROCK FISTS'], ['TUS GOLPES HACEN +50% DE DAÑO', 'YOUR PUNCHES DO +50% DAMAGE'],
   ['TERREMOTO', 'EARTHQUAKE'], ['EL PISOTÓN LLEGA 35% MÁS LEJOS Y RECARGA ANTES', 'THE STOMP REACHES 35% FARTHER AND RECHARGES SOONER'],
   ['NÚCLEO RADIANTE', 'RADIANT CORE'], ['EL RAYO SE CARGA 60% MÁS RÁPIDO', 'THE BEAM CHARGES 60% FASTER'], ['SANGRE CALIENTE', 'HOT BLOOD'],
@@ -155,6 +155,8 @@ const TR_PHRASES = [
 const TR_LETTER = 'A-ZÁÉÍÓÚÑÜ0-9';
 const trEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TR_MAP = new Map(TR_PHRASES);
+// a line in two parts, like a monster's: each half is also shown on its own (ui.js)
+for (const [a, b] of TR_PHRASES.slice()) { const x = a.split(' · '), y = b.split(' · '); if (x.length === 2 && y.length === 2) x.forEach((s, i) => { if (!TR_MAP.has(s)) { TR_MAP.set(s, y[i]); TR_PHRASES.push([s, y[i]]); } }); }
 const TR_RE = new RegExp('(?<![' + TR_LETTER + '])(' + TR_PHRASES.map(p => p[0]).sort((a, b) => b.length - a.length).map(trEsc).join('|') + ')(?![' + TR_LETTER + '])', 'g');
 const TR_CACHE = new Map(), TR_DONE = new Set();   // TR_DONE: lines already in English (never swapped twice)
 let trOff = 0;

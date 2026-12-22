@@ -1,5 +1,5 @@
 'use strict';
-// Share the wreck: at the end of a round, RETAR A UN AMIGO opens a sheet that sends that round as a challenge (reto.js: a link
+// Share the wreck: at the end of a round, MANDAR RETO opens a sheet that sends that round as a challenge (reto.js: a link
 // to the same city with this score to beat). With two players, or the picture alone, it is COMPARTIR: a card (the round's biggest moment, kept by
 // slowmo.js, the score, the city and the monster) and, where the browser can record one, a short clip of that moment
 // in slow motion that ends on the card. On a phone each one goes out through the phone's own share sheet (WhatsApp,
@@ -15,7 +15,7 @@ DICO.share = '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v7.5h14V12
 // menu.js: the button on the end screens
 function shareItem() {
   if (!renderer || NET.on) return null;
-  return ['share', retoLink() ? t('RETAR A UN AMIGO', 'CHALLENGE A FRIEND') : t('COMPARTIR', 'SHARE'), shareOpen];
+  return ['share', retoLink() ? t('MANDAR RETO', 'SEND CHALLENGE') : t('COMPARTIR', 'SHARE'), shareOpen];
 }
 function shareBusy() { if (SHARE.el && !document.body.contains(SHARE.el)) SHARE.el = null; return !!SHARE.el; }
 

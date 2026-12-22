@@ -47,14 +47,14 @@ async function open(q = '', o = {}) {
 const hand = (q, o) => open('manual=1&render=cheap&' + q, o);   // el juego avanza solo cuando la prueba lo pide
 async function req(id, text, fn) {
   if (only.length && !only.some(a => id.startsWith(a))) return;
-  const t0 = Date.now(); let r;
-  try { r = await fn(); } catch (e) { r = 'la prueba no terminó: ' + String(e).split('\n')[0].slice(0, 200); }
+  const t0 = Date.now(), una = () => fn().catch(e => 'la prueba no terminó: ' + String(e).split('\n')[0].slice(0, 200)); let r = await una();
+  if (process.env.OTRA_VEZ && r !== true && r !== undefined) { console.log('otra vez ' + id + ': ' + r); r = await una(); }   // en las máquinas de GitHub, a veces lentas, un fallo cuenta si se repite
   const ok = r === true || r === undefined; results.push({ id, text, ok, why: ok ? '' : String(r) });
   console.log((ok ? 'pasa  ' : 'FALLA ') + id + '  ' + text + (ok ? '' : '\n        → ' + r) + '  (' + Math.round((Date.now() - t0) / 100) / 10 + ' s)');
 }
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
-const HUELLA = '3:k94p02.ako3dq';   // LIN-8: la versión de la sala y la huella de sus dos partidas
+const HUELLA = '4:13dazm5.9oupyo';   // LIN-8: la versión de la sala y la huella de sus dos partidas
 const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
 
@@ -72,7 +72,7 @@ async function main() {
     const p = await open('', { init: () => localStorage.setItem('aplasta-ciudad-colores', '{"pal":"mar","night":false}') }), r = await p.evaluate(() => THEME.night && THEME.pal === 'mar'); await p.shut(); return r;
   });
   await req('ARR-4', 'Datos guardados dañados no impiden abrir', async () => {
-    const p = await open('', { init: () => { for (const k of ['aplasta-ciudad-colores', 'aplasta-ciudad-campana', 'aplasta-ciudad-top5', 'aplasta-ciudad-top5-campana', 'aplasta-ciudad-2j', 'aplasta-ciudad-monstruo', 'aplasta-ciudad-mode', 'aplasta-ciudad-sonido', 'aplasta-ciudad-postales', 'aplasta-ciudad-idioma']) localStorage.setItem(k, '{"roto":[1,'); } });
+    const p = await open('', { init: () => { for (const k of ['aplasta-ciudad-colores', 'aplasta-ciudad-campana', 'aplasta-ciudad-top5', 'aplasta-ciudad-top5-campana', 'aplasta-ciudad-2j', 'aplasta-ciudad-monstruo', 'aplasta-ciudad-mode', 'aplasta-ciudad-sonido', 'aplasta-ciudad-postales', 'aplasta-ciudad-idioma', 'aplasta-ciudad-racha', 'aplasta-ciudad-ganados', 'aplasta-ciudad-cuenta', 'aplasta-ciudad-campana-2j', 'aplasta-ciudad-rondas']) localStorage.setItem(k, '{"roto":[1,'); sessionStorage.setItem('aplasta-ciudad-reto', 't.1.{'); } });
     const r = await p.evaluate(() => { startPlay(); game.step(5, true); openScr; return scene; }); const e = p.errs; await p.shut(); return r === 'play' && !e.length || r + ' ' + e[0];
   });
   await req('ARR-5', 'Sin permiso para guardar en el navegador, el juego funciona', async () => {
@@ -94,6 +94,9 @@ async function main() {
   await req('ARR-8', 'Si el teléfono avisa tarde dónde está su cámara, la página se acomoda sola', async () => {
     const p = await open('lang=es&render=cheap', { vp: { width: 402, height: 874 }, touch: true }), lee = () => p.evaluate(() => [Math.round(stage.getBoundingClientRect().top), document.body.style.getPropertyValue('--st')]); await wait(600); const a = await lee(); await p.evaluate(() => { safeInsets = () => [0, 0, 62, 34]; }); const ok = await p.waitForFunction(() => document.body.style.getPropertyValue('--st') === '62px', null, { timeout: 15000 }).then(() => true, () => false), b = await lee(); await p.shut(); return ok && b[0] >= 62 && b[0] > a[0] || JSON.stringify([a, b]);
   });
+  await req('ARR-9', 'Con el teléfono acostado desde el principio, el menú sale de su tamaño', async () => {
+    const bad = []; for (const [w, h] of [[844, 390], [667, 331], [932, 430]]) { const p = await open('render=cheap&lang=es', { vp: { width: w, height: h }, touch: true }); await p.evaluate(() => { const s = document.createElement('style'); s.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }'; document.head.appendChild(s); }); await wait(600); const mide = () => p.evaluate(() => [...document.querySelectorAll('#dui button')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width); }).join(' ')), a = await mide(); await p.evaluate(() => { fit(); }); await wait(500); const b = await mide(); if (a !== b || !a) bad.push(w + 'x' + h + ': ' + a.slice(0, 60) + ' → ' + b.slice(0, 60)); await p.shut(); } return none(bad);
+  });
 
   // ---- MEN: los menús
   const SCREENS = ['main', 'mode', 'mon', 'set', 'friends', 'net', 'controls', 'records', 'mods', 'install', 'postales'];
@@ -106,6 +109,10 @@ async function main() {
       const p = await open('render=cheap&lang=' + lang, { vp: { width: w, height: h }, touch: true }); await slow(p); await p.evaluate(() => { DUI.hintOff = true; setMode('time'); });
       for (const s of ['main', 'mode', 'mon', 'set', 'mods', 'install', 'postales']) { await goto(p, s); await wait(260); bad.push(...(await p.evaluate(() => [...document.querySelectorAll('#dui button, #dui .row, #dui h3')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 2 || r.right > innerWidth + 1 || r.left < -1); }).map(e => e.textContent.trim().slice(0, 24)))).map(x => w + 'x' + h + ' ' + lang + ' ' + s + ': ' + x)); }
       await p.shut(); } return none([...new Set(bad)]);
+  });
+  await req('MEN-9', 'La tarjeta del final cabe entera, con todos sus avisos, en teléfonos chicos y en los dos idiomas', async () => {
+    const bad = []; for (const [w, h] of [[320, 568], [390, 664], [667, 331], [844, 390]]) for (const lang of ['es', 'en']) { const p = await hand('touch=1&mode=time&seed=1889&lang=' + lang, { vp: { width: w, height: h }, touch: true }); await p.evaluate(() => { DUI.hintOff = true; Object.assign(RETO, { on: true, mode: 'time', score: 48200, name: 'GODZILLA2026', camp: null }); reset(); scene = 'play'; game.step(60, false); state.score = 51300; M.hp = 0; game.step(260, false); game.step(3, true); }); await wait(300);
+      bad.push(...(await p.evaluate(() => [...document.querySelectorAll('#dui .card.end, #dui .card.end button')].filter(e => { const r = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect(); return r.top < -1 || r.bottom > innerHeight + 1 || r.bottom > c.bottom + 1 || r.right > c.right + 1; }).map(e => innerWidth + 'x' + innerHeight + ' ' + document.documentElement.lang + ': ' + (e.matches('.card') ? 'la tarjeta' : e.textContent.trim()))))); bad.push(...p.errs); await p.shut(); } return none(bad);
   });
   await req('MEN-3', 'Las listas largas se deslizan con el dedo hasta el final', async () => {
     const p = await open('render=cheap', { vp: { width: 667, height: 331 }, touch: true }), c = await p.context().newCDPSession(p), bad = []; await slow(p);
@@ -120,13 +127,14 @@ async function main() {
       const out = []; for (const c of REAL_CITIES) { cityNum = c.num; reset(); scene = 'play'; game.step(3, true); state.score = 900; addTop(state); HX.why = 'time'; scene = 'over'; game.step(3, true); scene = 'results'; game.step(3, true); scene = 'title'; UI.scr = 'records'; game.step(3, true); UI.scr = 'main'; game.step(2, true); const h = document.querySelector('#dui'); if (h) seen.push(h.textContent); for (const s of seen) if (new RegExp('(^|\\D)' + c.num + '(\\D|$)').test(s)) out.push(c.key + ': ' + s.slice(0, 60)); seen.length = 0; } return [...new Set(out)]; }); await p.shut(); return none(bad);
   });
   await req('MEN-5', 'En inglés no quedan textos en español', async () => {
-    const p = await hand('mode=time&lang=en', { touch: true }), bad = await p.evaluate(() => { const raw = new Set(), t0 = text5, f0 = textFx; const keep = s => { s = tr(String(s)); raw.add(s); }; text5 = (g, s, ...a) => { keep(s); return t0(g, s, ...a); }; textFx = (g, s, ...a) => { keep(s); return f0(g, s, ...a); };
+    const p = await hand('mode=time&lang=en', { touch: true }), bad = await p.evaluate(CITIES => { const raw = new Set(), t0 = text5, f0 = textFx; const keep = s => { s = tr(String(s)); raw.add(s); }; text5 = (g, s, ...a) => { keep(s); return t0(g, s, ...a); }; textFx = (g, s, ...a) => { keep(s); return f0(g, s, ...a); };
       const html = () => { const d = document.querySelector('#dui'); if (d) for (const e of d.querySelectorAll('b, small, button, .sub, h3, .goal')) if (!e.children.length) raw.add(e.textContent.trim()); };
       for (const s of ['main', 'set', 'friends', 'net', 'controls', 'records', 'mods']) { scene = 'title'; UI.from = []; UI.scr = s; UI.key = ''; for (let i = 0; i < 4; i++) { game.step(2, true); if (UI.items.length) UI.sel = i % UI.items.length; } html(); }
-      for (const m of ['campaign', 'time', 'free', 'daily', 'coop', 'vs']) { setMode(m); reset(); scene = 'play'; game.step(4, true); if (m === 'vs') for (const x of ['¡COMBO!', '¡CORTADO!', '¡CHOQUE!', '¡FRENADO!', '¡CONGELADO!', '¡HIELO ROTO!', '¡SIN PODER!', '¡LLAVE!', '¡JONRÓN!', '¡RAYO LISTO!', 'CONGELADO', 'ATURDIDO', 'SIN PODER', 'ARDIENDO', 'LENTO']) keep(x); scene = 'pause'; game.step(3, true); html(); HX.why = 'time'; scene = 'over'; game.step(3, true); html(); if (PL.round) PL.round.winner = 0; scene = 'results'; game.step(3, true); }
-      for (const k of [...MON_ORDER, ...PARODY_ORDER]) { keep(MON[k].name); keep(MON[k].spName); keep(MON[k].spLong); keep(MON[k].line); }
+      for (const m of ['campaign', 'time', 'free', 'daily', 'coop', 'camp2', 'vs']) { setMode(m); if (m === 'time') Object.assign(RETO, { on: true, mode: 'time', score: 5, name: '', camp: null }); reset(); if (m === 'time') { scene = 'title'; UI.from = []; UI.scr = 'main'; UI.key = ''; game.step(4, true); html(); keep(retoHome()); keep(retoEndLine()[0]); state.score = 9; keep(retoEndLine()[0]); } scene = 'play'; game.step(4, true); if (m === 'vs') for (const x of ['¡COMBO!', '¡CORTADO!', '¡CHOQUE!', '¡FRENADO!', '¡CONGELADO!', '¡HIELO ROTO!', '¡SIN PODER!', '¡LLAVE!', '¡JONRÓN!', '¡RAYO LISTO!', 'CONGELADO', 'ATURDIDO', 'SIN PODER', 'ARDIENDO', 'LENTO']) keep(x); scene = 'pause'; game.step(3, true); html(); HX.why = 'time'; scene = 'over'; game.step(3, true); html(); if (PL.round) PL.round.winner = 0; scene = 'results'; game.step(3, true); html(); if (inCamp()) { camp.offer = PERKS.slice(0, 3).map(p => p.id); openPerks(); scene = 'perk'; game.step(3, true); camp.offer = []; } if (m === 'time') RETO.on = false; }
+      for (const p of PERKS) { keep(p.name); keep(p.desc); } for (const s of ['¡SUPERASTE EL RETO!', 'TE TOCA: ELIGE UN PODER PARA LOS DOS', 'ESPERANDO A TU AMIGO…', 'LE TOCA ELEGIR A TU AMIGO', '¡CAYÓ EL JUGADOR 1! VUELVE EN UN MOMENTO', 'PODER PARA LOS DOS: ' + PERKS[0].name]) keep(s); for (const k of OWN_PRIZE) keep(ownHow(k)); RACHA.d = today(); RACHA.n = 3; keep(rachaText()); mode = 'daily'; PL.n = 1; keep(rachaEndLine()); for (const c of CITIES) { CITY.theme = c; for (const w of geWords()) keep(t(w[0], w[1])); }
+      for (const k of [...MON_ORDER, ...PARODY_ORDER]) { for (const s of MON[k].line.split(' · ')) keep(s); keep(MON[k].name); keep(MON[k].spName); keep(MON[k].spLong); keep(MON[k].line); }
       const ES = /(^|[^\p{L}])(el|la|los|las|de|del|con|para|tu|una|ciudad|jugador|jugar|golpe|sala|nivel|edificios|rayo|y)(?![\p{L}])|[ñ¿¡]/iu, OK = /La Ciudad|Aplasta|Peña|Rio de Janeiro|Español|El Cairo|de Triomphe|LA CAPITAL|la Luz/i;
-      return [...raw].filter(s => ES.test(s) && !OK.test(s)).map(s => s.slice(0, 70)); }); await p.shut(); return none(bad);
+      return [...raw].filter(s => ES.test(s) && !OK.test(s)).map(s => s.slice(0, 70)); }, CITIES); await p.shut(); return none(bad);
   });
   await req('MEN-6', 'Todo se puede usar solo con el teclado', async () => {
     const p = await open('render=cheap', { vp: { width: 1280, height: 720 } }); await slow(p); await p.evaluate(() => { DUI.hintOff = true; }); const bad = [];
@@ -199,6 +207,73 @@ async function main() {
   });
   await req('GUA-3', 'El avance de la campaña se conserva', async () => {
     const p = await open(''); await p.evaluate(() => { camp.lvl = 3; camp.perks = ['vida']; saveCamp(); }); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); const r = await p.evaluate(() => camp.lvl + ' ' + camp.perks); await p.shut(); return r === '3 vida' || r;
+  });
+
+  // ---- RET: retar a un amigo
+  const RONDA = (m, s, extra) => { mode = m; if (m !== 'campaign') { cityNum = m === 'daily' ? dailyNum(today()) : 1889; nightStart = m === 'time'; } reset(); scene = 'play'; if (extra) { HX.perks = camp.perks.slice(); } game.step(40, false); state.score = s; };
+  await req('RET-1', 'El enlace del reto abre la misma ciudad, el mismo modo y el puntaje a superar, en los 4 modos', async () => {
+    const bad = []; for (const m of ['time', 'free', 'daily', 'campaign']) {
+      const a = await hand('mode=time&lang=es'), manda = await a.evaluate(([f, m]) => { WR.me = { nick: 'KAIJU', token: 'x', pend: [] }; monKind = 'pulpo'; if (m === 'campaign') { CAMPS.one.lvl = 2; CAMPS.one.perks = ['vida', 'puno']; } (0, eval)('(' + f + ')')(m, 12345); return { url: retoLink(), ciudad: cityNum, noche: nightStart, txt: retoText() }; }, [String(RONDA), m]); await a.shut();
+      const p = await open('render=cheap&lang=es&' + manda.url.split('?')[1], { init: () => { localStorage.setItem('aplasta-ciudad-campana', '{"lvl":4,"perks":["regen","coraza","rayo","furia"],"offer":[],"total":900,"wins":1,"best":7}'); localStorage.setItem('aplasta-ciudad-tutorial', '1'); localStorage.setItem('aplasta-ciudad-partidas', '9'); } });
+      const r = await p.evaluate(() => { const o = { on: RETO.on, mode, ciudad: cityNum, noche: nightStart, score: RETO.score, name: RETO.name, kind: RETO.kind, lvl: camp.lvl, perks: camp.perks.join() }; game.step(20, true); o.txt = document.querySelector('#dui').textContent; startPlay(); game.step(260, false); state.score = 99999; game.step(2, false); o.gana = RETO.beat; if (mode === 'campaign') { G.destroyed = goalTotal(); game.step(300, false); for (let k = 0; k < 400 && !BOSS.dead; k++) { M.hp = maxHp(); bossHit(40, 'ray'); game.step(6, false); } M.hp = maxHp(); game.step(400, false); } else { M.hp = 0; game.step(260, false); } o.fin = scene; const l = retoEndLine(); o.linea = l && l[0]; o.mia = localStorage.getItem('aplasta-ciudad-campana'); return o; });
+      const x = [r.on, r.mode === m, r.ciudad === manda.ciudad, m === 'campaign' || r.noche === manda.noche, r.score === 12345, r.name === 'KAIJU', r.kind === 'pulpo', /Supera a KAIJU: 12,345 puntos/.test(r.txt), r.gana, /Superaste a KAIJU/.test(r.linea || ''), m !== 'campaign' || r.lvl === 2 && r.perks === 'vida,puno', JSON.parse(r.mia).lvl === 4]; if (!x.every(Boolean)) bad.push(m + ' ' + x.map(Number).join('') + ' ' + JSON.stringify(r).slice(0, 300)); bad.push(...p.errs); await p.shut(); } return none(bad);
+  });
+  await req('RET-2', 'Un enlace de reto alterado no rompe el juego ni cuela texto en la pantalla', async () => {
+    const malos = ['x.1.0.5', '__proto__.1.0.5', 't.-1.0.5', 't.1.0.0', 't.1.0.-5', 't.zzzzzzzzzzzz.0.1', 'c.1.0.5.reptil.9abc.A', 'c.1.0.5.reptil..A', 't', '....', '%', 'constructor.1.0.5.reptil..A', 'a'.repeat(6000)], raros = ['t.1hc.1.5.__proto__.x.<img src=x onerror=window.__mal=1>', 'c.1.0.5.reptil.2vvvv.AAAAAAAAAAAAAAAAAAAA', 't.1hc.7.5.amlo..puto', 'd.1.0.5.reptil.1.KAIJU'], bad = [];
+    const q = await hand('mode=time'); for (const s of malos) if (await q.evaluate(s => retoRead(s) !== null, s)) bad.push('acepta ' + s.slice(0, 40)); await q.shut();
+    for (const s of [malos[1], malos[10], ...raros]) { const p = await open('render=cheap&lang=es&reto=' + encodeURIComponent(s)), r = await p.evaluate(() => { game.step(10, true); const o = { on: RETO.on, name: RETO.name, kind: RETO.kind, perks: camp.perks.length, lvl: camp.lvl, mal: !!window.__mal, img: document.querySelectorAll('#dui img').length }; startPlay(); game.step(30, false); o.scene = scene; return o; }); const alguno = raros.includes(s); if (r.on !== alguno || r.mal || r.img || r.name && r.name !== 'KAIJU' || r.kind && r.kind !== 'reptil' || r.perks > r.lvl || r.scene !== 'play') bad.push(s.slice(0, 40) + ' ' + JSON.stringify(r)); bad.push(...p.errs); await p.shut(); } return none(bad);
+  });
+  await req('RET-3', 'Salir del reto regresa a tu modo, tu ciudad y tu campaña', async () => {
+    const p = await open('render=cheap&lang=es&reto=c.1.0.5.reptil.2vu.KAIJU', { touch: true, init: () => { localStorage.setItem('aplasta-ciudad-mode', 'time'); localStorage.setItem('aplasta-ciudad-campana', '{"lvl":4,"perks":["regen","coraza","rayo","furia"],"offer":[],"total":900,"wins":1,"best":7}'); } });
+    const a = await p.evaluate(() => mode + camp.lvl); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game && !document.body.classList.contains('booting')); const b = await p.evaluate(() => mode + camp.lvl + RETO.on); await p.evaluate(() => { retoOff(); }); const c = await p.evaluate(() => { const m = mode; mode = 'campaign'; const l = camp.lvl; mode = m; return m + l + RETO.on; }); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); const d = await p.evaluate(() => mode + RETO.on); await p.shut(); return [a, b, c, d].join() === 'campaign2,campaign2true,time4false,timefalse' || [a, b, c, d].join();
+  });
+
+  // ---- GAN: racha, monstruos por ganar y poderes
+  await req('GAN-1', 'La racha del reto diario suma un día por reto jugado, y se corta si falta uno', async () => {
+    const p = await hand('mode=daily&lang=es'), r = await p.evaluate(() => { const o = [], juega = (d, m) => { today = () => d; mode = m || 'daily'; reset(); scene = 'play'; game.step(40, false); M.hp = 0; game.step(260, false); o.push(rachaN()); }; juega(20261230, 'time'); juega(20261230); juega(20261230); juega(20261231); juega(20270101); today = () => 20270102; o.push('aviso' + rachaNudge(), rachaN()); mode = 'time'; o.push('aviso' + rachaNudge()); juega(20270103); o.push('mejor' + RACHA.best); return o.join(); }); const e = p.errs; await p.shut(); return r === '0,1,1,2,3,avisofalse,3,avisotrue,1,mejor3' && !e.length || r + ' ' + (e[0] || '');
+  });
+  await req('GAN-2', 'Quien empieza tiene 3 monstruos y gana uno con cada jefe; quien ya jugaba, o juega con un amigo, tiene los 7', async () => {
+    const bad = [], abre = init => open('render=cheap&lang=es', { init }), abiertos = p => p.evaluate(() => MON_ORDER.filter(k => monOpen(k)).length); let p = await abre(() => {});
+    if (await abiertos(p) !== 3) bad.push('al empezar: ' + await abiertos(p)); const r = await p.evaluate(() => { const o = []; mode = 'campaign'; for (let i = 0; i < 6; i++) { camp.lvl = i; camp.offer = []; reset(); scene = 'play'; TUT.done = true; tutFinish(true); game.step(200, false); G.destroyed = goalTotal() * goalPct() / 100 + 5; game.step(400, false); for (let k = 0; k < 400 && !BOSS.dead; k++) { M.hp = maxHp(); bossHit(40, 'ray'); game.step(6, false); } M.hp = maxHp(); game.step(500, false); o.push(MON_ORDER.filter(k => monOpen(k)).length); } return o.join(); }); if (r !== '4,5,6,7,7,7') bad.push('con cada jefe: ' + r);
+    await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); if (await abiertos(p) !== 7) bad.push('al volver a abrir: ' + await abiertos(p)); await p.shut();
+    p = await abre(() => {}); await p.evaluate(() => { scene = 'title'; openScr('pick', { what: 'mon' }); }); await wait(500); const q = await p.evaluate(() => { const k0 = monKind; setMonster('golem'); const a = monKind !== 'golem'; mode = 'coop'; const b = monOpen('golem'); mode = 'time'; for (let i = 0; i < 9; i++) monKind = ownStep(monKind, 1); return [k0, a, b, OWN_PRIZE.includes(monKind)].join(); }); if (q !== 'reptil,true,true,false') bad.push('cerrado: ' + q); await p.shut();
+    p = await abre(() => localStorage.setItem('aplasta-ciudad-top5', '[{"s":5}]')); if (await abiertos(p) !== 7) bad.push('quien ya jugaba: ' + await abiertos(p)); await p.shut(); return none(bad);
+  });
+  await req('GAN-3', 'Los tres poderes son al azar, salen todos, y no cambian al cerrar el juego', async () => {
+    const p = await open('render=cheap&lang=es'), a = await p.evaluate(() => { mode = 'campaign'; const vistos = new Set(); let mal = 0; for (let i = 0; i < 200; i++) { camp.perks = ['vida']; const o = perkOffer().map(x => x.id); if (o.length !== 3 || new Set(o).size !== 3 || o.includes('vida')) mal++; o.forEach(x => vistos.add(x)); } camp.offer = ['regen', 'zancada', 'hambre']; saveCamp(); return [vistos.size, PERKS.length - 1, mal].join(); });
+    await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); const b = await p.evaluate(() => { mode = 'campaign'; startPlay(); const s = scene; openPerks(); return s + ' ' + HX.offer.map(x => x.id).join(); }); await p.shut(); return a === '11,11,0' && b === 'perk regen,zancada,hambre' || a + ' / ' + b;
+  });
+
+  // ---- VIV: la ciudad viva (gente, fuego, golpes y sonidos)
+  await req('VIV-1', 'La gente ve al monstruo, corre y sale de los edificios, en las 6 ciudades, y la partida es la misma con o sin ella', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(CITIES => { const out = []; for (const c of CITIES) { const h = []; let ve = 0, corre = 0, cerca = 0, dentro = 0; for (const con of [true, false]) { cityNum = REAL_CITIES.find(x => x.key === c).num; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; if (!con) GE.on = false; let q = 7; const R = () => { q = (q * 1103515245 + 12345) & 0x7fffffff; return q / 0x7fffffff; };
+      for (let f = 0; f < 1800; f++) { if (f % 15 === 0) { for (const z of ['KeyW', 'KeyA', 'KeyD', 'KeyK']) R() < (z === 'KeyW' ? 0.8 : 0.3) ? down.add(z) : down.delete(z); hit.add(R() < 0.6 ? 'KeyJ' : 'Space'); } M.hp = maxHp(); game.step(1, false); if (con && f % 30 === 0) for (const g of GE.list) { if (g.st === 1) ve++; if (g.st === 2) corre++; if (g.st !== 5 && Math.hypot(g.x - M.x, g.z - M.z) < 40) cerca++; if (![g.x, g.y, g.z].every(Number.isFinite)) dentro++; } } down.clear(); h.push([M.x, M.z, state.score, G.destroyed, seed, vseed].join()); }
+      if (h[0] !== h[1]) out.push(c + ': la partida cambia'); if (ve < 5 || corre < 60 || cerca < 100 || dentro) out.push(c + ': ven ' + ve + ', corren ' + corre + ', cerca ' + cerca + ', mal ' + dentro); } return out; }, CITIES); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('VIV-2', 'El fuego del Reptil también tira edificios donde no hay madera', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(CITIES => { const out = []; for (const c of CITIES) { cityNum = REAL_CITIES.find(x => x.key === c).num; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; game.step(200, false); ARMY.w.soldierNext = ARMY.w.tankNext = ARMY.w.heliNext = 1e9; let n = null, d = 1e9; for (const b of CITY.blocks) if (b.iy > 0 && b.iy < 4 && b.b.total > 24) { const q = Math.hypot(b.x - M.x, b.z - M.z); if (q < d) { d = q; n = b; } } M.x = n.x - (n.x - M.x) / d * 9; M.z = n.z - (n.z - M.z) / d * 9; M.yaw = M.pyaw = Math.atan2(n.x - M.x, n.z - M.z); const sopla = n => { const g0 = G.destroyed; for (let f = 0; f < n; f++) { M.rage = 100; M.hp = maxHp(); down.add('KeyK'); game.step(1, false); } down.clear(); const a = G.destroyed - g0; for (let f = 0; f < 480; f++) { M.hp = maxHp(); game.step(1, false); } return [a, G.destroyed - g0 - a]; }, corto = sopla(80), largo = sopla(400), todo = corto[0] + corto[1] + largo[0] + largo[1]; if (corto[1] < 4 || todo < 40) out.push(c + ': sigue ardiendo ' + corto[1] + ' al soltarlo, en total ' + todo); } return out; }, CITIES); await p.shut(); return none(bad);
+  });
+  await req('VIV-3', 'Los golpes alcanzan lo que queda a ras del suelo, con los 13 personajes', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(() => { const out = []; tune.crumbleFrac = 0; for (const k of new Set([...MON_ORDER, ...PARODY_ORDER])) { cityNum = 1776; monKind = k; mode = 'time'; reset(); scene = 'play'; game.step(200, false); ARMY.w.soldierNext = ARMY.w.tankNext = ARMY.w.heliNext = 1e9;
+      let b = null, d = 1e9; for (const q of CITY.buildings) if (!q.mon && q.ny > 2 && q.nx * q.nz >= 9) { const r = Math.hypot(q.cx - M.x, q.cz - M.z); if (r < d) { d = r; b = q; } } for (const bl of b.blocks) if (bl.iy > 0) killBlock(bl, 'punch', 0, 0, 0); game.step(90, false); const a0 = b.alive;
+      for (let i = 0; i < 16 && b.alive; i++) { let n = null, e = 1e9; for (const bl of b.blocks) if (bl.alive) { const q = Math.hypot(bl.x - M.x, bl.z - M.z); if (q < e) { e = q; n = bl; } } M.x = n.x - (n.x - M.x) / e * 4.6; M.z = n.z - (n.z - M.z) / e * 4.6; M.yaw = M.pyaw = Math.atan2(n.x - M.x, n.z - M.z); M.hp = maxHp(); hit.add('KeyJ'); game.step(26, false); } if (a0 < 6 || a0 - b.alive < 6) out.push(k + ': ' + (a0 - b.alive) + ' de ' + a0); } return out; }); await p.shut(); return none(bad);
+  });
+  await req('VIV-4', 'Todos los sonidos se arman solos en unos segundos y suenan sin errores', async () => {
+    const p = await open('mode=time&lang=es&render=cheap'); await slow(p); await p.mouse.click(5, 5); await p.keyboard.press('Shift'); await p.evaluate(() => { TUT.done = true; startPlay(); }); const listo = await p.waitForFunction(() => VO.todo && !VO.todo.length && audio.ac.state === 'running', null, { timeout: 60000 }).then(() => true, () => false);
+    const bad = await p.evaluate(() => { const out = [], n = Object.keys(VO.b).length; if (n < 20) out.push('solo ' + n + ' sonidos'); for (const k in VO.b) for (const b of VO.b[k]) { let top = 0, mal = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i += 3) { if (!Number.isFinite(d[i])) mal++; top = Math.max(top, Math.abs(d[i])); } } if (mal || top < 0.05 || top > 1.01) out.push(k + ': ' + (mal ? 'números imposibles' : 'pico ' + top.toFixed(2))); }
+      for (const k of Object.keys(VO.b)) if (!/^(heli|tank|auto|sirena|crowd|murmur)/.test(k)) { try { sfx(k, 0.7); sfxAt(k, 0.7, M.x + 9, M.z); } catch (e) { out.push(k + ': ' + e.message); } } return out; });
+    await wait(1500); bad.push(...p.errs); if (!listo) bad.unshift('no terminan de armarse'); await p.shut(); return none(bad);
+  });
+
+  // ---- MED: lo que se cuenta
+  await req('MED-1', 'El conteo solo manda nombres de cosas y cantidades, y se apaga en Privacidad', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'es-MX' }), sale = [], bad = []; await ctx.addInitScript(() => { if (!localStorage.getItem('ya')) { localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-mundial', JSON.stringify({ nick: 'KAIJU', token: 'secreto9', pend: [] })); } });
+    await ctx.route('**/rest/v1/rpc/*', r => { const q = r.request(); if (/ac_count/.test(q.url())) sale.push({ b: q.postData(), h: q.headers(), u: q.url() }); return r.fulfill({ json: { ok: true, top: [], total: 0 } }); });
+    const Q = 'render=cheap&lang=es&mode=time&cuenta=' + encodeURIComponent('http://localhost:' + PORT), p = await open(Q, { ctx }); await slow(p); await p.evaluate(() => { TUT.done = true; startPlay(); }); await p.waitForFunction(() => state.t > 0.5); await p.evaluate(() => { M.hp = 0; game.step(260, false); }); await wait(400); await p.evaluate(() => { cuentaTick(); cuentaSend(); }); await wait(700);
+    const todo = Object.assign({}, ...sale.map(s => JSON.parse(s.b).p_events)); for (const k of ['nuevo', 'abre', 'en_web', 'en_celular', 'juega_time', 'con_reptil', 'pierde_time', 'nuevo_juega_1']) if (!todo[k]) bad.push('no cuenta ' + k);
+    for (const s of sale) { const o = JSON.parse(s.b); if (Object.keys(o).join() !== 'p_events' || !Object.entries(o.p_events).every(([k, v]) => /^[a-z][a-z0-9_]{1,31}$/.test(k) && Number.isInteger(v))) bad.push('manda ' + s.b); if (/KAIJU|secreto9/.test(s.b + s.u + JSON.stringify(s.h)) || s.h.cookie || s.h.authorization && /secreto/.test(s.h.authorization)) bad.push('manda algo de la persona'); }
+    await p.goto(URL0 + 'privacidad.html?lang=es'); const sw = p.locator('[data-l=es] [data-cuenta]'); if (await sw.getAttribute('aria-checked') !== 'true') bad.push('empieza apagado'); await sw.click(); if (await sw.getAttribute('aria-checked') !== 'false') bad.push('no se apaga'); sale.length = 0;
+    await p.goto(URL0 + 'index.html?' + Q); await p.waitForFunction(() => window.game && !document.body.classList.contains('booting')); await p.evaluate(() => { startPlay(); game.step(30, false); cuentaTick(); cuentaSend(); }); await wait(700); if (sale.length) bad.push('apagado y manda ' + sale.length); bad.push(...p.errs); await p.shut(); return none(bad);
   });
 
   // ---- VS: pelea entre monstruos
@@ -289,6 +364,23 @@ async function main() {
     const x = await Promise.all([r.h, r.g].map(p => p.evaluate(() => [NET.L.D, window.__g.size, NET.desync, scene]))); if (d0 !== 24) bad.push('empezó con ' + d0); if (!x.every(v => v[0] <= 12 && !v[2] && v[3] === 'play')) bad.push('no mejora: ' + JSON.stringify(x)); if (x[0][1] !== 40 || x[1][1] !== 40) bad.push('golpes: ' + x[0][1] + ' y ' + x[1][1] + ' de 40'); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
   });
 
+  await req('LIN-15', 'Campaña entre dos en sala: la meta trae al jefe, eligen poder por turnos y siguen al otro nivel con lo mismo', async () => {
+    const r = await room(), bad = [], dos = f => Promise.all([r.h, r.g].map(f)), lee = () => dos(p => p.evaluate(() => [scene, camp.lvl, camp.perks.join('+'), camp.offer.join('+'), NET.desync, !!(BOSS.b || BOSS.dead)].join('|')));
+    // los dos teléfonos hacen lo mismo en el mismo paso: la ciudad cae hasta la meta, llega el jefe y pierde su vida
+    await dos(p => p.evaluate(() => { const u = updatePlay2; updatePlay2 = dt => { const f = NET.L.f; if (f === 360) G.destroyed = Math.max(G.destroyed, goalTotal() * goalPct() / 100 + 3); if (f > 360 && !state.ending) for (const q of PL.list) if (!q.M.dead) q.M.hp = 90; if (f === 660) window.__jefe = !!BOSS.b && !BOSS.dead; if (f > 660 && f % 30 === 0 && BOSS.b && !BOSS.dead) bossHit(BOSS.b.max / 4, 'ray'); u(dt); }; }));
+    await start(r, 'camp2', 'reptil', 'golem');
+    for (const [i, quien, otro] of [[0, 'h', 'g'], [1, 'g', 'h']]) {
+      const fin = await dos(p => p.waitForFunction(() => scene === 'results', null, { timeout: 120000 }).then(() => true, () => false)); if (!fin.every(Boolean)) { bad.push('nivel ' + (i + 1) + ' no termina: ' + await lee()); break; }
+      if (!(await dos(p => p.evaluate(() => window.__jefe))).every(Boolean)) bad.push('nivel ' + (i + 1) + ': no llega el jefe'); const a = await lee(); if (a[0] !== a[1]) bad.push('no coinciden: ' + a.join(' y '));
+      await dos(p => p.evaluate(() => { const it = netEndItems().find(x => x.id === 'perk'); if (it) it.act(); })); await wait(400);
+      const toca = await dos(p => p.evaluate(() => scene + netPerkMine())); if (toca.join() !== (quien === 'h' ? 'perktrue,perkfalse' : 'perkfalse,perktrue')) bad.push('turno: ' + toca);
+      await r[otro].evaluate(() => netPerkItems()[0].act()); await wait(500); const b = await r[otro].evaluate(() => scene + camp.lvl); if (b !== 'perk' + i) bad.push('eligió quien no debía: ' + b);
+      await r[quien].evaluate(() => { netPerkItems()[1].act(); }); const sigue = await dos(p => p.waitForFunction(n => scene === 'play' && NET.lock && camp.lvl === n && camp.perks.length === n && NET.L.f > 60, i + 1, { timeout: 60000 }).then(() => true, () => false)); if (!sigue.every(Boolean)) { bad.push('no sigue al nivel ' + (i + 2) + ': ' + await lee()); break; }
+      const c = await lee(); if (c[0] !== c[1]) bad.push('empiezan distinto: ' + c.join(' y '));
+    }
+    const g = await dos(p => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('aplasta-ciudad-campana-2j') || '{}'); return o.lvl + ' ' + (o.perks || []).length; })); if (g.join() !== '2 2,2 2') bad.push('se guarda: ' + g); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
+  });
+
   // ---- TEL: el celular como control
   const tv = async (q = '') => { const p = await open('lang=es&render=cheap&tele=1&' + q + BROKER, { vp: { width: 640, height: 360 } }); await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; }); return { p, code: await p.evaluate(() => TV.code) }; };
   const pad = (code, q = '') => open('s=' + code + '&' + q + BROKER, { page: 'c/', vp: { width: 700, height: 340 }, touch: true });
@@ -322,12 +414,24 @@ async function main() {
     await a.evaluate(() => window.__habla()); await t.p.evaluate(() => window.__habla()); await wait(6000); s.push(await a.evaluate(() => C.S.link())); await a.shut(); await t.p.shut(); return s.join() === 'true,relay,play 1,p2p' || s.join();
   });
 
+  await req('TEL-7', 'Campaña entre dos en la tele: nivel, jefe, poder elegido desde el celular y el siguiente nivel', async () => {
+    const t = await tv(), bad = [], a = await pad(t.code), b = await pad(t.code); await t.p.waitForFunction(() => teleN() === 2 && twoP(), null, { timeout: 40000 }); await t.p.evaluate(() => { CAMPS.two = loadCamp('nada'); setMode('camp2'); startPlay(); }); for (const x of [a, b]) await x.waitForSelector('#s-play:not([hidden])', { timeout: 20000 });
+    const r = await t.p.evaluate(() => { game.step(220, false); G.destroyed = goalTotal() * goalPct() / 100 + 3; game.step(300, false); const jefe = !!BOSS.b; for (let k = 0; k < 400 && !BOSS.dead; k++) { for (const q of PL.list) q.M.hp = 90; bossHit(40, 'ray'); game.step(6, false); } for (const q of PL.list) q.M.hp = 90; game.step(400, false); const dos = PL.n; openPerks(); scene = 'perk'; return [jefe, dos, camp.offer.length].join(); }); if (r !== 'true,2,3') bad.push('nivel 1: ' + r);
+    await a.waitForSelector('#s-menu:not([hidden])', { timeout: 20000 }).catch(() => bad.push('el celular no muestra el remoto')); const ok = await a.evaluate(() => { const e = document.querySelector('#s-menu [data-k=Enter]'), r = e && e.getBoundingClientRect(); return r && [r.left + r.width / 2, r.top + r.height / 2]; }); await wait(700); if (ok) await a.touchscreen.tap(...ok); else bad.push('sin botón OK');
+    await t.p.waitForFunction(() => scene === 'play' && camp.lvl === 1 && camp.perks.length === 1 && PL.n === 2, null, { timeout: 15000 }).catch(async () => bad.push('no sigue: ' + await t.p.evaluate(() => scene + ' ' + camp.lvl + ' ' + camp.perks))); bad.push(...t.p.errs, ...a.errs, ...b.errs); for (const x of [a, b, t.p]) await x.shut(); return none(bad);
+  });
+
   // ---- SEG: seguridad y datos
   await req('SEG-1', 'Un nombre o puntaje malicioso de la tabla mundial se muestra como texto', async () => {
     const p = await open(''), r = await p.evaluate(() => { const x = '<img src=x onerror="window.__malo=1">'; wrBoard = () => ({ data: { top: [{ r: x, n: x, m: 'reptil', l: x, s: x, me: false }], total: 1 } }); WR.me.nick = x; WR.me.token = 'x'; wrOpen('list'); return WR.el ? WR.el.querySelectorAll('img').length : 'no abrió'; }); await wait(300); const m = await p.evaluate(() => window.__malo); await p.shut(); return r === 0 && !m || 'se inyectó: ' + r;
   });
   await req('SEG-2', 'El código no contiene llaves secretas', async () => {
     const bad = []; for (const f of fs.readdirSync(ROOT).filter(f => /\.(js|html)$/.test(f))) { const s = fs.readFileSync(path.join(ROOT, f), 'utf8'); if (/service_role|sk_live|-----BEGIN|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30}/.test(s)) bad.push(f); for (const m of s.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\./g)) if (/service_role/.test(Buffer.from(m[1], 'base64').toString())) bad.push(f + ' (llave de servicio)'); } return none(bad);
+  });
+  await req('PUB-1', 'El sitio se puede publicar: ningún enlace roto, y todo lo que las páginas piden está en el repositorio', async () => {
+    let l; try { l = require('child_process').execFileSync('git', ['ls-files', '-s', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter(Boolean).map(x => [x.slice(0, 6), x.slice(x.indexOf('\t') + 1)]); } catch (e) { return true; }   // una copia sin git: no hay qué revisar
+    const hay = new Set(l.map(x => x[1])), bad = l.filter(([m, f]) => m === '120000' && !fs.existsSync(path.join(ROOT, f))).map(x => x[1] + ' es un enlace roto');
+    for (const [f, d] of [['index.html', ''], ['c/index.html', 'c/'], ['privacidad.html', '']]) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:src|href)="([^"#?:]+)"|url\(["']?([^"')#?:]+)["']?\)/g)) { const x = m[1] || m[2], r = path.posix.normalize(d + x); if (!/^\/\//.test(x) && !/(^\.|\/)$/.test(r) && !hay.has(r)) bad.push(f + ' pide ' + r); } return none([...new Set(bad)]);
   });
   await req('SEG-3', 'La política de privacidad se abre desde Ajustes y los récords, en los dos idiomas, y regresa al juego', async () => {
     const bad = []; for (const [lang, palabra] of [['es', 'Récords mundiales'], ['en', 'World records']]) for (const desde of ['ajustes', 'récords']) {

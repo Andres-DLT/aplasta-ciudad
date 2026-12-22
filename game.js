@@ -199,34 +199,38 @@ function startStomp() {
   M.act = 'stomp'; M.actT = 0; M.hitDone = false; M.bufS = 0; M.stompCd = tune.stompCooldown * PERK.stompCd;
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' });
 }
-// how high the blow lands: at the chest, or down low when only a ground floor is left there (a stump of a building)
-function punchY(cx, cz, rad) {
-  let low = false; const r2 = rad * rad, y0 = tune.punchHeight;
+// where the blow lands on the city: how far ahead, and how high. At the monster's reach and at its chest; down low when only
+// a ground floor is left there; and nearer when all that stands is a piece of wall right in front of its feet
+function punchAt(m, reach, rad, fwx, fwz) {
+  const r2 = rad * rad, y0 = tune.punchHeight, cx = m.x + fwx * reach, cz = m.z + fwz * reach;
+  let low = false, near = reach, ny = y0;
   for (const bl of CITY.blocks) {
     if (!bl.alive) continue;
-    const dx = bl.x - cx, dz = bl.z - cz, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
-    if (d2 + (bl.y - y0) * (bl.y - y0) <= r2) return y0;
-    if (d2 + (bl.y - 2) * (bl.y - 2) <= r2) low = true;
+    const dx = bl.x - cx, dz = bl.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 + (bl.y - y0) * (bl.y - y0) <= r2) return [reach, y0];
+    if (d2 + (bl.y - 2) * (bl.y - 2) <= r2) { low = true; continue; }
+    const vx = bl.x - m.x, vz = bl.z - m.z, t = vx * fwx + vz * fwz;
+    if (t > 0 && t < near && bl.y < y0 + rad && Math.abs(vx * fwz - vz * fwx) < rad * 0.8) { near = t; ny = bl.y; }
   }
-  return low ? 2 : y0;
+  return low ? [reach, 2] : [near, near < reach && ny < 4 ? 2 : y0];
 }
 function doPunch() {
   const m = M, P = MK().punch, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
   const reach = tune.punchReach * P.reach, rad = tune.punchRadius * P.radius, dmg = Math.round(tune.punchDamage * P.dmg * PERK.punch);
-  const cx = m.x + fwx * reach, cz = m.z + fwz * reach, cy = punchY(cx, cz, rad);
+  const cx = m.x + fwx * reach, cz = m.z + fwz * reach, [near, cy] = punchAt(m, reach, rad, fwx, fwz), bx = m.x + fwx * near, bz = m.z + fwz * near;   // b: on the city; c: on whoever stands there
   const before = G.destroyed;
   let hitAt = null;
-  if (P.kind === 'wing' || P.kind === 'horn' || P.kind === 'slam') hitAt = specialPunch(m, P, reach, rad, dmg, fwx, fwz);
+  if (P.kind === 'wing' || P.kind === 'horn' || P.kind === 'slam') { hitAt = specialPunch(m, P, near, rad, dmg, fwx, fwz, cy); if (near < reach) hitAt = null; }
   else if (P.kind === 'claw') {
     // the pincer cuts a whole column, from the roof to the street: the tower above it comes down
-    hitBlocks(cx, 0, cz, rad, dmg, { cause: 'punch', disc: true, maxY: 60, dx: fwx, dz: fwz, speed: 12 });
-    for (let y = 1; y < 22; y += 2.2) fx('spark', cx + vspread(0.6), y, cz + vspread(0.6), vspread(8) + fwx * 6, vrand(2, 6), vspread(8) + fwz * 6, vrand(0.3, 0.55), 0.4, 0.25);
-    fx('smear', cx, 8, cz, 0, 0, 0, 0.14, 4.5, 6, 0.6, 1.0, 1.0, 1.2);
+    hitBlocks(bx, 0, bz, rad, dmg, { cause: 'punch', disc: true, maxY: 60, dx: fwx, dz: fwz, speed: 12 });
+    for (let y = 1; y < 22; y += 2.2) fx('spark', bx + vspread(0.6), y, bz + vspread(0.6), vspread(8) + fwx * 6, vrand(2, 6), vspread(8) + fwz * 6, vrand(0.3, 0.55), 0.4, 0.25);
+    fx('smear', bx, 8, bz, 0, 0, 0, 0.14, 4.5, 6, 0.6, 1.0, 1.0, 1.2);
   } else if (P.kind === 'lash') {
     // a tentacle lashes far ahead and drags what it hits back toward the octopus
-    hitBlocks(cx, cy, cz, rad, dmg, { cause: 'punch', dx: -fwx, dz: -fwz, speed: 13 });
+    hitBlocks(bx, cy, bz, rad, dmg, { cause: 'punch', dx: -fwx, dz: -fwz, speed: 13 });
     for (let d = 3; d < reach; d += 1.4) fx('drop', m.x + fwx * d, cy + vspread(1), m.z + fwz * d, vspread(3), vrand(2, 6), vspread(3), 0.6, 0.4, 0.3);
-  } else hitBlocks(cx, cy, cz, rad, dmg, { cause: 'punch', dx: fwx, dz: fwz, speed: 17 });
+  } else hitBlocks(bx, cy, bz, rad, dmg, { cause: 'punch', dx: fwx, dz: fwz, speed: 17 });
   breakLamps(cx, cz, rad + 1.5);
   if (typeof vsPunch === 'function') vsPunch(m, cx, cz, rad, dmg, fwx, fwz);
   const n = meleeArmy(hitAt ? hitAt[0] : cx, hitAt ? hitAt[1] : cz, (hitAt ? hitAt[2] : rad) + 1.2, P.kind === 'lash' ? -fwx : fwx, P.kind === 'lash' ? -fwz : fwz, 'punch')
