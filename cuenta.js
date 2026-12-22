@@ -8,7 +8,8 @@ const CU_KEY = 'aplasta-ciudad-cuenta', CU_OFF = 'aplasta-ciudad-cuenta-no';
 const CU = { q: {}, on: false, rounds: 0, first: false, busy: false, fr: null };
 function cuentaMay() {
   if (MANUAL || !(SERVER.url && SERVER.key)) return false;
-  if (location.hostname === 'localhost' && !NET_Q.get('cuenta')) return false;   // the game under test: only when the test asks, to its own address
+  if (window.__errores) return false;   // the app under test in a simulator (pruebas/remoto.js)
+  if (location.hostname === 'localhost' && !APP && !NET_Q.get('cuenta')) return false;   // the game under test: only when the test asks, to its own address. Inside the app the address is localhost too
   try { if (navigator.globalPrivacyControl || localStorage.getItem(CU_OFF) === '1') return false; } catch (e) { /* no storage */ }
   return true;
 }

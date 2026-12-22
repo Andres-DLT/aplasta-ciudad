@@ -280,6 +280,12 @@ async function main() {
     await p.goto(URL0 + 'index.html?' + Q); await p.waitForFunction(() => window.game && !document.body.classList.contains('booting')); await p.evaluate(() => { startPlay(); game.step(30, false); cuentaTick(); cuentaSend(); }); await wait(700); if (sale.length) bad.push('apagado y manda ' + sale.length); bad.push(...p.errs); await p.shut(); return none(bad);
   });
 
+  await req('MED-2', 'Dentro de la app también se cuenta, y en los simuladores de prueba no', async () => {
+    const bad = []; for (const prueba of [false, true]) { const sale = [], ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }); await ctx.route('**/rest/v1/rpc/*', r => { if (/ac_count/.test(r.request().url())) sale.push(r.request().postData()); return r.fulfill({ json: { ok: true } }); });
+      await ctx.addInitScript(p => { if (p) window.__errores = []; const P = ms => Object.fromEntries(ms.map(m => [m, () => Promise.resolve({})])); window.Capacitor = { isNativePlatform: () => true, Plugins: { App: Object.assign(P(['minimizeApp']), { addListener() {} }), Share: P(['share']), Filesystem: P(['writeFile']) } }; }, prueba);
+      const p = await open('render=cheap&lang=es', { ctx }); await slow(p); await p.evaluate(() => cuentaSend()); await wait(600); const v = sale.map(s => JSON.parse(s).p_events)[0]; if (prueba ? sale.length : !(v && v.en_app === 1 && v.nuevo === 1)) bad.push((prueba ? 'en el simulador manda ' : 'en la app manda ') + JSON.stringify(sale)); bad.push(...p.errs); await p.shut(); } return none(bad);
+  });
+
   // ---- VS: pelea entre monstruos
   await req('VS-1', 'Golpe, pisotón, rayo y el especial de los 13 lastiman al rival', async () => {
     const p = await hand('mode=vs'), bad = await p.evaluate(() => { const out = [], mk = k => { PL.kinds = [k, 'reptil']; mode = 'vs'; PL.round = null; cityNum = 2560; reset(); scene = 'play'; const keys = [new Set(), new Set()], taps = [new Set(), new Set()]; buildInputs = () => { PL.inp = [0, 1].map(i => { const h = new Set(taps[i]); taps[i].clear(); return { d: keys[i], h }; }); }; game.step(200, false); const [a, b] = PL.list.map(q => q.M); b.x = a.x + Math.sin(a.yaw) * 9; b.z = a.z + Math.cos(a.yaw) * 9; return { a, b, keys, taps }; };
@@ -457,7 +463,7 @@ async function main() {
   });
 
   // ---- UI: la app y la web son la misma
-  const APPDE = () => { const P = ms => Object.fromEntries(ms.map(m => [m, () => Promise.resolve({ uri: 'file:///x' })])); window.Capacitor = { isNativePlatform: () => true, Plugins: { App: Object.assign(P(['minimizeApp']), { addListener() {} }), Share: P(['share']), Filesystem: P(['writeFile']) } }; };   // como si fuera la app
+  const APPDE = () => { window.__errores = []; const P = ms => Object.fromEntries(ms.map(m => [m, () => Promise.resolve({ uri: 'file:///x' })])); window.Capacitor = { isNativePlatform: () => true, Plugins: { App: Object.assign(P(['minimizeApp']), { addListener() {} }), Share: P(['share']), Filesystem: P(['writeFile']) } }; };   // como si fuera la app
   const WEBDE = () => { Object.defineProperty(navigator, 'standalone', { value: true }); };   // la web, abierta desde su ícono
   const COMP = () => { navigator.share = () => Promise.resolve(); navigator.canShare = () => true; };   // los dos teléfonos saben compartir
   await req('UI-1', 'La app y la web muestran exactamente las mismas pantallas', async () => {
