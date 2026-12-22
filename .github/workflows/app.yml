@@ -13,7 +13,7 @@ env:
 jobs:
   android:
     if: ${{ !contains(github.event.head_commit.message, '[solo iphone]') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -39,9 +39,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq libpulse0 libnss3 libxcursor1 > /dev/null   # what the emulator asks for
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          IMG="system-images;android-36;google_apis;x86_64"
+          sdkmanager --list 2>/dev/null | grep -oE "system-images;android-3[67][^ ]*;google_apis;x86_64" | sort -u
+          IMG="$(sdkmanager --list 2>/dev/null | grep -oE "system-images;android-3[67][0-9.]*;google_apis;x86_64" | sort -uV | tail -1)"; echo "imagen: $IMG"
           yes 2>/dev/null | timeout 600 sdkmanager --install emulator platform-tools "$IMG" > "$RUNNER_TEMP/sdk.log" 2>&1 || tail -20 "$RUNNER_TEMP/sdk.log"
-          df -h / | tail -1; ls "$ANDROID_HOME/system-images/android-36/google_apis"
           echo no | avdmanager create avd -n tel -k "$IMG" -d pixel_7 --force > /dev/null
           emulator -version | head -1; emulator -accel-check || true
           nohup emulator -avd tel -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 4096 -cores 4 > "$RUNNER_TEMP/emu.log" 2>&1 < /dev/null &
@@ -50,12 +50,17 @@ jobs:
           [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "el simulador no termina de encender"; tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
           adb shell getprop ro.build.version.release; adb shell dumpsys webviewupdate | grep -i "current webview" || true
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+          adb shell settings put secure immersive_mode_confirmations confirmed   # Android's own "viewing full screen" note, the first time only
       - name: Probar en Android
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           cd pruebas && npm install --no-audit --no-fund --loglevel=error
           npx playwright install chromium 2>&1 | tail -3
-          adb devices; node app-android.js ../app/android/app/build/outputs/apk/debug/app-debug.apk
+          node app-android.js ../app/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Si algo falló, lo que dijo el simulador
+        if: failure()
+        run: |
+          tail -30 "$RUNNER_TEMP/emu.log" || true; timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 2>/dev/null | grep -iE "fatal|crash|chromium|capacitor|ANR" | tail -40 || true
   iphone:
     if: ${{ !contains(github.event.head_commit.message, '[solo android]') }}
     runs-on: xcode-27

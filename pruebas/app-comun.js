@@ -56,7 +56,11 @@ const listo = (T, ms = 90000) => espera(T, () => !!window.game && !document.body
 const caja = (T, sel) => T.js(s => { const e = [...document.querySelectorAll(s)].find(x => x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
 async function tocarEn(T, sel) { const c = await caja(T, sel); if (!c) throw new Error('no está ' + sel); await T.tocar(c.x, c.y); }
 const inicio = T => T.js(() => { if (scene !== 'title') toTitle(); while (UI.from.length) goBack(); return UI.scr; });
-const ligero = T => T.js(() => { if (window.__ligero) return; window.__ligero = 1; const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 6 === 0) d(); }; });   // estos simuladores dibujan sin tarjeta gráfica: menos cuadros
+// estos simuladores dibujan sin tarjeta gráfica: la imagen chica (T.lento) y menos cuadros
+async function ligero(T) {
+  if (T.lento && !(await T.js(() => /render=cheap/.test(location.search)))) { await T.js(() => { location.replace(location.pathname + '?render=cheap'); }); await wait(1500); await listo(T); }
+  await T.js(() => { if (window.__ligero) return; window.__ligero = 1; const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 6 === 0) d(); }; });
+}
 
 async function gestos(T) { // deslizar con el dedo: lo mismo en la app y en Safari
   await req(T.p + '-2', 'Ajustes se desliza con el dedo hasta el final', async () => {
