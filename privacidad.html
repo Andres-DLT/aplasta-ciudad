@@ -15,6 +15,8 @@
   main { max-width: 42rem; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
   nav { display: flex; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 22px; }
   button { font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; min-height: 46px; padding: 0 18px; cursor: pointer; }
+  button[role=switch] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; text-align: left; padding: 10px 18px; }
+  button[role=switch] b { color: var(--acc); } button:disabled { opacity: 0.6; cursor: default; }
   button:focus-visible, a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
   h1 { font: 36px/1.1 "Permanent Marker", cursive; color: var(--acc); margin: 0 0 4px; }
   h2 { font-size: 20px; line-height: 1.3; margin: 30px 0 6px; }
@@ -32,11 +34,11 @@
 
 <section data-l="es">
 <h1>Privacidad</h1>
-<p class="soft">Última actualización: 21 de diciembre de 2026</p>
+<p class="soft">Última actualización: 22 de diciembre de 2026</p>
 <p>Aplasta Ciudad se juega sin cuenta, sin anuncios y sin rastreadores. No pide tu ubicación, tus contactos, tu cámara ni tu micrófono.</p>
 
 <h2>Lo que se queda en tu aparato</h2>
-<p>Tu idioma, colores, sonido, avance, puntajes y postales se guardan en tu aparato. No salen de ahí, salvo los puntajes que decidas subir a los récords mundiales. Se borran al desinstalar la app o al borrar los datos del sitio en tu navegador.</p>
+<p>Tu idioma, colores, sonido, avance, puntajes, racha, monstruos ganados y postales se guardan en tu aparato. No salen de ahí, salvo los puntajes que decidas subir a los récords mundiales o mandar en un reto. Se borran al desinstalar la app o al borrar los datos del sitio en tu navegador.</p>
 
 <h2>Récords mundiales (es opcional)</h2>
 <p>Si escribes un nombre para la tabla mundial, nuestro servidor guarda:</p>
@@ -46,6 +48,11 @@
 </ul>
 <p>Cualquiera que abra la tabla ve el nombre y el puntaje, así que no uses tu nombre real si no quieres que se vea. Para frenar abusos, el servidor también guarda unos dos días una huella hecha con tu dirección de internet (IP), no la dirección.</p>
 
+<h2>Cuánto se juega, sin saber quién</h2>
+<p>Para saber qué mejorar, el juego suma en nuestro servidor cuántas veces pasa algo cada día: cuántas veces se abrió, qué modos, monstruos y niveles se jugaron, cuántos terminaron el tutorial, si era celular o computadora y si se vio fluido. Es un total, como «hoy hubo 40 partidas en campaña».</p>
+<p>No se guarda tu nombre, tu aparato, tu dirección IP ni la hora, y nada une una partida con otra. Tu aparato recuerda solo para sí el primer día que jugaste, para sumar uno a «nuevos» o a «regresan».</p>
+<p><button role="switch" data-cuenta><span>Sumar mis partidas a los totales</span><b></b></button></p>
+
 <h2>Jugar con amigos</h2>
 <p>Para unir dos teléfonos, nuestro servidor pasa entre ellos el código de la sala, lo que cada quien elige y sus direcciones IP. No guarda nada de eso.</p>
 <ul>
@@ -54,8 +61,11 @@
 <li>Si nuestro servidor no responde, la sala usa dos servidores públicos de reserva, HiveMQ y EMQX, donde esos mensajes no son privados.</li>
 </ul>
 
+<h2>Retar a un amigo</h2>
+<p>El enlace del reto lleva dentro la ciudad, el monstruo, tu puntaje y, si pusiste uno, tu nombre de la tabla. Lo ve quien reciba el enlace; nuestra base de datos no lo guarda.</p>
+
 <h2>Quién más interviene</h2>
-<p><a href="https://supabase.com/privacy">Supabase</a> aloja la tabla mundial y las salas, en Estados Unidos. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> aloja la página web. Como cualquier servidor, registran por un tiempo las conexiones que reciben, con su dirección IP. No vendemos ni compartimos datos con nadie más.</p>
+<p><a href="https://supabase.com/privacy">Supabase</a> aloja la tabla mundial, los totales y las salas, en Estados Unidos. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> aloja la página web. Como cualquier servidor, registran por un tiempo las conexiones que reciben, con su dirección IP. No vendemos ni compartimos datos con nadie más.</p>
 
 <h2>Borrar tus datos</h2>
 <p>En <b>Récords mundiales</b>, toca <b>Borrar mis datos</b>. Tu nombre y todos tus puntajes se borran del servidor en ese momento y no se pueden recuperar. Si ya no tienes el aparato donde jugabas, pídelo en la página del proyecto.</p>
@@ -70,11 +80,11 @@
 
 <section data-l="en">
 <h1>Privacy</h1>
-<p class="soft">Last updated: December 21, 2026</p>
+<p class="soft">Last updated: December 22, 2026</p>
 <p>You play Aplasta Ciudad with no account, no ads and no trackers. It never asks for your location, contacts, camera or microphone.</p>
 
 <h2>What stays on your device</h2>
-<p>Your language, colors, sound, progress, scores and postcards are kept on your device. They never leave it, except for the scores you choose to put on the world records. They go away when you uninstall the app or clear the site's data in your browser.</p>
+<p>Your language, colors, sound, progress, scores, streak, monsters won and postcards are kept on your device. They never leave it, except for the scores you choose to put on the world records or send in a challenge. They go away when you uninstall the app or clear the site's data in your browser.</p>
 
 <h2>World records (optional)</h2>
 <p>If you write a name for the world table, our server keeps:</p>
@@ -84,6 +94,11 @@
 </ul>
 <p>Anyone who opens the table sees the name and the score, so don't use your real name if you'd rather it wasn't seen. To slow down abuse, the server also keeps, for about two days, a fingerprint made from your internet (IP) address, not the address itself.</p>
 
+<h2>How much it is played, not by whom</h2>
+<p>To know what to improve, the game adds up on our server how many times something happens each day: how many times it was opened, which modes, monsters and levels were played, how many finished the tutorial, whether it was a phone or a computer, and whether it ran smoothly. It is a total, such as “40 campaign rounds today”.</p>
+<p>It does not keep your name, your device, your IP address or the time, and nothing joins one round with another. Your device remembers, only for itself, the first day you played, to add one to “new” or to “coming back”.</p>
+<p><button role="switch" data-cuenta><span>Add my rounds to the totals</span><b></b></button></p>
+
 <h2>Playing with friends</h2>
 <p>To join two phones, our server passes between them the room's code, what each one picks and their IP addresses. It keeps none of it.</p>
 <ul>
@@ -92,8 +107,11 @@
 <li>If our server doesn't answer, the room uses two public servers in reserve, HiveMQ and EMQX, where those messages are not private.</li>
 </ul>
 
+<h2>Challenging a friend</h2>
+<p>The challenge link carries the city, the monster, your score and, if you wrote one, your name in the table. Whoever gets the link sees it; our database doesn't keep it.</p>
+
 <h2>Who else is involved</h2>
-<p><a href="https://supabase.com/privacy">Supabase</a> hosts the world table and the rooms, in the United States. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> hosts the web page. Like any server, they log the connections they get for a while, with their IP address. We don't sell or share data with anyone else.</p>
+<p><a href="https://supabase.com/privacy">Supabase</a> hosts the world table, the totals and the rooms, in the United States. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> hosts the web page. Like any server, they log the connections they get for a while, with their IP address. We don't sell or share data with anyone else.</p>
 
 <h2>Deleting your data</h2>
 <p>In <b>World records</b>, tap <b>Delete my data</b>. Your name and all your scores are deleted from the server right then, and can't be recovered. If you no longer have the device you played on, ask on the project's page.</p>
@@ -117,6 +135,13 @@ if (lang !== 'es' && lang !== 'en') lang = (navigator.language || 'es').toLowerC
 const put = l => { lang = l; document.documentElement.lang = l; document.title = l === 'en' ? 'Privacy · Aplasta Ciudad' : 'Privacidad · Aplasta Ciudad'; };
 put(lang);
 document.getElementById('lang').addEventListener('click', () => put(lang === 'es' ? 'en' : 'es'));
+// the switch that stops the counting on this device (cuenta.js reads it when the game opens)
+const NO = 'aplasta-ciudad-cuenta-no', sw = [...document.querySelectorAll('[data-cuenta]')];
+let cuento = !navigator.globalPrivacyControl;
+try { cuento = cuento && localStorage.getItem(NO) !== '1'; } catch (e) { cuento = false; }
+const ver = () => { for (const b of sw) { b.setAttribute('aria-checked', cuento); b.lastElementChild.textContent = cuento ? (b.closest('[data-l=en]') ? 'YES' : 'SÍ') : 'NO'; } };
+for (const b of sw) if (navigator.globalPrivacyControl) b.disabled = true; else b.addEventListener('click', () => { cuento = !cuento; try { if (cuento) localStorage.removeItem(NO); else localStorage.setItem(NO, '1'); } catch (e) { cuento = false; } ver(); });
+ver();
 document.getElementById('back').addEventListener('click', () => location.replace('index.html'));
 </script>
 </body>

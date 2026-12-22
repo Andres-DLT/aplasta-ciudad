@@ -20,6 +20,7 @@ function tutWanted() {
   return !TUT.done && tipRounds === 0;   // someone who has played before already knows the keys
 }
 function tutFinish(skipped) {
+  if (!TUT.force) cuenta(skipped ? 'tut_salta' : 'tut_termina');
   TUT.on = false; TUT.force = false; TUT.done = true;
   try { localStorage.setItem(TUT_KEY, '1'); } catch (e) { /* no storage */ }
   if (tipRounds < 3) { tipRounds = 3; try { localStorage.setItem(TIPS_KEY, '3'); } catch (e) { /* no storage */ } }   // the old tips would say it all again
@@ -55,7 +56,7 @@ function tutStepNow() { return TUT_STEPS[TUT.i]; }
 function tutStep(dt) {
   if (TUT.state !== state) {   // a new round
     TUT.state = state; TUT.on = tutWanted(); TUT.i = 0; TUT.t = 0; TUT.ok = 0; TUT.a = 0; TUT.b = 0;
-    if (TUT.on) { TUT.rounds++; tutBegin(); }
+    if (TUT.on) { TUT.rounds++; tutBegin(); if (!TUT.force && TUT.rounds === 1) cuenta('tut_empieza'); }
   }
   if (!TUT.on) return;
   if (state.ending) { tutHide(); return; }
