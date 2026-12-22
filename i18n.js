@@ -169,6 +169,7 @@ function tr(s) {
   TR_CACHE.set(s, out); if (out !== s) TR_DONE.add(out);
   return out;
 }
+function both(s) { return s ? [s, TR_MAP.get(s) || s] : ''; }   // a whole phrase in the two languages, for another screen that has its own (tele.js)
 function setLang(l) {
   LANG = l === 'en' ? 'en' : 'es'; TR_CACHE.clear(); TR_DONE.clear();
   try { localStorage.setItem(LANG_KEY, LANG); } catch (e) { /* no storage */ }
