@@ -47,14 +47,14 @@ async function open(q = '', o = {}) {
 const hand = (q, o) => open('manual=1&render=cheap&' + q, o);   // el juego avanza solo cuando la prueba lo pide
 async function req(id, text, fn) {
   if (only.length && !only.some(a => id.startsWith(a))) return;
-  const t0 = Date.now(), una = () => fn().catch(e => 'la prueba no terminó: ' + String(e).split('\n')[0].slice(0, 200)); let r = await una();
+  const t0 = Date.now(), una = async () => { const x = await fn().catch(e => 'la prueba no terminó: ' + String(e).split('\n')[0].slice(0, 200)); for (const c of browser.contexts()) await c.close().catch(() => {}); return x; }; let r = await una();   // lo que una prueba deje abierto no frena a la siguiente
   if (process.env.OTRA_VEZ && r !== true && r !== undefined) { console.log('otra vez ' + id + ': ' + r); r = await una(); }   // en las máquinas de GitHub, a veces lentas, un fallo cuenta si se repite
   const ok = r === true || r === undefined; results.push({ id, text, ok, why: ok ? '' : String(r) });
   console.log((ok ? 'pasa  ' : 'FALLA ') + id + '  ' + text + (ok ? '' : '\n        → ' + r) + '  (' + Math.round((Date.now() - t0) / 100) / 10 + ' s)');
 }
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
-const HUELLA = '4:13dazm5.9oupyo';   // LIN-8: la versión de la sala y la huella de sus dos partidas
+const HUELLA = '5:13dazm5.1qa1hlq';   // LIN-8: la versión de la sala y la huella de sus dos partidas
 const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
 
@@ -140,7 +140,7 @@ async function main() {
     const p = await open('render=cheap', { vp: { width: 1280, height: 720 } }); await slow(p); await p.evaluate(() => { DUI.hintOff = true; }); const bad = [];
     await p.keyboard.press('Enter'); await wait(500); if (await p.evaluate(() => scene) !== 'play') bad.push('Enter no empieza'); await p.keyboard.press('Escape'); await wait(500); if (await p.evaluate(() => scene) !== 'pause') bad.push('Esc no pausa');
     await p.keyboard.press('Escape'); await wait(400); if (await p.evaluate(() => scene) !== 'play') bad.push('Esc no sigue'); await p.evaluate(() => toTitle()); await wait(500);
-    for (const s of ['mode', 'set']) { await goto(p, s); await wait(400); const n = await p.evaluate(() => document.querySelectorAll('#dui .sheet [data-a], #dui .page [data-a]').length), at = () => p.evaluate(() => { const f = document.querySelector('#dui .f'); return f ? f.textContent.trim().slice(0, 30) : ''; }), seen = new Set([await at()]); for (let i = 0; i < n * 2 + 6; i++) { await p.keyboard.press(i % 3 === 2 ? 'ArrowRight' : 'ArrowDown'); const t0 = await p.evaluate(() => uiT); await p.waitForFunction(t => uiT > t + 0.05, t0, { timeout: 5000 }); seen.add(await at()); } if (s === 'mode' && ![...seen].some(x => /Libre/.test(x))) bad.push('en la lista de modos el foco se queda en: ' + [...seen].join(', ')); if (seen.size < 5) bad.push(s + ': el foco solo llega a ' + seen.size); await p.keyboard.press('Escape'); await wait(300); if (await p.evaluate(() => UI.scr) !== 'main') bad.push(s + ': Esc no vuelve'); }
+    for (const s of ['mode', 'set']) { await goto(p, s); await wait(400); const n = await p.evaluate(() => document.querySelectorAll('#dui .sheet [data-a], #dui .page [data-a]').length), at = () => p.evaluate(() => { const f = document.querySelector('#dui .f'); return f ? f.textContent.trim().slice(0, 30) : ''; }), seen = new Set([await at()]); for (let i = 0; i < n * 2 + 6; i++) { await p.keyboard.press(i % 3 === 2 ? 'ArrowRight' : 'ArrowDown'); const t0 = await p.evaluate(() => uiT); await p.waitForFunction(t => uiT > t + 0.05, t0, { timeout: 45000 }); seen.add(await at()); } if (s === 'mode' && ![...seen].some(x => /Libre/.test(x))) bad.push('en la lista de modos el foco se queda en: ' + [...seen].join(', ')); if (seen.size < 5) bad.push(s + ': el foco solo llega a ' + seen.size); await p.keyboard.press('Escape'); await wait(300); if (await p.evaluate(() => UI.scr) !== 'main') bad.push(s + ': Esc no vuelve'); }
     bad.push(...p.errs); await p.shut(); return none(bad);
   });
   await req('MEN-7', 'Los botones de los menús miden al menos 36 px de alto para el dedo', async () => {

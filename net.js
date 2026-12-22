@@ -26,7 +26,7 @@ const NET = {
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
-const NET_V = 4;
+const NET_V = 5;
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

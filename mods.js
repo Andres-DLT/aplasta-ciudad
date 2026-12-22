@@ -12,7 +12,7 @@ try { MODS.on = localStorage.getItem(MODS_KEY) === '1'; } catch (e) { /* no stor
 
 Object.assign(MON, {
   sheinbaum: {
-    name: 'CLAUDIA SHEINBAUM', tag: 'SHEINBAUM', line: 'CIENTÍFICA · SU ENERGÍA SOLAR DERRITE VIDRIO Y CONCRETO', parody: true, vs: 1.32,
+    name: 'CLAUDIA SHEINBAUM', tag: 'SHEINBAUM', line: 'CIENTÍFICA · SU ENERGÍA SOLAR DERRITE VIDRIO Y CONCRETO', parody: true, vs: 1.43,
     hp: 1.1, armor: 0.95, walk: 1.05, water: 1, rad: 2.5, stepShake: 0.8, stomp: 1,
     punch: { kind: 'fist', reach: 1, radius: 0.95, dmg: 1.5 },
     special: 'lava', jet: 'solar', own: 'sol', noPuddle: true, spName: 'SOL', spLong: 'ENERGÍA SOLAR', range: 1.05, angle: 0.8, cost: 0.95,
@@ -21,7 +21,7 @@ Object.assign(MON, {
     stats: [3, 3, 4],
   },
   amlo: {
-    name: 'AMLO', tag: 'AMLO', line: 'BEISBOLERO · BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', parody: true, vs: 0.96,
+    name: 'AMLO', tag: 'AMLO', line: 'BEISBOLERO · BATEA EDIFICIOS Y CORRE AL HOME ATRAVESANDO MANZANAS', parody: true, vs: 0.92,
     hp: 1.2, armor: 0.85, walk: 0.9, water: 1, rad: 2.6, stepShake: 1, stomp: 1,
     punch: { kind: 'wing', reach: 1.0, radius: 0.98, dmg: 1.2 },
     special: 'charge', own: 'home', spName: 'AL HOME', spLong: 'CARRERA AL HOME', range: 1, angle: 1, cost: 1.5,
@@ -30,7 +30,7 @@ Object.assign(MON, {
     stats: [4, 3, 3],
   },
   epn: {
-    name: 'ENRIQUE PEÑA NIETO', tag: 'PEÑA NIETO', line: 'REFORMISTA · SU LLUVIA DE REFORMAS TUMBA VIDRIO Y MADERA', parody: true, vs: 0.95,
+    name: 'ENRIQUE PEÑA NIETO', tag: 'PEÑA NIETO', line: 'REFORMISTA · SU LLUVIA DE REFORMAS TUMBA VIDRIO Y MADERA', parody: true, vs: 0.79,
     hp: 1.1, armor: 0.95, walk: 1.0, water: 1, rad: 2.5, stepShake: 0.9, stomp: 1,
     punch: { kind: 'fist', reach: 1, radius: 1, dmg: 1.5 },
     special: 'steam', jet: 'paper', own: 'tramite', spName: 'REFORMAS', spLong: 'LLUVIA DE REFORMAS', range: 0.95, angle: 1.1, cost: 0.95,
@@ -39,7 +39,7 @@ Object.assign(MON, {
     stats: [3, 3, 3],
   },
   trump: {
-    name: 'DONALD TRUMP', tag: 'TRUMP', line: 'GOLFISTA · SU PELOTA DE GOLF REBOTA DE EDIFICIO EN EDIFICIO', parody: true, vs: 0.77,
+    name: 'DONALD TRUMP', tag: 'TRUMP', line: 'GOLFISTA · SU PELOTA DE GOLF REBOTA DE EDIFICIO EN EDIFICIO', parody: true, vs: 0.76,
     hp: 1.25, armor: 0.9, walk: 0.9, water: 1, rad: 2.7, stepShake: 1.2, stomp: 1.05,
     punch: { kind: 'horn', reach: 1.05, radius: 0.9, dmg: 1.5 },
     special: 'shock', jet: 'golf', own: 'rebote', spName: 'GOLF', spLong: 'TIRO DE GOLF', range: 1.2, angle: 0.9, cost: 1.0,
@@ -48,7 +48,7 @@ Object.assign(MON, {
     stats: [4, 4, 2],
   },
   putin: {
-    name: 'VLADÍMIR PUTIN', tag: 'PUTIN', line: 'JUDOKA · SU LLAVE DE JUDO SACUDE LA CALLE Y SU INVIERNO CONGELA', parody: true, vs: 0.78,
+    name: 'VLADÍMIR PUTIN', tag: 'PUTIN', line: 'JUDOKA · SU LLAVE DE JUDO SACUDE LA CALLE Y SU INVIERNO CONGELA', parody: true, vs: 0.73,
     hp: 1.15, armor: 0.9, walk: 0.95, water: 0.9, rad: 2.6, stepShake: 1.3, stomp: 1.2,
     punch: { kind: 'slam', reach: 0.9, radius: 1.15, dmg: 1.4 },
     special: 'ice', own: 'llave', spName: 'INVIERNO', spLong: 'INVIERNO RUSO', range: 0.95, angle: 1.05, cost: 0.95,
@@ -57,7 +57,7 @@ Object.assign(MON, {
     stats: [3, 4, 3],
   },
   musk: {
-    name: 'ELON MUSK', tag: 'MUSK', line: 'COHETERO · SU PROPULSOR DE COHETE QUEMA LO QUE TIENE ENFRENTE', parody: true, vs: 1.34,
+    name: 'ELON MUSK', tag: 'MUSK', line: 'COHETERO · SU PROPULSOR DE COHETE QUEMA LO QUE TIENE ENFRENTE', parody: true, vs: 1.36,
     hp: 0.9, armor: 1.05, walk: 1.15, water: 1.1, rad: 2.5, stepShake: 0.7, stomp: 0.9,
     punch: { kind: 'fist', reach: 1, radius: 1, dmg: 1.5 },
     special: 'fire', jet: 'rocket', own: 'propulsor', spName: 'COHETE', spLong: 'PROPULSOR DE COHETE', range: 1.1, angle: 0.85, cost: 1.0,

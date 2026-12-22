@@ -212,7 +212,7 @@ function vsBounds(m) { const B = CITY.T && CITY.T.bounds; if (B) { m.x = clamp(m
 function vsCut(om, i) { if (!om.breathing) return 1; om.breathing = false; om.charging = false; om.muteT = Math.max(om.muteT, 0.8); vsSay('¡CORTADO!', i); return 1.3; }
 // A blow against buildings differs a lot from one monster to the next (reach, size, strength). In a fight those gaps are
 // a third of what they are there, and VS_POW evens out the rest: measured with every character fighting every other one.
-const VS_POW = { reptil: 0.82, cangrejo: 0.97, golem: 0.68, pulpo: 1.4, ala: 1.51, escarabajo: 0.67, gorila: 1.0 };
+const VS_POW = { reptil: 0.92, cangrejo: 0.82, golem: 0.74, pulpo: 1.25, ala: 1.91, escarabajo: 0.63, gorila: 1.12 };
 function vsPow(m) { const p = PL.list.find(q => q.M === m); return p && (VS_POW[p.kind] || MON[p.kind].vs) || 1; }
 function vsPunch(m, cx, cz, rad, dmg, fwx, fwz) {
   if (!vsOn()) return;
