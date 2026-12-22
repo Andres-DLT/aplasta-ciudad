@@ -87,9 +87,10 @@ async function gestos(T) { // deslizar con el dedo: lo mismo en la app y en Safa
   });
   await req(T.p + '-4', 'JUGAR empieza la partida, y golpe, pisotón, especial y pausa responden al dedo', async () => {
     const bad = []; await inicio(T); await T.js(() => { TUT.done = true; tipRounds = 3; setMode('time'); if (!window.__h) { window.__h = new Set(); const add = hit.add.bind(hit); hit.add = c => { window.__h.add(c); return add(c); }; } }); await pinta(T); await tocarEn(T, '#dui .play'); if (!(await espera(T, () => scene === 'play', 15000))) return 'JUGAR no empieza (' + await T.js(() => scene + ' ' + UI.scr) + ')';
+    await T.js(() => { clearInterval(window.__viva); window.__viva = setInterval(() => { if (scene === 'play') M.hp = 100; }, 200); });   // en una máquina lenta, el ejército lo derribaba antes de los toques
     await espera(T, () => state.t > 1, 60000); await pinta(T); await T.cap('4-partida');
     for (const k of ['KeyJ', 'Space', 'KeyK', 'KeyP']) { await T.js(() => window.__h.clear()); const c = await caja(T, '#touch button[data-k="' + k + '"]'); if (!c) { bad.push('falta ' + k); continue; } await T.tocar(c.x, c.y); if (!(await espera(T, k => window.__h.has(k), 8000, k))) bad.push(k + ' no responde'); await wait(400); }
-    if (!(await espera(T, () => scene === 'pause', 8000))) bad.push('la pausa no abre'); await pinta(T); await T.cap('4-pausa'); return none(bad);
+    if (!(await espera(T, () => scene === 'pause', 8000))) bad.push('la pausa no abre'); await T.js(() => { clearInterval(window.__viva); }); await pinta(T); await T.cap('4-pausa'); return none(bad);
   });
 }
 const sale = async T => { for (let i = 0; i < 25; i++) { await wait(1000); if (await T.hoja()) { await wait(3500); return true; } } return false; };   // la hoja de compartir del teléfono
