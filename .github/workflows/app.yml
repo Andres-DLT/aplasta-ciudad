@@ -8,6 +8,7 @@ on:
     branches: [app-movil]
 permissions:
   contents: read
+concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }   # a newer change replaces the run of the one before
 env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:

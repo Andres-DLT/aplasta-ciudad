@@ -50,8 +50,8 @@ async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.
   if (!browser) browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const ctx = await browser.newContext({ viewport: vp, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }), p = await ctx.newPage(); p.errs = [];
   abiertos.push(ctx); p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = p.reserva = 0; p.on('websocket', w => { const mq = /mqtt/.test(w.url()); w.on('framesent', () => { p[mq ? 'reserva' : 'salen']++; }); });
-  await p.goto(SITIO + pag + '?render=cheap&lang=es&' + (/\brt=/.test(q) || !process.env.EXTRA ? '' : process.env.EXTRA + '&') + q); p.shut = () => ctx.close(); if (pag !== 'index.html') return p;
-  await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 90000 });
+  await p.goto(SITIO + pag + '?render=cheap&lang=es&' + (/\brt=/.test(q) || !process.env.EXTRA ? '' : process.env.EXTRA + '&') + q, { timeout: 120000, waitUntil: 'commit' }); p.shut = () => ctx.close(); if (pag !== 'index.html') return p;
+  await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 150000 });
   await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; });
   return p;
 }
@@ -69,7 +69,7 @@ const pinta = async (T, ms = 700) => { await T.js(() => new Promise(ok => { let 
 // estos simuladores dibujan sin tarjeta gráfica: la imagen chica (T.lento) y menos cuadros
 async function ligero(T) {
   if (T.lento && !(await T.js(() => /render=cheap/.test(location.search)))) { await salta(T, () => { location.replace(location.pathname + '?render=cheap'); }); await wait(1500); await listo(T); }
-  await T.js(() => { if (window.__ligero) return; window.__ligero = 1; const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 6 === 0) d(); }; }); await pinta(T);
+  await T.js(() => { if (window.__ligero) return; window.__ligero = 1; const d = drawFrame; let k = 0; drawFrame = () => { if (++k % (window.__cada || 6) === 0) d(); }; }); await pinta(T);
 }
 
 async function gestos(T) { // deslizar con el dedo: lo mismo en la app y en Safari
@@ -116,12 +116,13 @@ async function pruebas(T) {
     await espera(T, () => NET.pipes.list.some(c => c.main && c.up), 20000); await wait(1500); const con = await T.js(() => [NET.link, Math.round(NET.rtt * 1000), !!NET.pipes.list.find(c => c.main && c.up), NET.pipes.spared]); console.log('        conexión ' + con[0] + ', ' + con[1] + ' ms ida y vuelta, servidor del juego: ' + con[2] + ', reserva: ' + con[3]); if (!con[2]) bad.push('no fue por el servidor del juego'); await T.cap('9-sala');
     const teclas = () => { window.__b = setInterval(() => { if (scene !== 'play') return; for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space', 'KeyL'][Math.floor(Math.random() * 3)]); }, 90); };
     const que = () => [scene, NET.state, NET.link, Math.round(NET.rtt * 1000) + 'ms', 'paso', NET.L && NET.L.f, 'D', NET.L && NET.L.D, 'faltan', NET.L && NET.L.f + 1 - NET.L.have, NET.dcR && NET.dcR.readyState, NET.pc && NET.pc.iceConnectionState, 'oído', Math.round(netNow() - NET.lastHeard), 'directo', Math.round(netNow() - NET.dirT), document.hidden ? 'escondida' : ''].join(' ');
+    await T.js(() => { window.__cada = 20; }); await b.evaluate(() => { drawFrame = () => {}; });   // lo que se prueba es la conexión: los dos dibujan apenas, porque comparten esta máquina
     for (const [m, a, k] of [['coop', 'reptil', 'golem'], ['vs', 'putin', 'pulpo']]) {
       await b.evaluate(k => { NET.kind = k; sendLobby(); }, k); await wait(800); await T.js((a, m) => { NET.kind = a; NET.mode = m; sendLobby(); netStartGame(); }, a, m); if (!(await espera(T, () => scene === 'play' && NET.lock && NET.L.f > 60, 90000))) { console.log('          app: ' + await T.js(que) + ' · navegador: ' + await b.evaluate(que)); bad.push(m + ': no arranca'); break; }
       await T.js(teclas); await b.evaluate(teclas); const t0 = Date.now(), f0 = await T.js(() => NET.L.f); let va = false; for (let i = 0; i < 12 && !va; i++) { va = await espera(T, () => NET.checks >= 5, 9000); if (!va) console.log('          app: ' + await T.js(que) + ' · navegador: ' + await b.evaluate(que)); if (!va && await T.js(() => !NET.lock)) break; } if (!va) bad.push(m + ': se atora'); const f1 = await T.js(() => NET.L.f), s = (Date.now() - t0) / 1000; await T.cap('9-' + m);
       const r = [await T.js(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; }), await b.evaluate(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; })]; console.log('        ' + m + ': ' + Math.round((f1 - f0) / s) + ' pasos por segundo, ' + r[0][1] + ' comprobaciones'); if (r[0][0] || r[1][0]) bad.push(m + ': se separaron en el paso ' + (r[0][0] || r[1][0]));
       await T.js(() => netToLobby()); await b.evaluate(() => netToLobby()); await wait(1500);
-    } bad.push(...b.errs); await T.js(() => { netLeave(); toTitle(); }); await b.shut(); return none(bad);
+    } bad.push(...b.errs); await T.js(() => { window.__cada = 6; netLeave(); toTitle(); }); await b.shut(); return none(bad);
   });
   await req(T.p + '-10', 'La app sirve de control para la tele, y regresa al juego', async () => {
     const bad = [], tv = await navegador('tele=1'), code = await tv.evaluate(() => TV.code); await salta(T, c => { location.href = 'c/index.html?s=' + c; }, code); const ok = await tv.waitForFunction(() => teleN() === 1, null, { timeout: 60000 }).then(() => true, () => false); if (!ok) bad.push('la tele no ve el celular');

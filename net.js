@@ -19,7 +19,7 @@ const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, g: 0, L: null,
   pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
-  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, trips: [], rtt: 0,   // rtt: the middle one of the last trips there and back, so one slow moment (the page still loading) doesn't count
+  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, trips: [], rtt: 0,   // rtt: a quick one among the last trips there and back, so slow moments (the page still loading) don't count
   pingT: 0, joinT: 0, linkT: 0, lookT: 0, lobbyT: 0, away: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
@@ -212,7 +212,7 @@ function netRecv(o, via) {
   if (t === 'sdp') { onSdp(o.d); return; }
   if (t === 'ice') { onIce(o.c); return; }
   if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); otherRound(o.r); return; }
-  if (t === 'pong') { const r = netNow() - o.ts; NET.trips.push(r); if (NET.trips.length > 7) NET.trips.shift(); NET.rtt = [...NET.trips].sort((a, b) => a - b)[(NET.trips.length - 1) >> 1]; if (NET.lock && NET.L.moved && NET.link !== 'p2p') farther(); return; }
+  if (t === 'pong') { const r = netNow() - o.ts; NET.trips.push(r); if (NET.trips.length > 7) NET.trips.shift(); NET.rtt = [...NET.trips].sort((a, b) => a - b)[(NET.trips.length - 1) >> 2]; tuneDelay(); return; }
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
     if (NET.state === 'linking') linkReady();
@@ -248,7 +248,7 @@ function netPump() {
   }
   if (NET.peerId) {
     if (NET.state === 'linking' && t - NET.linkT > (NET_P2P ? 8 : 0.5)) { NET.link = dcOpen(NET.dcR) ? 'p2p' : 'relay'; linkReady(); }
-    if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; if (l === 'relay' && NET.lock) farther(); } }
+    if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; tuneDelay(); } }
     if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t, r: NET.lock && NET.L ? NET.L.g : 0 }, 'ctl'); }
     if (NET.state === 'ready' && !NET.lock && t - NET.lobbyT > 3) sendLobby();
     if (NET.lock && NET.L.start && NET.L.have < NET.L.D0 && t - NET.L.startT > 1) { NET.L.startT = t; netSend(Object.assign({}, NET.L.start), 'ctl'); }
@@ -267,9 +267,9 @@ function netDelay() { // how many steps ahead each phone sends its keys: enough 
   if (NET.link !== 'p2p') D = Math.max(10, Math.ceil((one + RELAY_GAP + 0.03) / STEP) + 1);   // through the server the keys go in fewer, bigger messages
   return Math.max(3, Math.min(24, D));
 }
-// the round went on through the server halfway: from here on this phone sends its keys for a later step, as far ahead as that
-// trip needs. D0 stays: the steps before it have no keys, on both phones
-function farther() { const L = NET.L; if (L) { L.moved = true; L.D = Math.max(L.D, netDelay()); } }
+// How far ahead this phone sends its keys follows the trip all through the round: farther at once, nearer little by little. The
+// other phone needs no notice: a step runs when its keys are in. D0 stays: the steps before it have no keys, on both phones
+function tuneDelay() { const L = NET.L; if (!NET.lock || !L) return; const D = netDelay(); L.D = D >= L.D ? D : L.D - Math.ceil((L.D - D) / 3); }
 function netStartGame() {
   if (NET.role !== 'host' || NET.state !== 'ready') return;
   const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay() };
@@ -283,7 +283,7 @@ function netBegin(o) {
   PL.kinds = [MON[o.kinds[0]] ? o.kinds[0] : 'reptil', MON[o.kinds[1]] ? o.kinds[1] : 'reptil'];
   monKind = PL.kinds[0]; PL.round = null;
   const D = Math.max(1, Math.min(30, o.D | 0));
-  NET.L = { g: o.g, f: 0, D, D0: D, DO: D, inp: [new Map(), new Map()], gen: D - 1, have: D - 1, acked: D - 1, cur: [NO_KEYS, NO_KEYS], hash: new Map(), sendT: 0, n: 0 };
+  NET.L = { g: o.g, f: 0, D, D0: D, DO: D, inp: [new Map(), new Map()], gen: D - 1, have: D - 1, acked: D - 1, taps: 0, cur: [NO_KEYS, NO_KEYS], hash: new Map(), sendT: 0, n: 0 };
   NET.camAcc[0] = NET.camAcc[1] = 0; NET.remotePause = false; NET.stallT = 0; NET.desync = 0; NET.checks = 0;
   detOn(); try { reset(); } finally { detOff(); }   // the city's layout uses sin and cos too
   NET.rs = [seed, vseed];   // the game's random numbers belong to the steps both phones run (index.html step)
@@ -302,12 +302,18 @@ function netBeforeStep() {
   const theirs = f < L.D0 ? NO_KEYS : L.inp[other].get(f);
   if (!theirs) return false;
   const mine = f < L.D0 ? NO_KEYS : L.inp[NET.me].get(f) || NO_KEYS;
-  // this phone's keys now, for a step D ahead
-  let m = 0, h = 0;
+  // this phone's keys now, for a step D ahead. Usually that is one new step; more when D grew (what was held stays held), none
+  // when it got shorter: then this step's taps go with the next one. Once sent, a step's keys never change
+  let m = 0, h = L.taps;
   NET_KEYS.forEach((c, i) => { if (down.has(c)) m |= 1 << i; if (hit.has(c)) h |= 1 << i; });
-  const y = Math.round(NET.camAcc[0] * 10000), p = Math.round(NET.camAcc[1] * 10000);
-  NET.camAcc[0] -= y / 10000; NET.camAcc[1] -= p / 10000;
-  while (L.gen < f + L.D) { L.gen++; L.inp[NET.me].set(L.gen, L.gen === f + L.D ? [m, h, y, p] : [m, 0, 0, 0]); }   // one step each time (more when D grows: held keys stay held). Once sent, a step's keys never change
+  L.taps = L.gen < f + L.D ? 0 : h;
+  while (L.gen < f + L.D) {
+    L.gen++;
+    if (L.gen < f + L.D) { L.inp[NET.me].set(L.gen, [m, 0, 0, 0]); continue; }
+    const y = Math.round(NET.camAcc[0] * 10000), p = Math.round(NET.camAcc[1] * 10000);
+    NET.camAcc[0] -= y / 10000; NET.camAcc[1] -= p / 10000;
+    L.inp[NET.me].set(L.gen, [m, h, y, p]);
+  }
   L.cur = NET.me === 0 ? [mine, theirs] : [theirs, mine];
   return true;
 }
@@ -337,7 +343,7 @@ function lockRecv(o) {
   for (let i = 0; i < o.d.length; i++) { const k = o.s + i; if (k > L.have && !m.has(k) && k >= L.f) m.set(k, o.d[i]); }
   while (m.has(L.have + 1) || L.have + 1 < L.f) L.have++;
   if (o.a > L.acked) L.acked = o.a;
-  if (o.D > L.DO) L.DO = o.D;
+  L.DO = o.D;
 }
 function netKeys(i) { // players.js: player i's keys for this step, as the sets the game reads
   const [m, h] = NET.L.cur[i], d = new Set(), hh = new Set();

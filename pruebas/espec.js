@@ -279,6 +279,13 @@ async function main() {
     bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
   });
 
+  await req('LIN-14', 'Si los teléfonos iban lentos al empezar, la respuesta mejora sola en la partida, sin perder ningún golpe', async () => {
+    const r = await room(), bad = []; await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => NET.link === 'p2p', null, { timeout: 15000 }))); await r.h.evaluate(() => { const d = netDelay; netDelay = () => { netDelay = d; return 24; }; }); await start(r, 'vs', 'reptil', 'golem'); const d0 = await r.h.evaluate(() => NET.L.D0);
+    for (const p of [r.h, r.g]) await p.evaluate(() => { window.__g = new Set(); const k = netAfterStep, bit = 1 << NET_KEYS.indexOf('KeyJ'); netAfterStep = () => { if (NET.L.cur[1][1] & bit) window.__g.add(NET.L.f); k(); }; });
+    await r.g.evaluate(() => { window.__n = 0; window.__b = setInterval(() => { if (window.__n >= 40) { clearInterval(window.__b); return; } if (hit.has('KeyJ')) return; window.__n++; hit.add('KeyJ'); }, 150); }); await r.g.waitForFunction(() => window.__n >= 40, null, { timeout: 60000 }); await wait(2500);
+    const x = await Promise.all([r.h, r.g].map(p => p.evaluate(() => [NET.L.D, window.__g.size, NET.desync, scene]))); if (d0 !== 24) bad.push('empezó con ' + d0); if (!x.every(v => v[0] <= 12 && !v[2] && v[3] === 'play')) bad.push('no mejora: ' + JSON.stringify(x)); if (x[0][1] !== 40 || x[1][1] !== 40) bad.push('golpes: ' + x[0][1] + ' y ' + x[1][1] + ' de 40'); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
+  });
+
   // ---- TEL: el celular como control
   const tv = async (q = '') => { const p = await open('lang=es&render=cheap&tele=1&' + q + BROKER, { vp: { width: 640, height: 360 } }); await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 30 === 0) d(); }; }); return { p, code: await p.evaluate(() => TV.code) }; };
   const pad = (code, q = '') => open('s=' + code + '&' + q + BROKER, { page: 'c/', vp: { width: 700, height: 340 }, touch: true });

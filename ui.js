@@ -256,7 +256,7 @@ function setHtml() {
   const pct = v => v <= 0 ? t('Apagada', 'Off') : Math.round(v * 100) + '%';
   let h = '<div class="page full"><header>' + btn('back', '‹', goBack, ' aria-label="' + t('Volver', 'Back') + '"') + '<b>' + t('Ajustes', 'Settings') + '</b></header><div class="body">';
   h += '<div class="sub">' + t('Idioma', 'Language') + '</div><div class="twin">' + btn('opt' + (LANG === 'es' ? ' on' : ''), 'Español', () => setLang('es'), LANG === 'es' ? ' data-first="1"' : '') + btn('opt' + (LANG === 'en' ? ' on' : ''), 'English', () => setLang('en'), LANG === 'en' ? ' data-first="1"' : '') + '</div>';
-  h += '<div class="sub">' + t('Colores', 'Colors') + '</div><div class="twin" style="flex-wrap:wrap">' + PAL_ORDER.map(p => {
+  h += '<div class="sub">' + t('Colores', 'Colors') + '</div><div class="twin" style="flex-wrap:wrap;margin-bottom:8px">' + PAL_ORDER.map(p => {
     const c = PALETTES[p].day;
     return btn('opt' + (THEME.pal === p ? ' on' : ''), '<span class="sw"><i style="background:rgb(' + c.paper.join(',') + ')"></i><i style="background:' + c.acc + '"></i><i style="background:' + c.sun + '"></i></span>' + PALETTES[p].name[LANG === 'en' ? 1 : 0].charAt(0) + PALETTES[p].name[LANG === 'en' ? 1 : 0].slice(1).toLowerCase(), () => setTheme(p), ' style="flex:1 1 40%"');
   }).join('') + '</div>';
