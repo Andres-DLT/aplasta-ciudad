@@ -46,7 +46,7 @@ const T = {
   hoja: async () => /chooser|resolver|intentresolver|share/i.test(enfrente()),
   async antes() { dicho.length = 0; if (!ws || !enfrente().includes(PKG)) { dice('la app no estaba enfrente (' + enfrente() + '): se abre otra vez'); await T.cerrar(); await T.abrir(); await ligero(T); } },
   async alFallar() { console.log('        enfrente: ' + enfrente() + '\n        ' + dicho.slice(-25).join('\n        ')); const x = adb('shell', 'dumpsys', 'activity', 'exit-info', PKG).split('\n').filter(l => /timestamp=|reason=|description=/.test(l)).slice(0, 6).map(l => l.trim()).join(' · '); console.log('        últimos cierres: ' + x.slice(0, 700)); },
-  async cerrarHoja() { for (let i = 0; i < 3 && !enfrente().includes(PKG); i++) { adb('shell', 'input', 'keyevent', '4'); await wait(1800); } },
+  async cerrarHoja() { for (let i = 0; i < 5; i++) { const f = enfrente(); if (f.includes(PKG)) return; if (await T.hoja()) adb('shell', 'input', 'keyevent', '4'); await wait(1800); } },   // Atrás solo con la hoja enfrente: sin ella, la app se iría al fondo
 };
 
 (async () => {

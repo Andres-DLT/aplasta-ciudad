@@ -438,7 +438,7 @@ function duiSync() {
     DUI.restore = m && m.d === d ? m.tops : null;
     if (scr) delete DUI.mem[scr];
     DUI.depth = d;
-    DUI.scr = scr; DUI.det = false; DUI.fi = null; if (scr !== 'mon') DUI.monI = -1;
+    DUI.scr = scr; DUI.back = true; DUI.det = false; DUI.fi = null; if (scr !== 'mon') DUI.monI = -1;
   }
   DUI.el.hidden = !scr;
   document.body.classList.toggle('dui', !!scr);
@@ -452,13 +452,13 @@ function duiRender(force) {
   // the same screen keeps its elements (and the focus): only redraw when what it says has changed; a number that
   // counts (data-live) changes in place, so the buttons under a finger stay the same buttons
   const key = html.replace(/data-a="\d+"/g, '').replace(/(data-live="1"[^>]*>)[^<]*/g, '$1');
-  if (!force && key === DUI.html && DUI.el.firstChild && DUI.shown === s) { relink(html); return; }
+  if (!force && key === DUI.html && DUI.el.firstChild && DUI.shown === s) { relink(html); if (DUI.back) { DUI.back = false; duiLayout(); duiFades(); } return; }   // shown again as it was: the picture may have moved meanwhile (a round, a turn of the phone)
   DUI.html = key;
   duiPaint(html);
 }
 function duiPaint(html) { // new elements, with every list where it was (or where it was left, coming back to it)
   const tops = DUI.shown === DUI.scr ? duiTops() : DUI.restore;
-  DUI.el.innerHTML = html; DUI.shown = DUI.scr; DUI.restore = null;
+  DUI.el.innerHTML = html; DUI.shown = DUI.scr; DUI.restore = null; DUI.back = false;
   duiLayout();
   duiSetTops(tops);
   duiFades();

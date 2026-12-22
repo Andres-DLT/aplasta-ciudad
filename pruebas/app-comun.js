@@ -93,7 +93,7 @@ async function gestos(T) { // deslizar con el dedo: lo mismo en la app y en Safa
     if (!(await espera(T, () => scene === 'pause', 8000))) bad.push('la pausa no abre'); await T.js(() => { clearInterval(window.__viva); }); await pinta(T); await T.cap('4-pausa'); return none(bad);
   });
 }
-const sale = async T => { for (let i = 0; i < 25; i++) { await wait(1000); if (await T.hoja()) { await wait(3500); return true; } } return false; };   // la hoja de compartir del teléfono
+const sale = async T => { for (let i = 0; i < 25; i++) { await wait(1000); if (await T.hoja()) { await wait(3500); return T.hoja(); } } return false; };   // la hoja de compartir del teléfono
 async function pruebas(T) {
   await gestos(T);
   await req(T.p + '-5', 'Al girar el teléfono, el juego llena la pantalla y la partida sigue', async () => {
@@ -108,8 +108,9 @@ async function pruebas(T) {
     try { await T.cerrar(); await T.red(false); await T.abrir(); await listo(T); await ligero(T); const r = await T.js(() => { setMode('time'); TUT.done = true; startPlay(); return Promise.race([fetch(SERVER.url, { mode: 'no-cors', cache: 'no-store' }).then(() => 'sí hay internet', () => ''), new Promise(ok => setTimeout(ok, 8000, ''))]); }); const ok = await espera(T, () => scene === 'play' && state.t > 2, 60000); await inicio(T); await T.cap('7-sin-internet'); const e = await T.js(() => (window.__errores || []).join(' ')); return ok && !r && !e || JSON.stringify([ok, r, e]); } finally { await T.red(true); await wait(4000); }
   });
   await req(T.p + '-8', 'Compartir abre la hoja del teléfono, con el link y con una imagen', async () => {
-    const bad = []; await inicio(T); await T.js(() => { appShare({ title: 'Aplasta Ciudad', text: 'Juega conmigo. Sala ABCDE', url: SITE + '?sala=ABCDE' }); }); if (!(await sale(T))) bad.push('con el link no abre'); await T.cap('8-compartir-link'); await T.cerrarHoja();
-    await T.js(() => { document.getElementById('game').toBlob(b => { appShareFile(b, 'aplasta-ciudad.jpg', 'Mira').catch(e => { window.__err8 = String(e && e.message || e); }); }, 'image/jpeg'); }); if (!(await sale(T))) bad.push('con la imagen no abre: ' + await T.js(() => window.__err8 || '')); await T.cap('8-compartir-imagen'); await T.cerrarHoja(); return none(bad);
+    const abre = async f => { for (let k = 0; k < 2; k++) { await T.js(f); if (await sale(T)) return true; console.log('        la hoja no se queda abierta' + (k ? '' : ': otra vez')); await T.cerrarHoja(); if (T.antes) await T.antes(); await inicio(T); } return false; };   // a veces el simulador la cierra solo
+    const bad = []; await inicio(T); if (!(await abre(() => { appShare({ title: 'Aplasta Ciudad', text: 'Juega conmigo. Sala ABCDE', url: SITE + '?sala=ABCDE' }); }))) bad.push('con el link no abre'); await T.cap('8-compartir-link'); await T.cerrarHoja();
+    if (!(await abre(() => { document.getElementById('game').toBlob(b => { appShareFile(b, 'aplasta-ciudad.jpg', 'Mira').catch(e => { window.__err8 = String(e && e.message || e); }); }, 'image/jpeg'); }))) bad.push('con la imagen no abre: ' + await T.js(() => window.__err8 || '')); await T.cap('8-compartir-imagen'); await T.cerrarHoja(); return none(bad);
   });
   await req(T.p + '-9', 'La app y un navegador juegan en la misma sala por el servidor del juego, sin separarse', async () => {
     const bad = []; await inicio(T); await ligero(T); const code = await T.js(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); return NET.code; }), b = await navegador('sala=' + code);
