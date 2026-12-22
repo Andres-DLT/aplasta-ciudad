@@ -40,7 +40,10 @@ Los modos:
 - **Libre:** sin reloj; la partida acaba cuando llegas al 90 % o te quedas sin vida.
 - **Reto diario:** una ciudad que sale de la fecha, la misma para todos ese día, con sus propios récords.
 - **2 Jugadores:** los dos monstruos juntos contra el reloj y el ejército. Se juega en una sala en línea, cada quien en su pantalla, o con los celulares como control, con la pantalla dividida. Si uno cae, vuelve del mar a los pocos segundos; pierden si caen los dos a la vez.
-- **VS:** monstruo contra monstruo, en los mismos dos lugares, al mejor de tres rondas de dos minutos. Cada especial hace algo distinto al rival: el hielo lo frena, la lava lo sigue quemando, el vapor le roba furia, los tentáculos lo jalan, el rayo en cadena lo interrumpe y la embestida lo avienta. Derribar edificios sigue curando y cargando el rayo.
+- **VS:** monstruo contra monstruo, en los mismos dos lugares, al mejor de tres rondas de dos minutos. Los dos salen frente a frente en un lugar despejado de la ciudad, y una flecha señala al rival cuando no se ve.
+  - Tres golpes seguidos hacen COMBO: el tercero pega más y aturde. Un golpe o un pisotón corta el especial del rival, el pisotón frena un golpe a medias, y dos golpes a la vez chocan.
+  - Pegar carga la furia y el rayo; derribar edificios también, y cura.
+  - Cada especial le hace algo distinto al rival: el fuego lo prende, el vapor le roba furia, la lava lo quema y deja charcos, los tentáculos lo jalan, la descarga lo interrumpe, la embestida lo avienta y el hielo lo frena hasta congelarlo (el siguiente golpe rompe el hielo y pega más). Los seis de parodia tienen el suyo: Sol quema más mientras más dura, Al home termina en un batazo que lo manda lejos, Reformas lo deja sin especial un momento, Golf rebota y empuja, Invierno lo congela y de cerca lo lanza, y Cohete lo empuja y deja correr mientras quema.
 
 - **Celular como control:** la tele es la pantalla y cada celular es un control, sin comprar controles. En la tele (o en la computadora conectada a ella, o en un iPhone duplicado con AirPlay) abre el juego, entra a CON AMIGOS y CELULAR COMO CONTROL: aparece un código QR y un código de 5 letras. Cada quien escanea el QR con la cámara de su celular, o abre `andres-dlt.github.io/aplasta-ciudad/c` y escribe el código. El primero es J1 y el segundo J2; con uno se juegan los modos de un jugador y con dos, 2 Jugadores o VS. Un tercero espera turno y entra solo cuando hay lugar. En los menús el celular es un control remoto (flechas, OK y Atrás) y en la partida tiene una palanca, GOLPE, PISOTÓN, el especial de tu monstruo, RAYO (brilla cuando está listo) y PAUSA; deslizar el dedo en el espacio libre gira la cámara, y el celular vibra con los golpes (en Android). Si un celular se desconecta, la partida se pausa y su lugar lo espera. Para abrir la tele directo en este modo: `?tele=1`.
 - **Sala en línea:** dos jugadores, cada uno en su teléfono (o computadora). Uno elige CON AMIGOS, SALA EN LÍNEA y CREAR SALA, y comparte el link (o el código de 5 letras); el otro abre el link, o entra con UNIRME CON CÓDIGO. Juegan juntos contra la ciudad o en VS, cada quien con su monstruo y su cámara.
@@ -145,6 +148,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `models.js`, `font.js` | modelos de las figuras y fuente de píxeles |
 | `monsters.js` | los siete monstruos jugables: modelos, valores y animaciones propias |
 | `mods.js` | los mods: seis personajes de parodia que se activan en Ajustes, con su figura y su especial |
+| `pruebas/` | la especificación del juego como pruebas automáticas (`cd pruebas && npm install && npx playwright install chromium && npm test`) |
 | `audio.js` | todo el sonido: efectos, voces de los monstruos, ambiente, eco, volumen de música y efectos |
 | `music.js` | música chiptune |
 | `pads.js` | control de consola y controles táctiles |

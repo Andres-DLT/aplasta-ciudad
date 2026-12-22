@@ -220,7 +220,7 @@ cityWords('el guerrero galo', 'the Gaulish warrior'); cityWords('el guerrero rom
 cityWords('el guerrero árabe', 'the Arab warrior'); cityWords('el busto de Gustave Eiffel', 'the bust of Gustave Eiffel');
 THEMES.paris = {
   key: 'paris', name: 'PARÍS', short: 'PARÍS', label: ['París', 'Paris'], line: ['La Torre Eiffel, del Trocadero al Campo de Marte', 'The Eiffel Tower, from the Trocadéro to the Champ de Mars'],
-  goalBlocks: 2600,
+  goalBlocks: 2250,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: paItems, paint: paPaint, street: paStreet, lamps: paLamps, deco: paDeco,
   itemK: { car: 0.34, tree: 0.6, bench: 0.42, light: 0.42, hydrant: 0.42, stop: 0.45, stat: 0.7, lamp: 0.4 },   // the street to the map's scale
   fuel: [[420, -540], [440, -540], [420, -560], [440, -560]].map(p => [PA.x(p[0]), PA.z(p[1])]),

@@ -53,7 +53,8 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
   m.shockT = (m.shockT || 0) - dt;
   if (m.shockT > 0) return;
   m.shockT = 0.11;
-  const cosA = Math.cos(half), R2 = range * range;
+  const cosA = Math.cos(half), R2 = range * range, golf = MK().own === 'rebote';
+  if (golf) m.shockT = 0.34;   // mods.js: a ball, not a bolt: slower, but every bounce lands heavy
   let best = null, bd = 1e9;
   for (const bl of CITY.blocks) {
     if (!bl.alive) continue;
@@ -68,10 +69,11 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
   G.curCause = 'shock';
   const seen = new Set();
   let cur = best;
-  for (let hop = 0; hop < 5 && cur; hop++) {
+  for (let hop = 0; hop < (golf ? 7 : 5) && cur; hop++) {
     seen.add(cur.b);
     arc(from, [cur.x, cur.y, cur.z]);
-    zap(cur);
+    if (golf) { hitBlocks(cur.x, cur.y, cur.z, 3.4, 2, { cause: 'shock', dx, dz, speed: 14, settle: false }); fx('flash', cur.x, cur.y, cur.z, 0, 0, 0, 0.1, 1.4, 2.6); }
+    else zap(cur);
     // the next: a block of another building, close enough to leap to
     from = [cur.x, cur.y, cur.z];
     let nx = null, nd = 1e9;
@@ -83,7 +85,7 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
     cur = nx;
   }
   settleColumns();
-  sfx('zap', 0.8);
+  sfx(golf ? 'punchHit' : 'zap', golf ? 0.5 : 0.8);
 }
 function zap(bl) { // a strike on one block: glass bursts, the rest cracks, the building loses its power
   if (bl.b.power === 2) cutPower(bl.b);
@@ -102,7 +104,32 @@ function arc(a, b) { // a jagged line of light between two points (mods.js: a go
   }
 }
 
-// ---- frost: what it reaches freezes over; a frozen block breaks at any blow, frozen troops stand still -------------------------
+// ---- the six parody characters' own twists (mods.js `own`) -----------------------------------------------------------------------
+// sol: the longer it is held, the hotter it burns (heatOf) · home: the run ends in a swing (homeSwing) · tramite: whoever the
+// paper hits is stuck for a while (jamTroops) · rebote: a ball that bounces from building to building, heavy at every bounce
+// (shockStep) · llave: the street shakes and what was frozen falls (quakeFrozen) · propulsor: it runs while it burns (game.js control)
+function heatOf(m) { return MK().own === 'sol' ? 1 + Math.min(2.2, m.holdT * 1.1) : 1; }
+function homeSwing(m) {
+  const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), cx = m.x + fwx * 6, cz = m.z + fwz * 6;
+  hitBlocks(cx, 6, cz, 7, 4, { cause: 'charge', dx: fwx, dz: fwz, speed: 26 });
+  meleeArmy(cx, cz, 7, fwx, fwz, 'punch'); bossMelee(cx, cz, 6, 18, 'punch'); breakLamps(cx, cz, 7);
+  if (typeof vsHome === 'function') vsHome(m, cx, cz, fwx, fwz);
+  fx('smear', cx, 7, cz, 0, 0, 0, 0.18, 7, 10, 1.0, 0.95, 0.8, 1.2); fx('ring', cx, 0.12, cz, 0, 0, 0, 0.4, 2, 9);
+  m.squashT = 0.3; G.shake = Math.max(G.shake, 0.8); sfx('punchHit', 1); rumble(0.8, 120);
+}
+function jamTroops(test) { for (const t of ARMY.tanks) if (test(t.x, 1.8, t.z, 3)) t.frozenT = 3; }
+function quakeFrozen(m, dt) {
+  m.quakeT -= dt; if (m.quakeT > 0) return;
+  m.quakeT = 0.9;
+  const cx = m.x + Math.sin(m.yaw) * 7, cz = m.z + Math.cos(m.yaw) * 7;
+  let n = 0;
+  G.curCause = 'ice';
+  for (const bl of CITY.blocks) if (bl.alive && bl.frozen && Math.hypot(bl.x - cx, bl.z - cz) < 9) { killBlock(bl, 'ice', bl.x - cx, bl.z - cz, 8, 0); n++; }
+  if (n) { settleColumns(); G.shake = Math.max(G.shake, 0.6); G.accGlass++; sfx('stomp', 0.7); rumble(0.5, 80); }
+  fx('ring', cx, 0.12, cz, 0, 0, 0, 0.45, 1.5, 10);
+}
+
+// ---- frost: what it reaches freezes over; a frozen block breaks at any blow, frozen troops stand still, and kept in the cold it cracks -------------------------
 function fxIceJet(mx, my, mz, dx, dy, dz, range) {
   for (let k = 0; k < 3; k++) {
     const sp = range * 1.3 * vrand(0.8, 1.15), s = sp * 0.18;
@@ -119,14 +146,21 @@ function freezeBlock(bl) {
 }
 function iceStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
   const cosA = Math.cos(half), R2 = range * range;
+  let broke = false;
   for (const bl of CITY.blocks) {
-    if (!bl.alive || bl.frozen) continue;
+    if (!bl.alive) continue;
     const vx = bl.x - mx, vy = bl.y - my, vz = bl.z - mz, d2 = vx * vx + vy * vy + vz * vz;
     if (d2 > R2 || d2 < 0.01) continue;
     if ((vx * dx + vy * dy + vz * dz) / Math.sqrt(d2) < cosA - 0.08) continue;
     bl.heat += dt;
-    if (bl.heat > 0.25) freezeBlock(bl);
+    if (!bl.frozen) { if (bl.heat > 0.25) freezeBlock(bl); }
+    else if (bl.heat > (bl.mat === 3 ? 0.6 : bl.mat === 1 ? 1.0 : 1.7)) { // kept in the cold it cracks by itself: glass, wood, then brick
+      if (vrng() < 0.5) fx('glint', bl.x, bl.y, bl.z, vspread(6), vrand(2, 6), vspread(6), 0.7, 0.5, 0.3, 0.7, 0.9, 1.0);
+      G.accGlass++; G.curCause = 'ice'; killBlock(bl, 'ice', dx, dz, 6, 0); broke = true;
+    }
   }
+  if (broke) settleColumns();
+  if (MK().own === 'llave') quakeFrozen(m, dt);
   const test = (x, y, z, rad) => {
     const vx = x - mx, vy = y - my, vz = z - mz, d = Math.hypot(vx, vy, vz);
     if (d > range + rad) return false;

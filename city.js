@@ -749,6 +749,7 @@ function updatePuddles(dt) {
     for (const bl of CITY.blocks) if (bl.alive && bl.mat === 1 && bl.y < 3 && bl.burn <= 0) { const dx = bl.x - p.x, dz = bl.z - p.z; if (dx * dx + dz * dz < r2) ignite(bl); }
     for (const s of ARMY.soldiers) if (s.st !== 2) { const dx = s.x - p.x, dz = s.z - p.z; if (dx * dx + dz * dz < p.r * p.r) killSoldier(s, dx, dz, 6, 'lava'); }
     for (const t of ARMY.tanks.slice()) { const dx = t.x - p.x, dz = t.z - p.z; if (dx * dx + dz * dz < (p.r + 2) * (p.r + 2)) hurtTank(t, 1.4, 'lava'); }
+    vsPuddle(p);   // players.js: it burns the other monster too
   }
 }
 function drawPuddles() {
@@ -762,5 +763,10 @@ function puddleLights(out) {
   let n = 0;
   for (let i = PUD.length - 1; i >= 0 && n < 2; i--, n++) { const p = PUD[i], k = Math.min(1, p.life / 1.5); out.push([p.x, 1.5, p.z, 9 + p.r * 2, 1.0 * k, 0.35 * k, 0.06 * k]); }
 }
-// what "the city" counts for the goal: all of it, or for a big real map (cities.js) about the old city's size
-function goalTotal() { const all = CITY.wtotal || CITY.total; return Math.min(all, (CITY.T && CITY.T.goalBlocks) || all); }
+// what "the city" counts for the goal: all of it, or for a real map (cities.js) its own number of blocks. A tower of New
+// York brings down far more blocks at once than a house of Cairo, so each city has its own; two monsters together face more.
+// A block is worth more in a city that asks for fewer, so a record is as hard to beat in one as in another (and the world
+// table's ceiling, supabase/records.sql, fits them all).
+const COOP_GOAL = 1.75;
+function blockWorth() { return CITY.T && CITY.T.goalBlocks ? 2600 / CITY.T.goalBlocks : 1; }
+function goalTotal() { const all = CITY.wtotal || CITY.total, goal = (CITY.T && CITY.T.goalBlocks) || all; return Math.min(all, PL.n > 1 && PL.mode === 'coop' ? goal * COOP_GOAL : goal); }

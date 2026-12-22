@@ -157,7 +157,7 @@ cityWords('la pirámide de Micerino', 'the Pyramid of Menkaure'); cityWords('la 
 cityWords('el templo del valle', 'the Valley Temple'); cityWords('el templo de Kefrén', 'the temple of Khafre'); cityWords('una mastaba', 'a mastaba');
 THEMES.cairo = {
   key: 'cairo', name: 'EL CAIRO', short: 'EL CAIRO', label: ['El Cairo', 'Cairo'], line: ['Las pirámides de Guiza y la Esfinge', 'The pyramids of Giza and the Sphinx'],
-  goalBlocks: 2600,
+  goalBlocks: 1900,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: caItems, paint: caPaint, street: caStreet, lamps: caLamps, deco: caDeco,
   itemK: { car: 0.38, tree: 0.65, bench: 0.48, light: 0.48, hydrant: 0.48, stop: 0.5, stat: 0.78, lamp: 0.44 },
   fuel: [[760, -740], [780, -740], [760, -720], [780, -720]].map(p => [CA.x(p[0]), CA.z(p[1])]),

@@ -34,7 +34,7 @@ const DUI_CSS = `
 #dui .mname small { color: var(--ink2); font-size: 16px; }
 #dui .play { width: 100%; max-width: 330px; font-size: 36px; padding: 10px 0; border-radius: 26px 20px 28px 18px; animation: duipulse 1.6s ease-in-out infinite; }
 @keyframes duipulse { 50% { transform: scale(1.035); } }
-#dui .chip { border: 1.5px dashed rgba(var(--inkr),0.6); background: rgba(var(--papr),0.85); border-radius: 14px; padding: 5px 14px; font-size: 18px; max-width: 100%; }
+#dui .chip { min-height: 40px; border: 1.5px dashed rgba(var(--inkr),0.6); background: rgba(var(--papr),0.85); border-radius: 14px; padding: 5px 14px; font-size: 18px; max-width: 100%; }
 #dui .chip u { color: var(--acc); }
 #dui .goal { font-size: 15px; color: var(--ink2); margin-top: -4px; max-width: 320px; }
 #dui .icons { display: flex; gap: 22px; }
@@ -88,6 +88,7 @@ const DUI_CSS = `
 #dui .lvl { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 #dui .lvl button { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid rgba(var(--inkr),0.5); background: rgba(var(--papr),0.85); font-size: 22px; line-height: 1; padding: 0; }
 #dui .lvl span { min-width: 74px; text-align: center; color: var(--gold); }
+@media (max-width: 359px) { #dui .lvl { gap: 3px; } #dui .lvl .opt { min-width: 58px !important; padding: 0 4px; } #dui .lvl button { width: 36px; } #dui .row { gap: 8px; padding: 8px; } }
 #dui .page { position: absolute; display: flex; flex-direction: column; background: var(--pap); pointer-events: auto; }
 #dui .page header { display: flex; align-items: center; gap: 6px; padding: max(12px, env(safe-area-inset-top)) 14px 0 max(10px, env(safe-area-inset-left)); }
 #dui .page header b { font: 25px "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); font-weight: 400; }
@@ -506,7 +507,8 @@ function swUp(e) {
     setTimeout(() => { if (DUI.scr === 'mode' && UI.scr === 'pick') { goBack(); duiRender(true); } }, 170);
   } else el.style.transform = '';
 }
-function duiFocusables() { return [...DUI.el.querySelectorAll('button[data-a], [data-blob][data-a]')].filter(n => !n.disabled && n.offsetParent !== null && !n.closest('.shade')); }
+// with a sheet open, only what is on the sheet: the buttons behind it are covered
+function duiFocusables() { return [...(DUI.el.querySelector('.sheet') || DUI.el).querySelectorAll('button[data-a], [data-blob][data-a]')].filter(n => !n.disabled && n.offsetParent !== null && !n.closest('.shade')); }
 function duiFocusPaint() {
   for (const x of DUI.el.querySelectorAll('.f')) x.classList.remove('f');
   if (!DUI.kb) return;

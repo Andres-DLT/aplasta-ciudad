@@ -161,6 +161,8 @@ const TOUCH_CSS = `
 #tbar button { min-height: 40px; font-size: 11px; color: #e6e8ff; }
 #touch [hidden] { display: none !important; }
 @media (orientation: landscape) and (max-height: 520px) { #tbar { right: auto; left: max(10px, env(safe-area-inset-left)); flex-direction: column; } #tbar button { min-height: 36px; padding-left: 8px; padding-right: 8px; } }
+/* the narrowest phones, upright: a smaller stick, so it doesn't reach the buttons */
+@media (max-width: 359px) and (orientation: portrait) { #stick { width: 104px; height: 104px; left: 10px; } #knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; } #acts { right: 10px; } }
 @media (prefers-reduced-motion: reduce) { #touch button:active, #touch button.on { transform: none; } }
 /* a phone held sideways, the picture edge to edge: smaller buttons hugging the corners, so the monster stays in view */
 body.wide #stick { left: max(14px, var(--sl, 0px)); bottom: max(10px, var(--sb, 0px)); width: 112px; height: 112px; }
@@ -171,12 +173,12 @@ body.wide #acts [data-k=KeyJ] { right: 0; bottom: 38px; width: 68px; height: 68p
 body.wide #acts [data-k=Space] { right: 76px; bottom: 0; }
 body.wide #acts [data-k=KeyK] { right: 76px; bottom: 66px; font-size: 9px; }
 body.wide #acts [data-k=KeyL] { right: 4px; bottom: 114px; width: 54px; height: 54px; font-size: 10px; }
-/* pause and sound: small, under the score, inside the notch's edge */
-body.wide #tbar { left: auto; right: calc(var(--sr, 0px) + var(--u, 2px) * 3); top: calc(var(--stop, 0px) + var(--u, 2px) * 44); flex-direction: row; gap: 6px; }
+/* pause and sound: small, on the left under the health, far from the attacks (on the right a low screen put it over the beam) */
+body.wide #tbar { right: auto; left: calc(var(--sl, 0px) + var(--u, 2px) * 3); top: calc(var(--stop, 0px) + var(--u, 2px) * 40); flex-direction: row; gap: 6px; }
 body.wide #tbar button { min-height: 30px; padding: 0 9px; font-size: 10px; }
-body.wide.paint #touch button { background: rgba(246,239,224,0.74); }
-body.wide.paint #touch button.on, body.wide.paint #touch button:active { background: rgba(236,206,160,0.9); }
-body.wide.paint #stick { background: radial-gradient(circle, rgba(246,239,224,0.35) 0 55%, rgba(246,239,224,0.6) 56% 100%); }
+body.wide.paint #touch button { background: rgba(var(--papr),0.74); }
+body.wide.paint #touch button.on, body.wide.paint #touch button:active { background: var(--sel); }
+body.wide.paint #stick { background: radial-gradient(circle, rgba(var(--papr),0.35) 0 55%, rgba(var(--papr),0.6) 56% 100%); }
 /* an upright phone in play: a note to turn it, under the picture */
 #rot { position: absolute; left: 50%; top: calc(var(--sbot, 50vh) + 14px); transform: translateX(-50%); display: none; align-items: center; gap: 10px;
   padding: 8px 10px 8px 12px; border-radius: 12px; pointer-events: auto; background: rgba(26,12,40,0.85); color: #e6e8ff; border: 2px solid #05020a; font-size: 12px; letter-spacing: 0.02em; white-space: nowrap; }
@@ -186,7 +188,7 @@ body.tall #rot:not([hidden]) { display: flex; }
 #rot button { min-height: 32px; padding: 0 10px; font-size: 11px; }
 @keyframes rotp { 0%, 30% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { #rot i { animation: none; transform: rotate(-90deg); } }
-body.paint #rot { background: rgba(246,239,224,0.96); color: #33261c; border: 1.5px solid rgba(51,38,28,0.75); font: 17px/1 "Patrick Hand", "Comic Sans MS", cursive; }
+body.paint #rot { background: rgba(var(--papr),0.96); color: var(--ink); border: 1.5px solid rgba(var(--inkr),0.75); font: 17px/1 "Patrick Hand", "Comic Sans MS", cursive; }
 
 `;
 const TOUCH_HTML = `

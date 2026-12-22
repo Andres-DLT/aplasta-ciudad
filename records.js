@@ -209,8 +209,8 @@ function wrRender(focus) {
     if (!d) h += '<p class="note">' + (b.err ? wrErr('net') : t('Cargando…', 'Loading…')) + '</p>';
     else if (!d.top.length) h += '<p class="note">' + t('Nadie ha entrado a esta tabla todavía. ¡Sé el primero!', 'Nobody is on this table yet. Be the first!') + '</p>';
     else {
-      h += '<ol>' + d.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span class="r">' + r.r + '</span><span class="n">' + wrEsc(r.n) + '</span><span class="m">' +
-        wrEsc(MON[r.m] ? wrCap(tr(MON[r.m].tag)) : '') + (r.l ? ' · ' + t('N', 'L') + r.l : '') + '</span><span class="s">' + r.s + '</span></li>').join('') + '</ol>';
+      h += '<ol>' + d.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span class="r">' + wrEsc(r.r) + '</span><span class="n">' + wrEsc(r.n) + '</span><span class="m">' +
+        wrEsc(MON[r.m] ? wrCap(tr(MON[r.m].tag)) : '') + (r.l ? ' · ' + t('N', 'L') + wrEsc(r.l) : '') + '</span><span class="s">' + wrEsc(r.s) + '</span></li>').join('') + '</ol>';
       if (d.me && !d.top.some(r => r.me)) h += '<p class="mine">' + t('Tu puesto: ', 'Your place: ') + d.me.r + t(' de ', ' of ') + d.total + ' · ' + d.me.s + '</p>';
       else h += '<p class="sub">' + d.total + (d.total === 1 ? t(' jugador', ' player') : t(' jugadores', ' players')) + (WR.tab === 'daily' ? t(' hoy', ' today') : '') + '</p>';
     }

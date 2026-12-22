@@ -80,7 +80,6 @@
   body.paint #stick { background: radial-gradient(circle, rgba(var(--papr),0.55) 0 55%, rgba(var(--papr),0.8) 56% 100%); border: 1.5px solid rgba(var(--inkr),0.7); box-shadow: none; }
   body.paint #knob { background: var(--sel); border: 1.5px solid rgba(var(--inkr),0.8); box-shadow: inset 0 -3px 0 rgba(var(--inkr),0.25); }
   /* the fury and the beam fill around their own buttons; pause is one round button and the sound lives in the pause */
-  body.paint #spbtn, body.paint #raybtn { position: relative; }
   body.paint #spbtn::before, body.paint #raybtn::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
     background: conic-gradient(var(--acc) calc(var(--p, 0) * 360deg), rgba(var(--inkr),0.14) 0);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }

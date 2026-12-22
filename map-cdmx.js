@@ -275,7 +275,7 @@ cityWords('la Diana Cazadora', 'the Diana the Huntress'); cityWords('la Torre Ma
 cityWords('la Torre Reforma', 'Torre Reforma');
 THEMES.cdmx = {
   key: 'cdmx', name: 'CIUDAD DE MÉXICO', short: 'CDMX', label: ['Ciudad de México', 'Mexico City'], line: ['Reforma, de la Estela de Luz al Ángel', 'Reforma, from the Estela de Luz to the Angel'],
-  goalBlocks: 2600,   // the map has more than twice the old city's blocks: the goal counts the old city's size
+  goalBlocks: 2700,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: mxItems, paint: mxPaint, street: mxStreet, lamps: mxLamps, deco: mxDeco,
   itemK: { car: 0.5, tree: 0.85, bench: 0.6, light: 0.6, hydrant: 0.6, stop: 0.6, stat: 1, lamp: 0.55 },   // the street to the map's scale: cars of 11 m, trees of 17 m
   // fuel tanks at two filling stations, and the army coming in down Reforma and the side streets

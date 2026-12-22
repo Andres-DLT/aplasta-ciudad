@@ -118,13 +118,14 @@ function onBrokerState() { if (NET.on && NET.role === 'guest' && brokersUp() && 
 
 // ---- the room ---------------------------------------------------------------------------------------------------------
 function netOpen(role, code) {
-  if (NET.on) netClose();
+  clearTimeout(NET.closeT);   // the room just left closes now, not later on top of this one
+  if (NET.on || NET.brokers.length) netClose();
   Object.assign(NET, { on: true, role, code, id: netRand(10), peerId: '', link: '', me: role === 'host' ? 0 : 1, lock: false, other: '', g: 0, L: null,
     state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
   NET.seen.clear(); NET.seenQ.length = 0;
   if (!NET.prev) NET.prev = { mode, cityNum, nightStart, kinds: PL.kinds.slice(), monKind };
   NET.kind = monKind; NET.mode = NET.mode === 'vs' ? 'vs' : 'coop'; NET.city = cityNum; NET.night = nightStart;
-  const topic = 'aplasta-ciudad/v1/' + code;
+  const topic = 'aplasta-ciudad/v2/' + code;   // both phones run the same steps: a game from before the new fight (v1) would drift apart, so they don't meet
   NET.brokers = NET_BROKERS.map(u => mqttConn(u, topic, onBrokerMsg, onBrokerState));
   clearInterval(NET.pump); NET.pump = setInterval(netPump, 50);
 }
@@ -139,7 +140,7 @@ function netClose() {
 function netLeave(quiet) { // out of the room: tell the other, then the game as it was before
   if (!NET.on) return;
   try { netSend({ t: 'bye' }, 'ctl'); if (!dcOpen(NET.dcR)) viaBrokers({ t: 'bye', to: NET.peerId }); } catch (e) { /* gone */ }
-  setTimeout(netClose, 150);
+  clearTimeout(NET.closeT); NET.closeT = setTimeout(netClose, 150);
   NET.on = false; NET.lock = false;
   const p = NET.prev; NET.prev = null;
   if (p) { mode = p.mode; cityNum = p.cityNum; nightStart = p.nightStart; PL.kinds = p.kinds; monKind = p.monKind; }
@@ -366,7 +367,7 @@ function netKeys(i) { // players.js: player i's keys for this step, as the sets 
 }
 function netCam(i) { // the camera turns this player made with a finger or the mouse, sent with its keys
   const c = NET.L.cur[i];
-  if (c[2] || c[3]) { cam.yaw -= c[2] / 10000; cam.pitch = clamp(cam.pitch + c[3] / 10000, 0.12, 1.25); }
+  if (c[2] || c[3]) { M.camT = state.t + 1.5; cam.yaw -= c[2] / 10000; cam.pitch = clamp(cam.pitch + c[3] / 10000, 0.12, 1.25); }
 }
 function camNudge(dy, dp) { // index.html and pads.js: a drag turns the camera; online it goes out with the keys
   if (NET.lock) { NET.camAcc[0] += dy; NET.camAcc[1] += dp; return; }
@@ -561,6 +562,8 @@ function drawHudNet() {
   };
   bars(me, 3, 3, 104, true);
   bars(oth, RW - 3 - 86 - 6, 3, 86, false);
+  if (vs) { const a = vsTag(me.M), b = vsTag(oth.M); if (a) text5(g, a, 112, 6, COL.yellow); if (b) text5(g, b, RW - 5, 28, COL.yellow, { align: 'right' }); }
+  rivalArrow(g, me, oth, 0, RW);
   if (me.M.dead && !vs) text5(g, 'VUELVES EN ' + Math.max(0, Math.ceil(6 - me.M.deadT)), RW / 2, 100, PCOL[me.idx], { align: 'center', scale: 1 });
   if (oth.M.dead && !vs) text5(g, 'TU AMIGO VUELVE EN ' + Math.max(0, Math.ceil(6 - oth.M.deadT)), RW / 2, 112, PCOL[oth.idx], { align: 'center' });
   const hurt = me.M.hurtFx || 0;
@@ -579,6 +582,7 @@ function drawHudNet() {
     bar5(g, w - 40, 13, 80, 5, st.city / 100, '#e0e0ff', '#222');
     text5(g, String(st.score), w, RH - 24, COL.yellow, { align: 'center' });
   }
+  drawVsMsg(g);
   if (HX.banner) {
     const b = HX.banner, a = clamp(b.t / 0.4, 0, 1);
     g.globalAlpha = a; box5(g, 0, 60, RW, 16, veil(0.66)); text5(g, b.text, RW / 2, 65, b.color, { align: 'center' }); g.globalAlpha = 1;

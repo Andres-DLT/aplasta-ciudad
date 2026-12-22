@@ -60,7 +60,43 @@ function useMonster() { // the chosen monster's model stands in the world (the o
 function newMonster() {
   return { x: 0, z: MK().startZ, y: -18, yaw: Math.PI, vx: 0, vz: 0, hp: maxHp(), rage: PERK.rageFull ? 100 : tune.rageStart, act: null, actT: 0, arm: 0, hitDone: false, stompCd: 0,
     bufJ: 0, bufS: 0, breathing: false, aim: tune.breathPitch, phase: 0, speed: 0, hurtT: 0, dead: false, deadT: 0, px: 0, pz: 0, pyaw: Math.PI, splash: 0, empty: false, wasBreathing: false,
-    stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, riseAt: 0, slowT: 0, burnT: 0, hurtFx: 0, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1], ray: 0, rayReady: false, rayAsked: false };
+    stepIdx: 0, roarT: 0, roarCd: 0, blinkT: 3, riseAt: 0, slowT: 0, burnT: 0, hurtFx: 0, flinchT: 0, squashT: 0, rageFull: false, mouth: [0, 0, 0], fdir: [0, 0, 1], ray: 0, rayReady: false, rayAsked: false,
+    holdT: 0, camT: 0, quakeT: 0.5, cbN: 0, cbT: -9, stunT: 0, stunOk: 0, frzT: 0, chill: 0, muteT: 0, vsHitT: 0, vsThrowT: 0, vsRamT: 0 };   // the last ones: the fight (players.js)
+}
+
+// Where a monster comes up: in a city drawn from its real map the usual place can be inside a building, so it moves to the
+// nearest spot with room to walk. The two of a fight get an arena: a clear stretch with one at each end, face to face.
+function roomAt(x, z, r) { // how many of the eight ways out are clear for 14 units (none if the spot itself is not)
+  if (blockedAt(x, z, r)) return 0;
+  let n = 0;
+  for (let k = 0; k < 8; k++) { const dx = Math.sin(k * Math.PI / 4), dz = Math.cos(k * Math.PI / 4); let ok = true; for (let d = 2; d <= 14 && ok; d += 2) ok = !blockedAt(x + dx * d, z + dz * d, r); if (ok) n++; }
+  return n;
+}
+function toOpenSpot(m, r) {
+  const B = CITY.T && CITY.T.bounds; if (!B) return;   // the first city starts in the sea, always clear
+  const x0 = clamp(m.x, B[0], B[1]), z0 = clamp(m.z, B[2], B[3]);
+  for (let R = 0; R <= 60; R += 2) for (let k = 0; k < (R ? 16 : 1); k++) {
+    const x = x0 + Math.sin(k * Math.PI / 8) * R, z = z0 - Math.cos(k * Math.PI / 8) * R;
+    if (x < B[0] || x > B[1] || z < B[2] || z > B[3] || roomAt(x, z, r) < 2) continue;
+    m.x = x; m.z = z; return;
+  }
+}
+const ARENA = { key: '', a: null, b: null };
+function arenaSpots() {
+  const B = CITY.T && CITY.T.bounds; if (!B) return [[-17, 60], [17, 60]];
+  if (ARENA.key === CITY.theme) return [ARENA.a, ARENA.b];
+  let best = -1;
+  for (let x = B[0] + 18; x <= B[1] - 18; x += 4) for (let z = B[2] + 8; z <= B[3] - 4; z += 4) for (const [ux, uz] of [[1, 0], [0, 1], [0.7071, 0.7071], [0.7071, -0.7071]]) {
+    const ax = x - ux * 17, az = z - uz * 17, bx = x + ux * 17, bz = z + uz * 17;
+    if (az < B[2] || az > B[3] || bz < B[2] || bz > B[3]) continue;
+    let ok = true; for (let d = -17; d <= 17 && ok; d += 2) ok = !blockedAt(x + ux * d, z + uz * d, 3.4);
+    if (!ok) continue;
+    const v = roomAt(ax, az, 3.2) + roomAt(bx, bz, 3.2) + roomAt(x, z, 3.2) * 1.5 - Math.hypot(x, z) * 0.03;   // room to move, not too far from the middle
+    if (v > best) { best = v; ARENA.a = [ax, az]; ARENA.b = [bx, bz]; }
+  }
+  if (best < 0) { const m = { x: -17, z: 60 }, n = { x: 17, z: 60 }; toOpenSpot(m, 3.2); toOpenSpot(n, 3.2); ARENA.a = [m.x, m.z]; ARENA.b = [n.x, n.z]; }
+  ARENA.key = CITY.theme;
+  return [ARENA.a, ARENA.b];
 }
 
 // ---- sound: audio.js (every effect, the long sounds that follow the game, the levels)
@@ -101,7 +137,7 @@ function resetRun() {
   if (PL.n === 1) PL.list = [];
   useMonster();
   M = newMonster();
-  resetCity(); resetArmy(); resetLamps(); clearPuddles(); resetProps(); resetChallenge(); HX.beam = null;
+  resetCity(); toOpenSpot(M, MK().rad); resetArmy(); resetLamps(); clearPuddles(); resetProps(); resetChallenge(); HX.beam = null;
   HX.banner = null; HX.popups.length = 0; HX.combo.n = 0; HX.combo.t = 0; HX.hurtT = 0; HX.blackT = 0;
   HX.hpShow = maxHp(); HX.cityFlash = 0; HX.lastCity = 0; HX.multPop = 0; HX.lastMult = 1; HX.introB = 0; HX.trail.length = 0;
   vreset(seed);
@@ -130,7 +166,7 @@ function control(dt, ctl) {
   let wx = sy * iz - cy * ix, wz = cy * iz + sy * ix;
   const len = Math.hypot(wx, wz), busy = m.act !== null;
   const K = MK(), wet = m.z > 78.5;
-  const cap = tune.walkSpeed * K.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? 0.6 : 1) * amt * vsEffects(m, dt);
+  const cap = tune.walkSpeed * K.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? (K.own === 'propulsor' ? 1.5 : 0.6) : 1) * amt * vsEffects(m, dt);
   let tvx = 0, tvz = 0;
   if (len > 0) {
     wx /= len; wz /= len;
@@ -154,6 +190,7 @@ function control(dt, ctl) {
 }
 function startPunch() {
   M.act = 'punch'; M.actT = 0; M.hitDone = false; M.arm ^= 1; M.bufJ = 0;
+  vsFace(M, 15, 1.4, 1.0);   // players.js: a blow turns to the other monster when it is right there
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); sfx('swing');
 }
 function startStomp() {
@@ -294,13 +331,15 @@ function drawBeam() {
 // All of them aim up at a helicopter in front, and all of them spend fury.
 function breath(dt, ctl) {
   const m = M, K = MK(), sp = K.special;
-  const want = ctl && down.has('KeyK') && m.act === null && state.t > 0.5;
+  const want = ctl && down.has('KeyK') && m.act === null && state.t > 0.5 && !(m.muteT > 0);
   if (want && m.rage > 0.5) {
+    m.holdT += dt;
     if (!m.wasBreathing) { HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); }
     m.breathing = true; m.wasBreathing = true;
     m.rage = Math.max(0, m.rage - tune.breathCost * K.cost * dt);
     const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), range = tune.breathRange * K.range, half = tune.breathAngle * K.angle;
     const mx = m.x + fwx * K.mouthF, my = m.y + K.mouthY, mz = m.z + fwz * K.mouthF;
+    vsFace(m, range * 1.2, 0.9, 2.4 * dt);
     if (sp === 'charge') { chargeStep(m, dt); return; }   // the beetle's ram: no cone, it runs
     // aim: up at a helicopter in front of the monster, otherwise down at the roofs (the tentacles reach out level)
     let pitch = sp === 'drag' ? -0.2 : tune.breathPitch, best = 1e9, chase = false;
@@ -308,6 +347,7 @@ function breath(dt, ctl) {
       const dx = h.x - mx, dz = h.z - mz, hd = Math.hypot(dx, dz), a = Math.abs(angDiff(m.yaw, Math.atan2(dx, dz)));
       if ((a < 1.4 || hd < 6) && Math.hypot(hd, h.y - my) < range * 1.5 && hd < best) { best = hd; chase = true; pitch = clamp(Math.atan2(h.y - my, Math.max(hd, 0.5)), -0.3, 1.3); }
     }
+    const vp = vsPitch(m, mx, my, mz, range); if (vp !== null) { pitch = vp; chase = true; }
     m.aim += (pitch - m.aim) * Math.min(1, dt * (chase ? 12 : 5));
     const cp = Math.cos(m.aim), dx = cp * fwx, dy = Math.sin(m.aim), dz = cp * fwz;
     if (K.jet) modsJet(K, m, mx, my, mz, dx, dy, dz, range);   // mods.js: the parody characters' own look
@@ -322,7 +362,7 @@ function breath(dt, ctl) {
     if (sp === 'shock') { shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt); return; }
     if (sp === 'drag') { dragBlocks(m, dt, range, half); return; }
     // heat on the blocks in the cone: what it does depends on the special
-    const cosA = Math.cos(half), R2 = range * range;
+    const cosA = Math.cos(half), R2 = range * range, hot = heatOf(m);
     const cause = sp === 'fire' ? 'fire' : sp;
     G.curCause = cause;
     for (const bl of CITY.blocks) {
@@ -331,7 +371,7 @@ function breath(dt, ctl) {
       let inCone = false;
       if (d2 < R2 && d2 > 0.01) { const d = Math.sqrt(d2); inCone = (vx * dx + vy * dy + vz * dz) / d >= cosA - 0.08; }
       if (inCone) {
-        bl.heat += dt;
+        bl.heat += dt * hot;
         if (sp === 'steam') { // boiling steam: nothing catches fire, but glass bursts, wood falls apart and brick cracks
           if (bl.heat > (bl.mat === 3 ? 0.35 : bl.mat === 1 ? 0.6 : 1.5)) killBlock(bl, cause, fwx, fwz, 6, 0);
           else if (rng() < 0.02) darken(bl, 0.97);
@@ -356,6 +396,8 @@ function breath(dt, ctl) {
   } else {
     if (want && !m.empty) { sfx('empty'); showBanner('SIN FURIA: GOLPEA Y PISA PARA RECARGAR', 1.6, '#ff8a3a'); }
     m.empty = want;
+    if (ctl && m.charging && m.holdT > 0.5 && K.own === 'home') homeSwing(m);   // abilities.js: the run ends in a swing
+    m.holdT = 0;
     m.breathing = false; m.wasBreathing = false; m.charging = false;
     for (const bl of CITY.blocks) if (bl.heat > 0) bl.heat = Math.max(0, bl.heat - dt * 0.8);
     m.aim += ((sp === 'drag' ? -0.2 : tune.breathPitch) - m.aim) * Math.min(1, dt * 5);
@@ -401,7 +443,7 @@ function onBuildingDown(b) {
   if (mine) {
     const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total);
     M.hp = Math.min(maxHp(), M.hp + heal * maxHp() / 100);
-    const bonus = Math.round(tune.buildingBonus * b.total * comboMult());
+    const bonus = Math.round(tune.buildingBonus * b.total * comboMult() * blockWorth());
     state.score += bonus;
     addPopup(b.cx, b.ny * BS + 2, b.cz, bonus, comboMult(), '+VIDA');
     logEvent({ kind: 'loop', step: 'reward' });
@@ -435,7 +477,7 @@ function scoring(dt) {
   if (G.accKilled > 0 || G.accEnemies > 0) {
     if (G.accBlocks > 0) {
       HX.combo.n += G.accBlocks; HX.combo.t = tune.comboWindow;
-      const mult = comboMult(), pts = Math.round(G.accPts * mult);
+      const mult = comboMult(), pts = Math.round(G.accPts * mult * blockWorth());
       state.score += pts;
       addPopup(G.accX / G.accKilled, G.accY / G.accKilled + 2, G.accZ / G.accKilled, pts, mult);
       M.rage = Math.min(100, M.rage + G.accRage * tune.rageGain * PERK.rage);
@@ -495,6 +537,7 @@ function updateCamera(dt) {
   const ay = (down.has('ArrowLeft') ? 1 : 0) - (down.has('ArrowRight') ? 1 : 0), ap = (down.has('ArrowDown') ? 1 : 0) - (down.has('ArrowUp') ? 1 : 0);
   cam.yaw += ay * 2.2 * dt; cam.pitch = clamp(cam.pitch + ap * 1.1 * dt, 0.12, 1.25);
   if (state.ending) { cam.yaw += dt * 0.45; cam.pitch += (0.42 - cam.pitch) * Math.min(1, dt); } // the end: a slow turn round the monster
+  else if (vsCam(dt, ay)) { /* players.js: over the shoulder, on the other monster */ }
   else if ((PL.n > 1 || TV.on) && !ay && M.speed > 2 && !M.dead) cam.yaw += angDiff(cam.yaw, M.yaw) * Math.min(1, dt * 1.6);   // two players, or a phone as the controller: the camera follows behind the monster
   const k = 1 - Math.exp(-8 * dt);
   // aim a little ahead of the monster, so it sits low in the picture and does not hide what it hits
@@ -574,7 +617,7 @@ function playerPre() {
 function playerFrozen(dt) { M.bufJ -= dt * 0.5; M.bufS -= dt * 0.5; updateCamera(dt); }
 function playerStep(dt) {
   const m = M, st = state;
-  const ctl = !m.dead && !st.ending;
+  const ctl = !m.dead && !st.ending && !(m.stunT > 0);
   m.bufJ -= dt; m.bufS -= dt; m.stompCd -= dt; m.hurtT = Math.max(0, m.hurtT - dt);
   m.roarT = Math.max(0, m.roarT - dt); m.roarCd -= dt; m.flinchT = Math.max(0, m.flinchT - dt); m.squashT = Math.max(0, m.squashT - dt);
   m.stepT = Math.max(0, (m.stepT || 0) - dt); m.hitT = Math.max(0, (m.hitT || 0) - dt);
@@ -748,7 +791,8 @@ function poseMonster() {
   // hurt: the skin goes white
   const f = m.hurtT > 0 ? Math.min(1, m.hurtT * 4) : 0;
   const sk = R.skin.rgb;
-  R.skin.mat.uniforms.uBase.value.set(lerp(sk[0], 1, f), lerp(sk[1], 0.45, f), lerp(sk[2], 0.4, f));
+  if (m.frzT > 0) R.skin.mat.uniforms.uBase.value.set(lerp(sk[0], 0.65, 0.7), lerp(sk[1], 0.9, 0.7), lerp(sk[2], 1.15, 0.7));   // frozen solid (VS)
+  else R.skin.mat.uniforms.uBase.value.set(lerp(sk[0], 1, f), lerp(sk[1], 0.45, f), lerp(sk[2], 0.4, f));
 }
 function placeCamera() {
   const a = ALPHA;

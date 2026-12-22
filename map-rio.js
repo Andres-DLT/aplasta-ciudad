@@ -174,7 +174,7 @@ cityWords('Río de Janeiro', 'Rio de Janeiro'); cityWords('el Copacabana Palace'
 cityWords('el anexo del Copacabana Palace', 'the annex of the Copacabana Palace');
 THEMES.rio = {
   key: 'rio', name: 'RÍO DE JANEIRO', short: 'RÍO', label: ['Río de Janeiro', 'Rio de Janeiro'], line: ['Copacabana, la playa y el morro', 'Copacabana, the beach and the hill'],
-  goalBlocks: 2600,
+  goalBlocks: 3000,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: rjItems, paint: rjPaint, street: rjStreet, lamps: rjLamps, deco: rjDeco,
   itemK: { car: 0.45, tree: 0.75, bench: 0.55, light: 0.55, hydrant: 0.55, stop: 0.6, stat: 0.9, lamp: 0.5 },
   fuel: [[515, 200], [515, 220], [545, 200], [545, 220]].map(p => [RJ.x(p[0]), RJ.z(p[1])]),

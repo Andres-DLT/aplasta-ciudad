@@ -456,7 +456,7 @@ cityWords('la Torre Bank of America', 'the Bank of America Tower'); cityWords('e
 cityWords('la estatua de William Cullen Bryant', 'the statue of William Cullen Bryant');
 THEMES.nyc = {
   key: 'nyc', name: 'NUEVA YORK', short: 'NY', label: ['Nueva York', 'New York'], line: ['Midtown, del Empire State al Chrysler', 'Midtown, from the Empire State to the Chrysler'],
-  goalBlocks: 2600,
+  goalBlocks: 4100,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: nyItems, paint: nyPaint, street: nyStreet, lamps: nyLamps, deco: nyDeco,
   itemK: { car: 0.45, tree: 0.75, bench: 0.55, light: 0.55, hydrant: 0.55, stop: 0.6, stat: 0.9, lamp: 0.5 },
   // fuel tanks in a garage on West 36th Street, and the army coming down the avenues and along 42nd and 34th Street

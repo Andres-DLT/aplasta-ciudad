@@ -394,6 +394,7 @@ function flameArmy(mx, my, mz, dx, dy, dz, range, half, dt) {
   for (const t of ARMY.tanks.slice()) if (test(t.x, 1.8, t.z, 3)) hurtTank(t, tune.breathTankDamage * dt, 'fire');
   for (const h of ARMY.helis.slice()) if (test(h.x, h.y, h.z, 4.5)) hurtHeli(h, tune.breathHeliDamage * dt);
   for (const f of CITY.fuel) if (f.alive && test(f.x, 2.3, f.z, 2)) { f.heat += dt; if (f.heat > 0.55) startFuelBoom(f, 0.05); }
+  if (MK().own === 'tramite') jamTroops(test);
   bossInCone(test, dt);
   streetCone(test, dt);
   vsCone(M, test, dt);

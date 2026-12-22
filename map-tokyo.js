@@ -245,7 +245,7 @@ cityWords('Tokio', 'Tokyo'); cityWords('el Shibuya Scramble Square', 'Shibuya Sc
 cityWords('el 109', 'the 109'); cityWords('la Cerulean Tower', 'the Cerulean Tower'); cityWords('a Hachikō', 'Hachikō'); cityWords('la Moyai', 'the Moyai statue');
 THEMES.tokyo = {
   key: 'tokyo', name: 'TOKIO', short: 'TOKIO', label: ['Tokio', 'Tokyo'], line: ['Shibuya, el cruce y la estación', 'Shibuya, the crossing and the station'],
-  goalBlocks: 2600,
+  goalBlocks: 4300,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: tkItems, paint: tkPaint, street: tkStreet, lamps: tkLamps, deco: tkDeco,
   itemK: { car: 0.45, tree: 0.75, bench: 0.55, light: 0.55, hydrant: 0.55, stop: 0.6, stat: 0.9, lamp: 0.5 },
   fuel: [[-430, -300], [-430, -320], [-410, -300], [-410, -320]].map(p => [TK.x(p[0]), TK.z(p[1])]),
