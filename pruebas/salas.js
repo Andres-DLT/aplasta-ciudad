@@ -44,7 +44,7 @@ async function jugar(r, m, ka, kb, seg) {
     return none(bad);
   });
   await req('SAL-5', 'La tabla mundial y el conteo contestan en el servidor de verdad', async () => {
-    const p = await navegador(''), r = await p.evaluate(async () => { const o = {}; for (const [f, b] of [['ac_board', { p_mode: 'time', p_monster: null, p_day: 0, p_token: null }], ['ac_count', { p_events: { prueba: 1 } }]]) { const x = await fetch(SERVER.url + '/rest/v1/rpc/' + f, { method: 'POST', headers: { apikey: SERVER.key, 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); o[f] = x.status + ' ' + (await x.text()).slice(0, 90); } return o; }); await p.shut(); console.log('        ' + JSON.stringify(r)); return /^200 .*"ok"\s*:\s*true/.test(r.ac_board) && /^200 .*"ok"\s*:\s*true/.test(r.ac_count) || JSON.stringify(r);
+    const p = await navegador(''), r = await p.evaluate(async () => { const o = {}; for (const [f, b] of [['ac_board', { p_mode: 'time2', p_monster: null, p_day: 0, p_token: null }], ['ac_count', { p_events: { prueba: 1 } }]]) { const x = await fetch(SERVER.url + '/rest/v1/rpc/' + f, { method: 'POST', headers: { apikey: SERVER.key, 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); o[f] = x.status + ' ' + (await x.text()).slice(0, 90); } return o; }); await p.shut(); console.log('        ' + JSON.stringify(r)); return /^200 .*"ok"\s*:\s*true/.test(r.ac_board) && /^200 .*"ok"\s*:\s*true/.test(r.ac_count) || JSON.stringify(r);
   });
   await fin();
 })().catch(e => { console.error(e); process.exit(2); });

@@ -243,7 +243,7 @@ function knock(it, dx, dz, how) {
     sfxAt('collapse', 0.9, it.x, it.z); G.shake = Math.max(G.shake, 0.7);
     if (it.name) showBanner('¡DERRIBASTE ' + it.name.toUpperCase() + '!', 3.0, '#ffd34a');
     if (it.name && how !== 'army' && typeof postalDown === 'function') postalDown(it.name);   // postales.js: its postcard
-    if (how !== 'army') { state.score += it.pts || 1500; addPopup(it.x, (it.y || 0) + 4, it.z, it.pts || 1500, 1); }
+    if (how !== 'army') { furyGain(FURY_NEED); state.score += it.pts || 1500; addPopup(it.x, (it.y || 0) + 4, it.z, it.pts || 1500, 1); }
     writeItem(it); return;
   } else if (it.kind === 'tree' || it.kind === 'light') {
     it.st = 'falling'; it.t = 0; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0;
