@@ -5,7 +5,7 @@ name: App
 on:
   workflow_dispatch:
     inputs:   # by hand, on any branch: one part alone, one check alone, and which Mac
-      solo: { description: 'salas, android, iphone, o vacío para todo', default: '' }
+      solo: { description: 'salas, android, iphone, sonda (el servidor del juego), o vacío para todo', default: '' }
       req: { description: 'un requisito, como APP-9 (se repite 3 veces)', default: '' }
       mac: { description: 'xcode-27 o macos-26', default: 'xcode-27' }
   push:
@@ -16,6 +16,15 @@ concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }   # a 
 env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:
+  sonda:   # by hand only: how the game's server passes messages, second by second
+    if: ${{ inputs.solo == 'sonda' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: cd pruebas && npm install --no-save --no-audit --no-fund --loglevel=error ws@8.18.0 > /dev/null && node sonda.js 170
   salas:   # the rooms, through the real servers
     if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]')) && (!inputs.solo || inputs.solo == 'salas') }}
     runs-on: ubuntu-24.04
