@@ -45,7 +45,7 @@ function motoresTick(on) { // audio.js ambience, every step (three times slower 
   if (!MO.crowd && VO.b.crowd && VO.b.calm) MO.crowd = ['crowd', 'calm'].map(k => { const ac = audio.ac, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = VO.b[k][0]; s.loop = true; g.gain.value = 0; s.connect(g).connect(audio.out); s.start(); return g; });
   if (MO.crowd) {
     const many = Math.min(1, GE.near / 26), calm = GE.on && !muted && (scene === 'title' || busy && state.t < 60) ? Math.max(0, 1 - many * 4) : 0;
-    MO.crowd[0].gain.setTargetAtTime(busy ? (0.15 + 0.13 * Math.exp(-state.t / 25)) * Math.pow(many, 0.9) : 0, t, 0.35);   // loudest at first: nobody wants four minutes of screams
-    MO.crowd[1].gain.setTargetAtTime((scene === 'title' ? 0.09 : 0.13) * calm, t, 0.7);
+    MO.crowd[0].gain.setTargetAtTime(busy ? (0.1 + 0.08 * Math.exp(-state.t / 25)) * Math.pow(many, 0.9) : 0, t, 0.35);   // loudest at first: nobody wants four minutes of screams
+    MO.crowd[1].gain.setTargetAtTime((scene === 'title' ? 0.12 : 0.16) * calm, t, 0.7);
   }
 }

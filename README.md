@@ -171,7 +171,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `mods.js` | los mods: seis personajes de parodia que se activan en Ajustes, con su figura y su especial |
 | `pruebas/` | la especificación del juego como pruebas automáticas (`cd pruebas && npm install && npx playwright install chromium && npm test`) |
 | `audio.js` | todo el sonido: efectos, voces de los monstruos, ambiente, eco, volumen de música y efectos |
-| `voces.js` | las voces: gritos, la multitud, las órdenes de los soldados y los ladridos, hechas con fórmulas |
+| `voces.js` | los gritos, la multitud, la calle en calma, el silbato del oficial y los ladridos, hechos con fórmulas |
 | `ruidos.js` | los ruidos de las cosas: disparos, cohetes, coches, claxon, vidrio, concreto, explosiones y motores |
 | `motores.js` | los motores y sirenas que siguen a los helicópteros, tanques y coches que tienes cerca |
 | `music.js` | música chiptune |

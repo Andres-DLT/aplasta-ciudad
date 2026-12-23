@@ -5,6 +5,7 @@
 //
 //   each sound -> its own distance gain, muffle filter and stereo pan -> EFFECTS bus --+
 //                                         \-> a send to the city's echo (reverb) ------+-> master -> limiter -> speakers
+//   the menus, the combo, missions and prizes -> their own way in, at the EFFECTS level, over the crashes ----+
 //   music.js -> MUSIC bus -> a duck that dips under big hits ----------------------------+
 //
 // The player sets the music and the effects apart (AJUSTES and the pause), and M turns all of it off; the three are
@@ -20,6 +21,7 @@ const SND = {
   last: {}, recent: [],        // when each sound last played, and how many started lately (a cap so nothing piles up)
   pos: null,                   // a place in the city for the sound being built (sfxAt)
 };
+const FX_K = 0.72;   // the effects at full, against the music and the prizes
 let audio = null, muted = false;
 (function loadSound() {
   if (new URLSearchParams(location.search).get('manual') === '1') return; // tests start from the defaults
@@ -46,15 +48,17 @@ function startAudio() {
     let last = out;
     try { // a gentle limiter, so a dozen explosions at once get louder without cracking
       const lim = ac.createDynamicsCompressor();
-      lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 5; lim.attack.value = 0.004; lim.release.value = 0.22;
-      out.connect(lim); last = lim;
+      lim.threshold.value = -13; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.002; lim.release.value = 0.22;
+      const low = ac.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 34; low.Q.value = 0.6;   // under this no speaker plays anything, and it only pushed the limiter
+      out.connect(low); low.connect(lim); last = lim;
     } catch (e) { /* plain output */ }
     last.connect(ac.destination); audio.final = last;   // (tests may record from here)
-    const fxBus = ac.createGain(); fxBus.gain.value = SND.sfx; fxBus.connect(out);
+    const fxBus = ac.createGain(); fxBus.gain.value = SND.sfx * FX_K; fxBus.connect(out);
     const music = ac.createGain(); music.gain.value = SND.music;
     let duck = null;
     try { duck = ac.createGain(); music.connect(duck); duck.connect(out); } catch (e) { music.connect(out); duck = null; }
-    audio.out = fxBus; audio.music = music; audio.duck = duck;
+    const ui = ac.createGain(); ui.gain.value = SND.sfx; ui.connect(out);
+    audio.out = fxBus; audio.ui = ui; audio.music = music; audio.duck = duck;
     try { // the city's echo: a short stereo tail made of decaying noise
       const conv = ac.createConvolver(), len = Math.floor(ac.sampleRate * 2.2), ir = ac.createBuffer(2, len, ac.sampleRate);
       for (let c = 0; c < 2; c++) {
@@ -87,7 +91,7 @@ function applyLevels() {
   const t = audio.ac.currentTime;
   try {
     audio.master.gain.setTargetAtTime(muted ? 0 : tune.volume, t, 0.02);
-    audio.out.gain.setTargetAtTime(SND.sfx, t, 0.03);
+    audio.out.gain.setTargetAtTime(SND.sfx * FX_K, t, 0.03); audio.ui.gain.setTargetAtTime(SND.sfx, t, 0.03);
     audio.music.gain.setTargetAtTime(SND.music, t, 0.03);
   } catch (e) { audio.master.gain.value = muted ? 0 : tune.volume; }
 }
@@ -196,7 +200,10 @@ function sndNoise(dur, vol, at, o) {
   node.connect(g).connect(o.dirt ? sndShaper() : sndOut());
   src.start(t, Math.random() * 0.9); src.stop(t + dur + 0.05);
 }
-function sndThump(f0, f1, dur, vol, at) { sndOsc('sine', f0, f1, dur, vol, at, { glide: dur * 0.6 }); }
+function sndThump(f0, f1, dur, vol, at) { // the weight of a hit; a phone's speaker can't play it, so a little of it goes higher up
+  sndOsc('sine', f0, f1, dur, vol, at, { glide: dur * 0.6 });
+  if (vol > 0.4) sndOsc('triangle', f0 * 3, Math.max(90, f1 * 3), dur * 0.45, vol * 0.2, at, { glide: dur * 0.35, lp: 900 });
+}
 function tone(freq, dur, type = 'square', vol = 0.3) { if (!audio || muted) return; try { sndOsc(type, freq, freq, dur, vol, 0); } catch (e) { /* ignore */ } }
 const sndRnd = (a, b) => a + Math.random() * (b - a);
 // a metal ring: a few partials that don't line up, each fading at its own pace
@@ -308,10 +315,12 @@ function loseSound() { // four notes down, the last one wavers and fades
 // ---- where a sound is: pan, distance and the echo ----------------------------------------------------------------------
 // how much of each sound goes to the city's echo (big ones carry)
 const VERB = { boom: 0.6, collapse: 0.55, roar: 0.5, stomp: 0.45, siren: 0.7, jet: 0.5, laser: 0.5, ray: 0.55, shell: 0.45, shot: 0.3,
-  cry_hi: 0.35, cry_lo: 0.35, order: 0.4, ouch: 0.25, bark: 0.3, skid: 0.25, whistle: 0.2, wings: 0.15, clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
+  cry_hi: 0.5, cry_lo: 0.5, order: 0.5, ouch: 0.1, bark: 0.3, skid: 0.25, whistle: 0.2, wings: 0.15, clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
 // the least time between two of the same sound, so a burst of hits doesn't pile into noise
-const GAP = { cry_hi: 0.12, cry_lo: 0.12, order: 1.6, radio: 6, ouch: 0.14, bark: 0.3, skid: 0.35, whistle: 0.25, whiz: 0.1, wings: 0.4, tree: 0.05, shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
-const GLOBAL = new Set(['mision', 'premio', 'apagon', 'combo', 'comboDown', 'titan', 'titanOut', 'fury', 'beep', 'siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet']); // heard the same everywhere
+const GAP = { cry_hi: 0.8, cry_lo: 0.8, order: 5, empty: 0.4, radio: 6, ouch: 0.14, bark: 0.3, skid: 0.35, whistle: 0.25, whiz: 0.1, wings: 0.4, tree: 0.05, shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
+// what the player must hear over any crash, and how much louder than it is made
+const CLEAR = { combo: 5, comboDown: 2.5, mision: 3.2, premio: 2.4, ready: 3.6, beep: 3.5, win: 1.3, ui_move: 2.4, ui_change: 2.4, ui_ok: 2.4, ui_open: 2.4, ui_back: 2.4 };
+const GLOBAL = new Set(['ready','mision', 'premio', 'apagon', 'combo', 'comboDown', 'titan', 'titanOut', 'fury', 'beep', 'siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet']); // heard the same everywhere
 function placeOf(name) { // { gain, pan, lp } for the sound being built
   const out = { gain: 1, pan: 0, lp: 0 };
   if (GLOBAL.has(name) || typeof M === 'undefined' || !M) return out;
@@ -354,15 +363,14 @@ function sfxBuilt(name, v) {
     case 'collapse': if (!rzPlay(name, v, 0, { rate: 1.38 - 0.42 * v })) return false; duckMusic(0.35 + 0.25 * v, 1.0); return true;
     case 'car': if (!rzPlay(name, v)) return false; if (Math.random() < 0.3) rzPlay('alarm', v, 0.35); return true;   // now and then its alarm goes off
     case 'missile': if (!voPick('rocket')) return false; for (let i = 0; i < 6; i++) rzPlay('rocket', 0.55 * v, i * 0.09); return true;
-    case 'siren': return rzPlay('sirena', 0.62 * v, 0, { rate: 0.6, fade: 0.8 });   // the alert goes up: an air raid siren over the city
+    case 'siren': return rzPlay('sirena', 0.4 * v, 0, { rate: 0.6, fade: 0.8 });   // the alert goes up: an air raid siren over the city
     // people, soldiers and dogs
-    case 'cry_hi': case 'cry_lo': rzPlay(name, 0.36 * v); return true;
-    case 'ouch': rzPlay('cry_lo', 0.34 * v, 0, { rate: 1.32, fade: 0.2, most: 0.34 }); return true;
-    case 'order': rzPlay(name, 0.62 * v, 0, { bp: 1500, q: 0.55 }); return true;
-    case 'bark': rzPlay(name, 0.5 * v); return true;
-    case 'radio': // a soldier's radio: a click, an order through its tiny speaker, a click
-      if (!voPick('order')) return true;
-      sndNoise(0.06, 0.16 * v, 0, { type: 'bandpass', f0: 2300, q: 1.4 }); rzPlay('order', 0.5 * v, 0.07, { bp: 1750, q: 1.7, dirt: true }); rzPlay('order', 0.42 * v, 0.72, { bp: 1750, q: 1.7, dirt: true, rate: 0.93 }); sndNoise(0.14, 0.13 * v, 1.32, { type: 'bandpass', f0: 2600, q: 1.1 });
+    case 'cry_hi': case 'cry_lo': rzPlay(name, 0.2 * v); return true;
+    case 'ouch': sndOsc('sine', sndRnd(480, 600), 170, 0.1, 0.2 * v, 0, { atk: 0.002 }); sndNoise(0.05, 0.1 * v, 0, { type: 'bandpass', f0: 1100, q: 1.2 }); return true;   // a soldier under the foot: a small pop, as in a cartoon
+    case 'order': rzPlay('silbato', 0.2 * v); return true;   // the officer calls them with his whistle
+    case 'bark': rzPlay(name, 0.42 * v); return true;
+    case 'radio': // a soldier's radio: static, two tones, static
+      sndNoise(0.07, 0.2 * v, 0, { type: 'bandpass', f0: 2300, q: 1.4 }); sndNoise(0.5, 0.05 * v, 0.06, { type: 'bandpass', f0: 1800, q: 1 }); sndOsc('square', 880, 880, 0.09, 0.05 * v, 0.14, { bp: 1500 }); sndOsc('square', 1175, 1175, 0.13, 0.05 * v, 0.26, { bp: 1500 }); sndNoise(0.12, 0.16 * v, 0.5, { type: 'bandpass', f0: 2600, q: 1.1 });
       return true;
     default: return false;
   }
@@ -380,11 +388,11 @@ function sfx(name, v) {
   let chain = null;
   try { // this sound's own strip: distance, muffle, pan, and a send to the echo
     const P = placeOf(name);
-    chain = ac.createGain(); chain.gain.value = P.gain;
+    chain = ac.createGain(); chain.gain.value = P.gain * (CLEAR[name] || 1);
     let node = chain;
     if (P.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; node.connect(f); node = f; }
     if (ac.createStereoPanner && P.pan) { const p = ac.createStereoPanner(); p.pan.value = P.pan; node.connect(p); node = p; }
-    node.connect(audio.out);
+    node.connect(CLEAR[name] ? audio.ui : audio.out);
     if (audio.verb && VERB[name]) { const s = ac.createGain(); s.gain.value = VERB[name] * (P.lp ? 1.4 : 1); node.connect(s).connect(audio.verb); }
     SND.dest = chain; _sndShape = null;   // grit made in this call goes through this strip too
     // a moment later every node of this sound has stopped: let them go
@@ -393,7 +401,7 @@ function sfx(name, v) {
   try {
     if (!sfxBuilt(name, v)) switch (name) {
       // the monster
-      case 'swing': sndNoise(0.22, 0.3 * v, 0, { type: 'bandpass', f0: 350, f1: 1600, glide: 0.12, q: 1.6, atk: 0.06 }); sndNoise(0.18, 0.12 * v, 0.08, { type: 'bandpass', f0: 1600, f1: 500, q: 1.6 }); break;
+      case 'swing': sndNoise(0.22, 0.75 * v, 0, { type: 'bandpass', f0: 350, f1: 1600, glide: 0.12, q: 1.6, atk: 0.06 }); sndNoise(0.18, 0.3 * v, 0.08, { type: 'bandpass', f0: 1600, f1: 500, q: 1.6 }); break;
       case 'punchHit':
         sndNoise(0.03, 0.7 * v, 0, { type: 'highpass', f0: 1800 });                         // the crack of the hit
         sndThump(150, 45, 0.3, 0.7 * v); sndThump(70, 30, 0.45, 0.55 * v);

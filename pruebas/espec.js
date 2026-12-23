@@ -418,6 +418,13 @@ async function main() {
     await wait(1500); bad.push(...p.errs); if (!listo) bad.unshift('no terminan de armarse'); await p.shut(); return none(bad);
   });
 
+  await req('VIV-5', 'En el menú no hay voces, los gritos quedan debajo de los golpes y los premios se oyen sobre el ruido', async () => {
+    const p = await open('mode=time&lang=es&render=cheap'); await slow(p); await p.mouse.click(5, 5); await p.waitForFunction(() => VO.todo && !VO.todo.length && MO.crowd, null, { timeout: 60000 }); await wait(1500);
+    const bad = await p.evaluate(async () => { const out = []; if (VO.b.order) out.push('hay órdenes habladas'); if (MO.crowd[0].gain.value > 0.001) out.push('en el menú se oye la multitud'); if (/voThroat|voSing/.test(String(voCrowd).split('} else {')[0])) out.push('la calle en calma lleva voces');
+      const viejo = audio, db = {}; for (const n of ['punchHit', 'cry_hi', 'cry_lo', 'combo', 'premio', 'mision', 'ready', 'ui_ok']) { audio = null; window.GAME_AUDIO = new OfflineAudioContext(2, 88200, 44100); SND.last = {}; SND.recent = []; startAudio(); sfx(n, 1); const d = (await audio.ac.startRendering()).getChannelData(0); let best = 0; for (let i = 0; i + 17640 < d.length; i += 4410) { let e = 0; for (let j = i; j < i + 17640; j++) e += d[j] * d[j]; best = Math.max(best, e / 17640); } db[n] = Math.round(10 * Math.log10(best + 1e-9)); } audio = viejo; window.GAME_AUDIO = null;
+      for (const n of ['cry_hi', 'cry_lo']) if (db[n] > db.punchHit - 3) out.push(n + ' suena a ' + db[n] + ' dB y el golpe a ' + db.punchHit); for (const n of ['combo', 'premio', 'mision', 'ready']) if (db[n] < -33) out.push(n + ' casi no se oye: ' + db[n]); if (db.ui_ok < -42) out.push('los botones casi no se oyen: ' + db.ui_ok); if (SND.errors) out.push(SND.lastError); return out; }); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+
   // ---- MED: lo que se cuenta
   await req('MED-1', 'El conteo solo manda nombres de cosas y cantidades, y se apaga en Privacidad', async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'es-MX' }), sale = [], bad = []; await ctx.addInitScript(() => { if (!localStorage.getItem('ya')) { localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-mundial', JSON.stringify({ nick: 'KAIJU', token: 'secreto9', pend: [] })); } });

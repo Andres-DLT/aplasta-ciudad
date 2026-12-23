@@ -1,6 +1,6 @@
 'use strict';
-// Voices, made here like every other sound (nothing is loaded): the shouts of the people, the crowd running, the murmur of
-// a street at peace, the soldiers' orders, a dog. Each one is worked out once, on a thread of its own when the sound starts, as
+// Voices, made here like every other sound (nothing is loaded): the shouts of the people, the crowd running, a street at
+// peace, an officer's whistle, a dog. Each voice is worked out once, on a thread of its own when the sound starts, as
 // a throat does it: a buzz at the voice's pitch, some breath, and the four resonances of the mouth that make an A, an E or an
 // O; a scream is also rough, its loudness trembling some 70 times a second. Then audio.js plays them like recordings.
 
@@ -47,40 +47,44 @@ function voSing(seg, o) {
 const voBuf = (sr, ch) => { const b = audio.ac.createBuffer(ch.length, ch[0].length, sr); ch.forEach((c, i) => b.getChannelData(i).set(c)); return b; };
 
 // ---- what each one says ---------------------------------------------------------------------------------------------------
-function voCry(low) { // a scream: up at once, held, and down as the air runs out
-  const p = low ? voIn(270, 360) : voIn(560, 820), v = voR(), top = p * voIn(1.25, 1.5), long = voIn(0.35, 0.8);
-  if (v < 0.55) return voSing([{ s: 0.09, v: 'a', f: p * 0.8, g: top, n: 0.25 }, { s: long, v: 'a', f: top, g: top * voIn(0.88, 1.02), n: 0.16 }, { s: 0.22, v: 'a', w: 'e', f: top * 0.95, g: p * 0.7, a: 0.6, n: 0.3 }], { low, rough: 0.5, vib: 0.02, push: 1.7, open: 1.5, atk: 0.02, air: 0.22 });
-  if (v < 0.8) return voSing([{ s: 0.07, v: 'u', w: 'o', f: p * 0.8, g: p, a: 0.5 }, { s: long, v: 'o', f: p * 1.15, g: p * 1.05, n: 0.12 }, { s: 0.2, v: 'o', f: p, g: p * 0.62, a: 0.6, n: 0.25 }], { low, rough: 0.35, vib: 0.015, push: 1.5, open: 1.3, air: 0.14 });   // "¡nooo!"
-  return voSing([{ s: 0.05, v: 'a', f: p, g: top, n: 0.3 }, { s: 0.12, v: 'a', f: top, g: p, n: 0.2 }, { s: 0.05, v: 'a', f: p, a: 0.05 }, { s: 0.05, v: 'a', f: p, g: top * 1.06, n: 0.3 }, { s: long * 0.7, v: 'a', w: 'e', f: top * 1.06, g: p * 0.8, n: 0.2 }], { low, rough: 0.45, push: 1.6, open: 1.5, atk: 0.012, air: 0.22 });
+// A shout is never one throat alone: made by a machine, that sounds like a machine. Three or four together, each at its own
+// pitch and a moment apart, a few metres off with the street around them, sound like people on a roller coaster
+function voThroat(low) {
+  const p = low ? voIn(205, 275) : voIn(400, 540), top = p * voIn(1.2, 1.4), long = voIn(0.3, 0.65), o = { low, rough: voIn(0.04, 0.12), vib: voIn(0.012, 0.028), jit: 0.035, push: 0.9, open: 1.5, atk: 0.05, rel: 0.2, air: 0.12, mouth: voIn(0.93, 1.08) };
+  return voSing([{ s: 0.1, v: 'a', f: p * 0.85, g: top, n: 0.2, a: 0.7 }, { s: long, v: 'a', w: voR() < 0.7 ? 'a' : 'o', f: top, g: top * voIn(0.9, 1), n: 0.12 }, { s: 0.28, v: 'a', w: 'o', f: top * 0.93, g: p * 0.72, a: 0.45, n: 0.25 }], o);
 }
-// an order, as a soldier barks it. The letters without a buzz are air (f, s) or a stop (t, k, g)
-function voOrder(k) {
-  const p = voIn(165, 205), hi = p * 1.5, F = { s: 0.075, hiss: 5200, a: 0.035 }, S = { s: 0.12, hiss: 7600, a: 0.06 }, stop = { s: 0.045, v: 'u', f: p, a: 0.02 }, T = { s: 0.02, hiss: 6000, a: 0.09 };
-  const W = {
-    fuego: [F, { s: 0.15, v: 'u', w: 'e', f: p, g: hi }, { s: 0.05, v: 'u', f: hi, a: 0.12 }, { s: 0.24, v: 'o', f: hi, g: p * 0.85 }],
-    atras: [{ s: 0.1, v: 'a', f: p }, stop, T, { s: 0.03, v: 'e', f: p * 1.2, a: 0.4 }, { s: 0.26, v: 'a', f: hi, g: p }, S],
-    avancen: [{ s: 0.09, v: 'a', f: p }, { s: 0.045, v: 'u', f: p, a: 0.2 }, { s: 0.17, v: 'a', f: hi, g: hi * 0.95 }, { s: 0.05, v: 'i', f: p * 1.2, a: 0.25 }, S, { s: 0.13, v: 'e', w: 'i', f: p * 1.1, g: p * 0.8, a: 0.7 }],
-    fire: [F, { s: 0.3, v: 'a', w: 'i', f: hi, g: p }, { s: 0.12, v: 'e', w: 'o', f: p, g: p * 0.8, a: 0.6 }],
-    back: [{ s: 0.05, v: 'e', f: p, a: 0.7 }, stop, { s: 0.02, v: 'u', f: p, a: 0.6 }, { s: 0.24, v: 'a', w: 'e', f: hi, g: p }, stop, T],
-    move: [{ s: 0.08, v: 'u', f: p, a: 0.3 }, { s: 0.3, v: 'u', w: 'u', f: hi, g: p }, { s: 0.09, v: 'u', f: p * 0.9, a: 0.25, n: 0.4 }],
-  }[k];
-  return voSing(W, { low: true, rough: 0.22, push: 2.4, open: 1.2, atk: 0.012, rel: 0.08, mouth: 1.04, air: 0.06 });
+function voCry(low) {
+  const sr = VO.sr, V = [voThroat(low), voThroat(low), voThroat(!low), voThroat(low)], at = V.map((v, i) => Math.floor((i ? voIn(0.03, 0.22) : 0) * sr)), out = new Float32Array(Math.max(...V.map((v, i) => v.length + at[i])) + Math.floor(0.3 * sr));
+  V.forEach((v, k) => { const g = k ? voIn(0.35, 0.6) : 0.8; for (let i = 0; i < v.length; i++) out[at[k] + i] += v[i] * g; });
+  return voFar(out, 2600);
 }
-function voBark() { const p = voIn(330, 430); return voSing([{ s: 0.03, v: 'u', w: 'a', f: p * 0.8, g: p * 1.5, n: 0.5 }, { s: 0.09, v: 'a', w: 'o', f: p * 1.5, g: p * 0.75, n: 0.35 }], { low: true, rough: 0.55, push: 2.6, open: 1.8, atk: 0.006, rel: 0.06, mouth: 0.9, air: 0.2 }); }
-// many at once, in a loop that joins its own end: a crowd running for its life, or a street on a normal day
+function voFar(o, hz) { // a few metres of street: the top end softens and the walls answer
+  const sr = VO.sr, dry = o.slice(), w = 1 - Math.exp(-2 * Math.PI * hz / sr); let top = 1e-6;
+  for (const [ms, g] of [[37, 0.28], [71, 0.2], [113, 0.14], [179, 0.08]]) { const d = Math.floor(ms / 1000 * sr); for (let i = d; i < o.length; i++) o[i] += dry[i - d] * g; }
+  for (let q = 0; q < 2; q++) { let l = 0; for (let i = 0; i < o.length; i++) { l += (o[i] - l) * w; o[i] = l; } }
+  const r = Math.floor(0.05 * sr); for (const x of o) top = Math.max(top, Math.abs(x));
+  for (let i = 0; i < o.length; i++) o[i] *= 0.9 / top * Math.min(1, (o.length - i) / r);
+  return o;
+}
+function voSilbato() { // the officer's whistle: two short blows, the pea inside making it tremble
+  const sr = VO.sr, out = new Float32Array(Math.floor(0.75 * sr)), f = voIn(2350, 2600); let ph = 0, n = 0;
+  for (const [at, len] of [[0, 0.16], [0.24, 0.38]]) for (let i = 0; i < len * sr; i++) { const t = i / sr, tr = Math.sin(6.2832 * 34 * t); ph += f * (1 + 0.022 * tr) / sr; n += (voR() * 2 - 1 - n) * 0.5; out[Math.floor(at * sr) + i] = (Math.sin(6.2832 * ph) * (0.7 + 0.3 * tr) + n * 0.12) * Math.min(1, t / 0.012, (len - t) / 0.05) * 0.8; }
+  return out;
+}
+function voBark() { const p = voIn(330, 430); return voSing([{ s: 0.03, v: 'u', w: 'a', f: p * 0.8, g: p * 1.5, n: 0.5 }, { s: 0.09, v: 'a', w: 'o', f: p * 1.5, g: p * 0.75, n: 0.35 }], { low: true, rough: 0.3, push: 1.6, open: 1.8, atk: 0.006, rel: 0.06, mouth: 0.9, air: 0.2 }); }
+// long beds, in a loop that joins its own end: a crowd running for its life far down the street, or a street on a normal day.
+// The normal day has no voices: talk made by a machine is the strangest sound there is. Traffic far away, and birds
 function voCrowd(calm) {
-  const sr = VO.sr, n = Math.floor((calm ? 5 : 5.5) * sr), L = new Float32Array(n), R = new Float32Array(n);
+  const sr = VO.sr, n = Math.floor((calm ? 11 : 9) * sr), L = new Float32Array(n), R = new Float32Array(n);
   const put = (v, at, g, pan) => { const l = g * Math.cos((pan + 1) * Math.PI / 4), r = g * Math.sin((pan + 1) * Math.PI / 4); for (let i = 0; i < v.length; i++) { const k = (at + i) % n; L[k] += v[i] * l; R[k] += v[i] * r; } };
-  const V = ['a', 'e', 'i', 'o', 'u'], say = () => V[Math.floor(voR() * 5)];
-  const many = calm ? 40 : 64;
-  for (let k = 0; k < many; k++) {
-    const low = voR() < 0.5, at = Math.floor((k + voR()) / many * n), pan = voIn(-0.95, 0.95);
-    if (calm) { // talk: syllables going up and down, nobody in particular
-      const p = low ? voIn(100, 145) : voIn(180, 250), seg = []; for (let q = 0; q < 6; q++) { seg.push({ s: voIn(0.07, 0.17), v: say(), w: say(), f: p * voIn(0.9, 1.2), g: p * voIn(0.85, 1.1), n: 0.05 }, { s: voIn(0.02, 0.06), v: 'u', f: p, a: 0.08 }); }
-      put(voSing(seg, { low, push: 1, atk: 0.05 }), at, voIn(0.05, 0.14), pan);
-    } else put(voCry(low), at, voR() < 0.2 ? voIn(0.16, 0.24) : voIn(0.04, 0.12), pan);   // a few near, most of them far
+  if (calm) {
+    for (let k = 0; k < 7; k++) { const len = Math.floor(voIn(2.6, 4.2) * sr), v = new Float32Array(len), w = voIn(0.03, 0.06); let a = 0, b = 0, h = 0; for (let i = 0; i < len; i++) { a += (voR() * 2 - 1 - a) * w; b += (a - b) * w; h += (b - h) * 0.008; v[i] = (b - h) * Math.pow(Math.sin(Math.PI * i / len), 2) * 7; } put(v, Math.floor((k + voR() * 0.6) / 7 * n), voIn(0.5, 0.8), voIn(-0.8, 0.8)); }   // cars going by, streets away
+    for (let k = 0; k < 6; k++) { const f = voIn(2500, 3700), pan = voIn(-0.9, 0.9), at = voR() * 11, many = 2 + Math.floor(voR() * 4), g = voIn(0.05, 0.12); for (let q = 0; q < many; q++) { const len = Math.floor(voIn(0.05, 0.11) * sr), v = new Float32Array(len), f1 = f * voIn(0.95, 1.1), up = voIn(-0.2, 0.25); let ph = 0; for (let i = 0; i < len; i++) { ph += f1 * (1 + up * i / len) / sr; v[i] = Math.sin(6.2832 * ph) * Math.pow(Math.sin(Math.PI * i / len), 2); } put(v, Math.floor((at + q * 0.15) * sr), g, pan); } }   // a bird here and there
+  } else {
+    for (let k = 0; k < 60; k++) put(voThroat(voR() < 0.5), Math.floor((k + voR()) / 60 * n), voIn(0.05, 0.13), voIn(-0.95, 0.95));
+    for (const c of [L, R]) { const w = 1 - Math.exp(-2 * Math.PI * 1500 / sr); let a = 0, b = 0; for (let i = 0; i < n * 2; i++) { const j = i % n; a += (c[j] - a) * w; b += (a - b) * w; if (i >= n) c[j] = b; } }   // far away
+    for (let k = 0; k < 420; k++) { const len = Math.floor(0.045 * sr), v = new Float32Array(len), w = voIn(0.1, 0.24); let a = 0, b = 0; for (let i = 0; i < len; i++) { a += (voR() * 2 - 1 - a) * w; b += (a - b) * 0.05; v[i] = (a - b) * Math.exp(-i / sr / 0.011) * Math.min(1, i / 20); } put(v, Math.floor(voR() * n), voIn(0.15, 0.5), voIn(-0.9, 0.9)); }   // hundreds of shoes
   }
-  if (!calm) for (let i = 0, lo = 0, hp = 0; i < n; i++) { const x = voR() * 2 - 1; lo += (x - lo) * 0.16; hp += (lo - hp) * 0.02; const step = 0.6 + 0.4 * Math.sin(i / sr * 2 * Math.PI * 9); L[i] += (lo - hp) * 0.16 * step; R[i] += (lo - hp) * 0.16 * (1.2 - step); }   // hundreds of shoes
   let top = 1e-6; for (let i = 0; i < n; i++) top = Math.max(top, Math.abs(L[i]), Math.abs(R[i])); const g = 0.85 / top; for (let i = 0; i < n; i++) { L[i] *= g; R[i] *= g; }
   return [L, R];
 }
@@ -91,12 +95,12 @@ function voList() {
   const L = [], one = (k, w) => L.push([k, w]), many = (k, a, b) => { for (let i = a; i < b; i++) one(k, i); };
   for (const k of ['crash', 'shot', 'glass']) many(k, 0, 1);
   one('cry_hi'); one('cry_lo'); for (const k of ['heli', 'tank', 'auto', 'car', 'honk', 'shell', 'rocket', 'skid', 'tree', 'wings', 'sirena', 'clang', 'whistle', 'hydrant', 'alarm', 'whiz']) one(k, 0);
-  one('bark'); (LANG === 'en' ? ['fire', 'back', 'move'] : ['fuego', 'atras', 'avancen']).forEach(w => one('order', w)); one('crowd'); one('calm'); one('boom', 0); one('collapse', 0);
+  one('bark'); one('silbato'); one('silbato'); one('crowd'); one('calm'); one('boom', 0); one('collapse', 0);
   for (let i = 0; i < 4; i++) { one('cry_hi'); one('cry_lo'); } one('bark'); one('bark');
   for (const k in RZ) many(k, 1, RZ[k][0]);
   return L;
 }
-function voMake(k, w) { return RZ[k] ? rzMake(k, w) : k === 'cry_hi' ? [voCry(false)] : k === 'cry_lo' ? [voCry(true)] : k === 'bark' ? [voBark()] : k === 'order' ? [voOrder(w)] : voCrowd(k === 'calm'); }
+function voMake(k, w) { return RZ[k] ? rzMake(k, w) : k === 'cry_hi' ? [voCry(false)] : k === 'cry_lo' ? [voCry(true)] : k === 'bark' ? [voBark()] : k === 'silbato' ? [voSilbato()] : voCrowd(k === 'calm'); }
 function voKeep(k, ch) { (VO.b[k] = VO.b[k] || []).push(voBuf(RZ[k] ? RZ_SR : VO.sr, ch)); }
 function vocesStart() { // audio.js, once there is sound
   if (VO.todo) return;
@@ -105,7 +109,7 @@ function vocesStart() { // audio.js, once there is sound
   if (now) { for (const [k, w] of VO.todo) voKeep(k, voMake(k, w)); VO.todo = []; return; }   // tests that record
   if (MANUAL) return;
   try {
-    const code = "'use strict';const VO={sr:" + VO.sr + '},VO_V=' + JSON.stringify(VO_V) + ';let _voS=' + (Math.random() * 1e9 | 0) + ';const voR=' + voR + ',voIn=' + voIn + ';' + [voSing, voCry, voOrder, voBark, voCrowd, voMake].join(';') +
+    const code = "'use strict';const VO={sr:" + VO.sr + '},VO_V=' + JSON.stringify(VO_V) + ';let _voS=' + (Math.random() * 1e9 | 0) + ';const voR=' + voR + ',voIn=' + voIn + ';' + [voSing, voThroat, voCry, voFar, voSilbato, voBark, voCrowd, voMake].join(';') +
       ';const RZ_SR=' + RZ_SR + ';let _rzS=' + (Math.random() * 1e9 | 0) + ';const rzR=' + rzR + ',rzIn=' + rzIn + ',rzNew=' + rzNew + ';' + [rzNoise, rzTone, rzRing, rzPing, rzBits, rzShards, rzStreet, rzDone, rzLoop, rzMake].join(';') +
       ';const RZ={' + Object.keys(RZ).map(k => k + ':[' + RZ[k][0] + ',' + RZ[k][1] + ',' + RZ[k][2] + ']').join(',') + '}' +
       ';onmessage=e=>{for(const[k,w]of e.data){const c=voMake(k,w);postMessage([k,c],c.map(x=>x.buffer));}postMessage(null);close();};';

@@ -250,8 +250,8 @@ function genteHud(g) { // game.js and net.js, over the picture
 }
 let _geCry = 0;
 function geScream(p, v) { // voces.js: one shout at a time comes out of the crowd; the crowd itself is a sound of its own (GE.near)
-  if (state.t - _geCry < 0.22 && state.t >= _geCry) return;
-  if (geR() < 0.45) return;
+  if (state.t - _geCry < 1.3 && state.t >= _geCry) return;   // now and then: a shout says more when it isn't one of sixty
+  if (geR() < 0.35) return;
   _geCry = state.t; sfxAt(p.long ? 'cry_hi' : 'cry_lo', v * geIn(0.6, 1), p.x, p.z);
 }
 

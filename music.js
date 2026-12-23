@@ -2,7 +2,8 @@
 // Music: a chiptune loop made in code (square-wave lead, triangle bass, noise drums), scheduled a little
 // ahead on the audio clock so it never stutters. It plays during the round, gets a lead line once the
 // army arrives, and in the last minute it speeds up and the drums double. Against a boss the drums drive
-// on every beat and the lead goes up an octave. In the menus it's soft: the arpeggio and the bass, no drums.
+// on every beat and the lead goes up an octave. In the menus it's soft: a warm chord underneath,
+// the arpeggio, the bass and a slow tune, no drums.
 // It goes to audio.js's MUSIC bus (its own volume in AJUSTES; at 0 nothing is even scheduled).
 
 const MUS = { next: 0, step: 0, bus: null, on: false };
@@ -18,6 +19,8 @@ const LEAD = [
   76, 0, 76, 74, 72, 0, 69, 0,   72, 0, 74, 72, 69, 0, 65, 0,
   67, 0, 71, 0, 74, 0, 72, 71,   68, 0, 71, 0, 76, 0, 75, 0,
 ];
+// the menu's tune: a note every half bar, unhurried
+const CALMA = [72, 76, 69, 72, 71, 74, 71, 68];
 const BASS = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1]; // which sixteenths the bass plays
 const OCT = [0, 0, 12, 0, 0, 12, 0, 0, 0, 0, 12, 0, 0, 12, 0, 12];
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -29,6 +32,12 @@ function musVoice(t, freq, dur, type, vol, echo) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(MUS.tone || MUS.bus); o.start(t); o.stop(t + dur + 0.02);
   if (echo && MUS.echo) g.connect(MUS.echo);
+}
+function musPad(t, freq, dur, vol) { // a chord that swells and leaves
+  const ac = audio.ac, g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  for (const d of [-7, 7]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d; o.connect(f); o.start(t); o.stop(t + dur + 0.02); }
+  f.connect(g).connect(MUS.bus);
 }
 function musSetup(ac) { // the bus, a soft top so the squares don't bite, and an echo for the lead
   MUS.bus = ac.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(audio.music || audio.out); MUS.next = ac.currentTime + 0.1;
@@ -54,8 +63,8 @@ function musKick(t, vol) {
 }
 function musicLevel() { // how loud the music bus is: full in a round, soft in the menus, off at the end
   if (scene === 'play') return state && state.ending ? 0 : 1;
-  if (scene === 'title') return 0.45;
-  if (scene === 'pause') return 0.25;
+  if (scene === 'title') return 0.8;
+  if (scene === 'pause') return 0.4;
   return 0;
 }
 function musicTick() {
@@ -66,7 +75,8 @@ function musicTick() {
     if (!MUS.bus) musSetup(ac);
     const lvl = musicLevel();
     const on = scene === 'play' && !!state, titan = on && HX.titan > 0, last = on && HX.fin > 0, fury = on && furyOn();   // emocion.js
-    MUS.bus.gain.setTargetAtTime((titan ? 0.8 : last ? 0.65 : 0.55) * lvl, ac.currentTime, titan ? 0.05 : 0.15);
+    const menu0 = scene !== 'play';
+    MUS.bus.gain.setTargetAtTime((titan ? 1.55 : last ? 1.5 : menu0 ? 2.7 : 1.35) * lvl, ac.currentTime, titan ? 0.05 : 0.15);
     if (lvl === 0) { MUS.next = ac.currentTime + 0.1; MUS.step = 0; return; }
     const left = scene === 'play' && state && timed() ? tune.roundTime - clockT() : 999;
     const final = left < 60 || titan || last, armed = scene === 'play' && state && state.t > 20, menu = scene !== 'play';
@@ -76,9 +86,11 @@ function musicTick() {
     while (MUS.next < ac.currentTime + 0.18) {
       const t = MUS.next, s = MUS.step % 16, bar = PROG[Math.floor(MUS.step / 16) % 4];
       if (fury) { if (s % 8 === 0 || s % 8 === 2) musKick(t, s % 8 ? 0.45 : 0.7); if (s === 0) musVoice(t, midi(bar.root), sixteenth * 14, 'triangle', 0.3); MUS.next += sixteenth; MUS.step = (MUS.step + 1) % 64; continue; }   // only a heart
-      if (BASS[s] && (!menu || s % 4 === 0)) musVoice(t, midi(bar.root + OCT[s]), sixteenth * (menu ? 3.5 : 1.6), 'triangle', 0.34);
-      musVoice(t, midi(bar.chord[s % 4] + (final && s % 8 >= 4 ? 12 : 0)), sixteenth * (menu ? 1.6 : 0.9), menu ? 'triangle' : 'square', menu ? 0.07 : 0.045, menu);
-      if ((armed || boss) && s % 2 === 0) { const n = LEAD[(Math.floor(MUS.step / 2)) % LEAD.length]; if (n) musVoice(t, midi(n + (boss || titan ? 12 : 0)), sixteenth * 1.8, 'square', boss ? 0.05 : 0.06, true); }
+      if (BASS[s] && (!menu || s % 4 === 0)) { const n = bar.root + OCT[s]; musVoice(t, midi(n), sixteenth * (menu ? 3.5 : 1.6), 'triangle', menu ? 0.2 : 0.3); musVoice(t, midi(n + 12), sixteenth * (menu ? 2.5 : 1.3), 'triangle', menu ? 0.05 : 0.1); }   // the octave over it is what a phone's speaker plays
+      if (menu && s === 0) for (const n of bar.chord.slice(0, 3)) musPad(t, midi(n + 12), sixteenth * 17, 0.045);
+      if (menu && s % 8 === 0) musVoice(t, midi(CALMA[Math.floor(MUS.step / 8) % 8]), sixteenth * 7, 'triangle', 0.09, true);
+      musVoice(t, midi(bar.chord[s % 4] + (final && s % 8 >= 4 ? 12 : 0)), sixteenth * (menu ? 1.6 : 0.9), menu ? 'triangle' : 'square', menu ? 0.07 : 0.065, menu);
+      if ((armed || boss) && s % 2 === 0) { const n = LEAD[(Math.floor(MUS.step / 2)) % LEAD.length]; if (n) musVoice(t, midi(n + (boss || titan ? 12 : 0)), sixteenth * 1.8, 'square', boss ? 0.075 : 0.09, true); }
       if (titan && s % 4 === 0) { musVoice(t, midi(bar.root - 12), sixteenth * 3.4, 'sawtooth', 0.16); musVoice(t, midi(bar.root + 7), sixteenth * 3, 'square', 0.05); }   // a giant's own weight under the tune
       if (!menu) {
         if (s % 8 === 0 || ((final || boss) && s % 4 === 0)) musKick(t, 0.5);
