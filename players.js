@@ -159,7 +159,7 @@ function coopEnd(dt) {
     if (c2 ? BOSS.dead : reached) { st.ending = 'win'; HX.endT = c2 ? 2.6 : 2; sfx('win'); showBanner(c2 ? '¡NIVEL SUPERADO!' : '¡CIUDAD ARRASADA!', 2, '#ffd34a'); }
     else if (PL.list.every(p => p.M.dead)) { st.ending = 'hp'; HX.endT = 1.6; sfx('lose'); }
     else if (!(BOSS.on && !BOSS.dead) && clockT() >= tune.roundTime) { st.ending = 'time'; HX.endT = 1; sfx('lose'); }
-    if (st.ending) { st.gained = 'DESTRUYERON ' + Math.floor(st.city) + '% EN ' + fmtTime(Math.min(clockT(), tune.roundTime)); HX.why = st.ending; if (c2) campaignEnd(st); saveBest(st.score); HX.best = readBest(); HX.place = addTop(st); }
+    if (st.ending) { st.gained = 'DESTRUYERON ' + Math.floor(st.city) + '% EN ' + fmtTime(Math.min(clockT(), tune.roundTime)); HX.why = st.ending; if (c2) campaignEnd(st); saveBest(st.score); HX.best = readBest(); HX.place = addTop(st); nivEnd(st); }
   } else { HX.endT -= dt; if (HX.endT <= 0) { scene = st.ending === 'win' ? 'results' : 'over'; HX.screenT = uiT; } }
 }
 
@@ -346,7 +346,7 @@ function vsRoundTick(dt) {
   if (R.wins[winner] >= 2) {
     st.ending = 'win'; HX.endT = 2.6; R.winner = winner; R.keep = false;
     showBanner('¡GANA EL JUGADOR ' + (winner + 1) + '!', 2.6, PCOL[winner]); sfx('win');
-    st.gained = MON[PL.list[winner].kind].name + ' GANA ' + R.wins[winner] + ' A ' + R.wins[1 - winner];
+    st.gained = MON[PL.list[winner].kind].name + ' GANA ' + R.wins[winner] + ' A ' + R.wins[1 - winner]; nivEnd(st);   // nivel.js
   } else { R.endT = 3; showBanner('¡RONDA PARA EL JUGADOR ' + (winner + 1) + '!', 2.6, PCOL[winner]); }
 }
 

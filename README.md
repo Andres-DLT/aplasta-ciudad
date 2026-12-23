@@ -99,6 +99,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - De noche se encienden las farolas, que el monstruo tumba a su paso, y las ventanas de un edificio golpeado parpadean y se apagan; mientras más ciudad cae, más cuadras se quedan sin luz.
 - La música chiptune se acelera en el último minuto, aprieta contra los jefes y baja un momento bajo los golpes grandes; en los menús suena suave.
 - **El sonido:** cada monstruo tiene su propio rugido, sus pisadas y el sonido de su especial (llama, vapor, lava, agua, electricidad, el zumbido del escarabajo, aire helado). Los golpes, derrumbes y explosiones tienen capas (el crujido, el golpe grave, los escombros que siguen cayendo) y un eco de ciudad. Lo que pasa lejos se oye más bajo y apagado, y a la izquierda o a la derecha según dónde está; en dos jugadores, lo que pasa junto al jugador 1 suena a la izquierda y junto al jugador 2 a la derecha. Se oyen los coches aplastados (a veces con su alarma), los cláxones, los árboles, los hidrantes, el viento, una sirena lejana y el fuego que crece con los incendios.
+- **Niveles:** cada monstruo sube del 1 al 10 con las partidas que juega, ganes o pierdas, y se le nota en el cuerpo: picos en los hombros, cristales en la espalda, brazaletes de energía, cuernos, marcas que brillan, chispas, un aro de luz y, en el 10, todo de oro. Es solo cómo se ve: no cambia la vida, la fuerza ni la velocidad, así que no da ventaja en una sala ni en los récords. En una sala, cada quien ve el nivel del monstruo del otro.
+- **La meta:** la tarjeta del final muestra una sola, la que quedó más cerca: lo que faltó de la ciudad, los puntos para alcanzar tu récord o al siguiente de la tabla mundial, o lo que falta para el próximo nivel.
 - Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido. Los que hiciste con el combo de antes siguen ahí, aparte.
 - **Reta a un amigo:** al terminar una partida, MANDAR RETO comparte un enlace. Quien lo abre juega la misma ciudad y el mismo modo con tu puntaje a superar, cuando quiera.
 - **Racha:** cada día que juegas el reto diario suma uno; si faltas un día, empieza de nuevo.
@@ -137,6 +139,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `reto.js` | retar a un amigo: el enlace con la ciudad, el modo y el puntaje a superar |
 | `racha.js` | la racha del reto diario |
 | `ganar.js` | los monstruos que se ganan con los jefes de la campaña |
+| `nivel.js` | el nivel de cada monstruo, lo que le sale en el cuerpo y la meta más cercana al terminar |
 | `props.js` | lo que hay en techos y fachadas: tejados, tanques de agua, antenas, letreros, toldos, balcones |
 | `cities.js` | las ciudades reales: sus nombres, los números que hay detrás y las herramientas para armar una ciudad desde su mapa |
 | `map-cdmx.js` | la Ciudad de México: Reforma, sus glorietas, monumentos y torres en sus coordenadas, y de dónde salen esos datos |
@@ -207,7 +210,7 @@ El juego suma en el mismo servidor cuántas veces pasa algo cada día (se abrió
 
 `pruebas/espec.js` juega de verdad en un navegador y revisa cada requisito del juego. GitHub las corre todas con cada cambio ([`pruebas.yml`](.github/workflows/pruebas.yml)); un cambio pasa a `main`, que es lo que se publica, cuando salen bien en su rama.
 
-`pruebas/robot.js` juega solo decenas de partidas y mide cómo se sienten: cuánto cuesta el combo, el ritmo de los derrumbes, qué tan cerca queda quien pierde y cuánto rato pasa sin nada nuevo. Sirve para comparar antes y después de un cambio con la misma vara (`node robot.js`; con `--cuida` esquiva lo que ve venir, con `--modo=campaign` juega la campaña).
+`pruebas/robot.js` juega solo decenas de partidas y mide cómo se sienten: cuánto cuesta el combo, el ritmo de los derrumbes, qué tan cerca queda quien pierde y cuánto rato pasa sin nada nuevo. Sirve para comparar antes y después de un cambio con la misma vara (`node robot.js`; con `--cuida` esquiva lo que ve venir, con `--modo=campaign` juega la campaña y con `--a_la_vez=1` juega como una sola persona, con sus niveles y récords de una partida a otra).
 
 ## Ejecutarlo en local
 

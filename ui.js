@@ -132,6 +132,9 @@ const DUI_CSS = `
 #dui .newrec { display: inline-block; background: var(--acc); color: #fff; border-radius: 10px; padding: 1px 10px; font-size: 15px; transform: rotate(3deg); margin-top: 4px; }
 #dui .line { margin: 8px 0 12px; color: var(--ink2); }
 #dui .line.wr { margin-top: -4px; color: var(--gold); } #dui .line.wr.hot { color: var(--acc); font-weight: 700; }
+#dui .nivb { display: block; width: 100%; max-width: 200px; height: 6px; margin: 4px auto 0; border-radius: 4px; background: rgba(var(--inkr),0.18); overflow: hidden; } #dui .nivb i { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
+#dui .niv { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 auto 10px; max-width: 260px; text-align: left; font-size: 16px; } #dui .niv b { font-weight: 400; } #dui .niv em { font-style: normal; color: var(--gold); } #dui .niv .nivb { grid-column: 1 / -1; max-width: none; height: 8px; } #dui .niv small { grid-column: 1 / -1; font-size: 15px; color: var(--acc); margin-top: 2px; } #dui .niv.up b { color: var(--acc); font-weight: 700; }
+#dui .meta { display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: 100%; margin: 2px auto 14px; padding: 4px 14px; border: 1.5px dashed var(--acc); border-radius: 12px; font-size: 19px; line-height: 1.15; } #dui .meta .ico { width: 20px; height: 20px; color: var(--acc); flex: none; } #dui .low .card.end .meta { margin-bottom: 0; }
 #dui .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #dui .btns .pb { font-size: 20px; flex: 1 1 40%; }
 #dui .btns .pb.main { flex-basis: 100%; font-size: 24px; }
@@ -144,6 +147,7 @@ html.night #dui .newrec { color: #1a1210; }
 `;
 const DICO = {
   friends: '<circle cx="8" cy="9" r="3.2"/><circle cx="16.5" cy="9.5" r="2.7"/><path d="M2.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5M13.5 15c.8-.7 1.8-1 3-1 2.2 0 3.9 1.4 4.6 4.5"/>',
+  flag: '<path d="M6 21V4"/><path d="M6 5h11l-2.5 3.5L17 12H6"/>',
   trophy: '<path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1.5 4.5 3.5 4.8M17 6h3c0 3-1.5 4.5-3.5 4.8M12 13v4M8 20h8M9.5 17h5"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M21.2 12h-3M5.8 12h-3M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1M18.5 18.5l-2.1-2.1M7.6 7.6 5.5 5.5"/>',
   clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l3 2M9.5 2.5h5"/>',
@@ -214,7 +218,7 @@ function homeHtml(sheet) {
   h += '<div class="logo t">Aplasta <span>Ciudad</span></div>';   // after the window, whose frame reaches it on a short phone, and before the sheet, which covers it
   h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
   h += '<div class="side">';
-  h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small></div>';
+  h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + nivText(monKind) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small>' + nivBar(monKind) + '</div>';   // nivel.js
   h += btn('pb main play', RETO.on ? t('ACEPTAR RETO', 'TAKE IT ON') : t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
   if (RETO.on && !sheet) h += '<div class="hint inst reto"><b>' + dEsc(retoHome()) + '</b><br>' + dEsc(desc(MODE_NAME[md]) + ' · ' + shareCity()) + btn('', t('Quitar', 'Remove'), retoOff) + '</div>';   // reto.js: a friend's challenge
   else if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b> para empezar.', 'Tap <b>PLAY</b> to start.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
@@ -254,9 +258,9 @@ function monHtml() {
   let h = '<div class="page full mon"><header>' + btn('back', '‹', goBack, ' aria-label="' + t('Volver', 'Back') + '"') + '<b>' + (i < 0 ? t('Tu monstruo', 'Your monster') : t('Monstruo del jugador ', 'Monster of player ') + (i + 1)) + '</b></header></div>';
   h += '<div class="blob" data-blob="1" data-lr="pick"></div>';
   h += btn('arw al', '‹', () => { DUI.monI = (DUI.monI + MON_ORDER.length - 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"') + btn('arw ar', '›', () => { DUI.monI = (DUI.monI + 1) % MON_ORDER.length; sfx('ui_change'); }, ' data-lr="pick"');
-  h += '<div class="side mon"><div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + dEsc(desc(K.line.split(' · ')[0])) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small></div>';
+  h += '<div class="side mon"><div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + nivText(k) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small>' + nivBar(k) + '</div>';
   const open = i >= 0 || monOpen(k);   // ganar.js
-  h += '<div class="dim" style="font-size:16px;max-width:320px">' + dEsc(desc(K.line.split(' · ')[1] || '')) + '</div>' + bars(K);
+  h += '<div class="dim" style="font-size:16px;max-width:320px">' + dEsc(desc(K.line)) + '</div>' + bars(K);
   if (K.parody) h += '<div class="dim" style="font-size:14px;max-width:320px">' + PARODY_NOTE() + '</div>';   // mods.js
   h += '<div class="dots">' + MON_ORDER.map((x, j) => '<i class="' + (i >= 0 || monOpen(x) ? '' : 'lk ') + (j === DUI.monI ? 'on' : '') + '"></i>').join('') + '</div>';
   if (!open) h += '<div class="lockd">' + dico('lock') + ownHow(k) + '</div>' + btn('pb main', t('Ir a la campaña', 'Go to the campaign'), () => { setMode('campaign'); DUI.monI = -1; goBack(); UI.want = 'play'; }, ' data-first="1" data-lr="pick" style="font-size:22px;padding:6px 26px"') + '</div>';
@@ -343,20 +347,20 @@ function endHtml() {
   h += '<div class="score" data-live="1">' + countUp(st.score).toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX') + '</div>';
   if (HX.place > 0) h += '<span class="newrec">' + t('Nuevo récord', 'New record') + (HX.place > 1 ? ' · ' + t('puesto ', 'place ') + HX.place : '') + '</span>';
   h += '<div class="line">' + dEsc(desc(st.gained || '')) + '</div>';
-  const rl = retoEndLine(); if (rl) h += '<div class="line wr' + (rl[1] ? ' hot' : '') + '">' + dEsc(rl[0]) + '</div>';   // reto.js
-  if (OWN.fresh) h += '<div class="newrec" style="margin-bottom:10px">' + t('¡Nuevo monstruo! ', 'New monster! ') + dEsc(descName(MON[OWN.fresh].name)) + '</div>';   // ganar.js
-  const sl = rachaEndLine(); if (sl) h += '<div class="line wr">' + dEsc(sl) + '</div>';   // racha.js
-  const pl = typeof postEndLine === 'function' ? postEndLine() : '';   // postales.js: the postcards this round
-  if (pl) h += '<div class="line wr">' + dEsc(pl) + '</div>';
-  const wl = typeof wrEndLine === 'function' ? wrEndLine() : null;   // records.js: the world table
-  if (wl) h += '<div class="line wr' + (wl[2] ? ' hot' : '') + '">' + dEsc(desc(wl[0])) + '</div>';
+  h += nivEndLine();   // nivel.js: the monster grew
+  // one piece of news, the most important; the others wait in the details. And one goal, the nearest (nivel.js)
+  const rl = retoEndLine(), wl = typeof wrEndLine === 'function' ? wrEndLine() : null, pl = typeof postEndLine === 'function' ? postEndLine() : '', sl = rachaEndLine();
+  const ask = WR.last && WR.last.s === 'need';   // there is a button for that: the line only goes in the details
+  const news = [OWN.fresh && [t('¡Nuevo monstruo! ', 'New monster! ') + descName(MON[OWN.fresh].name), 1], rl && [rl[0], rl[1]], wl && wl[2] && !ask && [desc(wl[0]), 1], sl && [sl, 0], pl && [pl, 0], wl && !wl[2] && [desc(wl[0]), 0]].filter(Boolean);
+  if (news.length) h += '<div class="line wr' + (news[0][1] ? ' hot' : '') + '">' + dEsc(news[0][0]) + '</div>';
+  const goal = rl && !rl[1] ? null : metaCerca(); if (goal) h += '<div class="meta">' + dico('flag') + '<span>' + dEsc(goal.text) + '</span></div>';
   h += '</div><div><div class="btns">';
   const locked = uiT < UI.lockT;
   UI.items.filter(it => it.t === 'btn').forEach((it, j) => { h += btn('pb' + (j === 0 ? ' main' : '') + (it.id === 'share' ? ' shr' : ''), (it.id === 'share' && DICO.share ? dico('share') + ' ' : '') + dEsc(desc(it.label)), () => { if (uiT >= UI.lockT && it.act) it.act(); }, (j === 0 ? ' data-first="1"' : '') + (locked ? ' disabled' : '')); });
   h += '</div>' + btn('more', DUI.det ? t('Ocultar detalles', 'Hide details') : t('Ver detalles', 'See details'), () => { DUI.det = !DUI.det; });
   if (DUI.det) {
     const top = readTop(), best = Math.max(top[0] ? top[0].s : 0, st.score);
-    h += '<div class="det">' + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (HX.lvl + 1) + ': ' + CAMP_LEVELS[HX.lvl].name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + dEsc(cityLine(cityNum)) + '</div>';
+    h += '<div class="det">' + news.slice(1).map(x => dEsc(x[0]) + '<br>').join('') + dEsc(desc(downLine())) + '<br>' + dEsc(desc(inCamp() ? 'NIVEL ' + (HX.lvl + 1) + ': ' + CAMP_LEVELS[HX.lvl].name : MODE_NAME[mode])) + ' · ' + t('Mejor: ', 'Best: ') + best + '<br>' + dEsc(desc(MK().tag)) + ' · ' + dEsc(cityLine(cityNum)) + '</div>';
   }
   return h + '</div></div></div>';
 }

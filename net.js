@@ -181,7 +181,7 @@ function linkReady() {
 }
 function sendLobby() {
   NET.lobbyT = netNow();
-  const o = { t: 'lobby', kind: NET.kind };
+  const o = { t: 'lobby', kind: NET.kind, lv: nivOf(NET.kind) };   // lv: nivel.js, only for how it looks
   if (NET.role === 'host') Object.assign(o, { mode: NET.mode, city: NET.city, night: NET.night, lvl: NET.lvl });
   netSend(o, 'ctl');
 }
@@ -218,7 +218,7 @@ function netRecv(o, via) {
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
     if (NET.state === 'linking') linkReady();
-    if (MON[o.kind]) NET.other = o.kind;
+    if (MON[o.kind]) NET.other = o.kind; NET.otherLv = o.lv | 0;
     if (NET.role === 'guest' && o.mode) { NET.mode = netModeOk(o.mode); NET.city = o.city | 0 || NET.city; NET.night = !!o.night; NET.lvl = netLvl(o.lvl); }
     return;
   }

@@ -535,10 +535,11 @@ function checkEnd(dt) {
       if (inCamp()) campaignEnd(st);
       HX.why = st.ending;
       if (camp !== RETO.camp) {   // a friend's campaign level, with the friend's powers, is not this player's record (reto.js)
-        saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
+        HX.bestWas = (readTop()[0] || {}).s | 0; saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
         wrRoundEnd(st);   // records.js: the world table
       }
       if (mode === 'daily') rachaEnd(HX.day);   // racha.js
+      nivEnd(st);   // nivel.js: the monster grows
     }
   } else {
     HX.endT -= dt;
@@ -720,6 +721,7 @@ function poseMonster() {
   const footY = -0.7 * clamp((z - 74) / 6, 0, 1);
   R.root.position.set(x, m.y + footY, z);
   R.root.rotation.y = yaw; R.root.scale.setScalar(bodyS());   // emocion.js: a giant in Titan mode
+  nivPose(R, monKind, BOSS.b && BOSS.b.riv && BOSS.b.m === m ? 1 : nivShown(PL.n > 1 ? Math.max(0, PL.list.findIndex(p => p.M === m)) : 0), m);   // nivel.js: what its level shows
   const walk = clamp(m.speed / (tune.walkSpeed * MK().walk), 0, 1), ph = m.phase;
   const tt = m.act ? m.actT + a * STEP : 0;
   const idle = Math.sin(uiT * 1.7) * 0.5 + 0.5;
@@ -1085,8 +1087,8 @@ function drawMonsterPreview(x, y, w, h) {
   if (!renderer) return;
   const it = previewModel(monKind);
   for (const k in PREV.models) PREV.models[k].R.root.visible = k === monKind;
-  const R = it.R;
-  restPose(R, uiT);
+  const R = it.R, lv = nivOf(monKind);
+  restPose(R, uiT); nivDress(R, monKind, lv); if (R.nivRing) R.nivRing.rotation.y = uiT * 0.9;   // nivel.js
   R.root.rotation.y = 0.6 + uiT * 0.55;
   const d = it.h * 2.9;
   PREV.cam.aspect = w / h; PREV.cam.updateProjectionMatrix();
@@ -1171,7 +1173,7 @@ function drawOverHud() {
   const st = state;
   if (typeof duiActive === 'function' && duiActive()) { dimAll(0.5); return; }
   if (PL.n > 1) { dimAll(0.55); textFx(hud, HX.why === 'time' ? 'SE ACABÓ EL TIEMPO' : '¡LOS DERRIBARON!', RW / 2, 30, FX.red, { scale: 3, align: 'center' });
-    statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }), () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }), bestLine(st)]);
+    statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }), () => textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.gold, { scale: 2, align: 'center' }), bestLine(st), () => nivDrawEnd(hud)]);   // nivel.js
     endButtons(); return; }
   dimAll(0.55);
   topShade(80, 0.6);
@@ -1193,7 +1195,7 @@ function drawResultsHud() {
     const vs = PL.mode === 'vs', w = vs ? PL.round.winner : 0;
     textFx(hud, vs ? (NET.on ? (w === NET.me ? '¡GANASTE!' : '¡GANA TU AMIGO!') : '¡GANA EL JUGADOR ' + (w + 1) + '!') : winTitle(), RW / 2, 30, vs ? (w ? FX.white : FX.gold) : FX.gold, { scale: 3, align: 'center' });
     statCard(68, [() => text5(hud, st.gained, RW / 2, 76, COL.white, { align: 'center' }),
-      () => vs ? textFx(hud, MON[PL.kinds[0]].tag + ' ' + PL.round.wins[0] + ' - ' + PL.round.wins[1] + ' ' + MON[PL.kinds[1]].tag, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }) : textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' })]);
+      () => vs ? textFx(hud, MON[PL.kinds[0]].tag + ' ' + PL.round.wins[0] + ' - ' + PL.round.wins[1] + ' ' + MON[PL.kinds[1]].tag, RW / 2, 92, FX.fire, { scale: 2, align: 'center' }) : textFx(hud, 'PUNTOS ' + countUp(st.score), RW / 2, 92, FX.fire, { scale: 2, align: 'center' }), () => nivDrawEnd(hud)]);
     endButtons(); return; }
   dimAll(0.5);
   topShade(80, 0.6);

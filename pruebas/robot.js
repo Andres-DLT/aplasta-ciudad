@@ -5,6 +5,7 @@
 //   node robot.js --cuida                  el mismo robot, pero esquiva lo que ve venir: se acerca más a una persona hábil
 //   node robot.js --lento                  se queda quieto la mitad del tiempo: como quien apenas empieza
 //   node robot.js --modo=campaign          los 6 niveles de la campaña con cada monstruo
+//   node robot.js --a_la_vez=1 --monstruos=reptil   una sola persona: los niveles y récords de una partida siguen en la otra
 //   node robot.js --vueltas=2 --salida=x.json --monstruos=reptil,pulpo --sorpresa=rival
 // RAIZ=<carpeta> mide otra copia del juego. Ataca sin parar: una persona va más lento.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
@@ -62,7 +63,8 @@ function partida(o) {
     if (f % 6 === 0) for (const b of CITY.buildings) if (b.done && !hechos.has(b)) { hechos.add(b); cae.push(+state.t.toFixed(1)); }
     if (scene !== 'play' || state.ending) break;
   }
-  down.clear(); hit.clear(); showBanner = sb; if (hayMis) { misStart = ms; misEnd = me; } const mi = HX.mis || {}; return Object.assign(r, { pasa, misiones: mi.tries | 0, cumplidas: mi.done | 0, sorpresa: HX.ev && HX.ev.st ? HX.ev.id : '', monstruo: o.monstruo, ciudad: cityNum, nivel: o.nivel, fin: state.ending || 'sigue', t: +state.t.toFixed(1), pct: Math.round(state.city), vida: Math.round(M.hp / maxHp() * 100), meta: goalPct(), puntos: state.score, cae });
+  down.clear(); hit.clear(); showBanner = sb; if (hayMis) { misStart = ms; misEnd = me; } const mi = HX.mis || {}, ng = typeof NIV !== 'undefined' && NIV.gain, mt = typeof metaCerca === 'function' && metaCerca();
+  return Object.assign(r, { nivel_de: ng ? ng.to : 1, sube: ng ? ng.to - ng.from : 0, meta_k: mt ? +mt.k.toFixed(3) : 1, meta_t: mt ? mt.text : '', pasa, misiones: mi.tries | 0, cumplidas: mi.done | 0, sorpresa: HX.ev && HX.ev.st ? HX.ev.id : '', monstruo: o.monstruo, ciudad: cityNum, nivel: o.nivel, fin: state.ending || 'sigue', t: +state.t.toFixed(1), pct: Math.round(state.city), vida: Math.round(M.hp / maxHp() * 100), meta: goalPct(), puntos: state.score, cae });
 }
 
 // ---- las cuentas
@@ -71,7 +73,7 @@ function resumen(R) {
   const ini = r => r.cae.filter(x => x < 30).length, fin = r => r.cae.filter(x => x > r.t - 30).length, L = R.filter(r => r.fin !== 'win'), W = R.filter(r => r.fin === 'win'), cerca = r => r.pct >= r.meta * 75 / 90;
   return { partidas: R.length, 'llegan a ×8': R.filter(r => r.tope >= 8).length, 'tiempo en ×4 o más': pc(av(R.map(r => r.x4 / r.n))), 'edificios, primeros 30 s': av(R.map(ini)).toFixed(0), 'edificios, últimos 30 s': av(R.map(fin)).toFixed(0),
     'últimos entre primeros': (av(R.map(fin)) / av(R.map(ini))).toFixed(2) + ' (al ganar ' + (av(W.map(fin)) / (av(W.map(ini)) || 1)).toFixed(2) + ')', ganadas: W.length, derrotas: L.length, 'derrotas por poco': L.filter(cerca).length, 'ciudad al perder': L.length ? Math.round(av(L.map(r => r.pct))) + ' %' : '-',
-    'duración': Math.round(av(R.map(r => r.t))) + ' s', puntos: Math.round(av(R.map(r => r.puntos))), 'cosas nuevas por partida': av(R.map(r => r.pasa.length)).toFixed(1), 'rato más largo sin nada nuevo': Math.round(av(R.map(r => { const t = [0, ...r.pasa.map(p => p[0]), r.t]; return Math.max(...t.slice(1).map((x, i) => x - t[i])); }))) + ' s', misiones: av(R.map(r => r.misiones)).toFixed(1) + ' por partida, cumple ' + pc(R.reduce((s, r) => s + r.cumplidas, 0) / (R.reduce((s, r) => s + r.misiones, 0) || 1)), sorpresas: new Set(R.map(r => r.sorpresa).filter(Boolean)).size + ' distintas, en ' + pc(av(R.map(r => r.sorpresa ? 1 : 0))) + ' de las partidas', 'última furia': R.reduce((s, r) => s + r.furia, 0) + ', vuelve ' + R.reduce((s, r) => s + r.vuelve, 0), 'golpes fuertes': av(R.map(r => r.golpes)).toFixed(1) };
+    'duración': Math.round(av(R.map(r => r.t))) + ' s', puntos: Math.round(av(R.map(r => r.puntos))), 'cosas nuevas por partida': av(R.map(r => r.pasa.length)).toFixed(1), 'rato más largo sin nada nuevo': Math.round(av(R.map(r => { const t = [0, ...r.pasa.map(p => p[0]), r.t]; return Math.max(...t.slice(1).map((x, i) => x - t[i])); }))) + ' s', misiones: av(R.map(r => r.misiones)).toFixed(1) + ' por partida, cumple ' + pc(R.reduce((s, r) => s + r.cumplidas, 0) / (R.reduce((s, r) => s + r.misiones, 0) || 1)), sorpresas: new Set(R.map(r => r.sorpresa).filter(Boolean)).size + ' distintas, en ' + pc(av(R.map(r => r.sorpresa ? 1 : 0))) + ' de las partidas', 'sube de nivel en': pc(av(R.map(r => r.sube > 0 ? 1 : 0))) + ' de las partidas', 'termina con una meta cerca': pc(av(R.map(r => r.meta_k < 0.35 ? 1 : 0))) + ' (a menos de un tercio)', 'última furia': R.reduce((s, r) => s + r.furia, 0) + ', vuelve ' + R.reduce((s, r) => s + r.vuelve, 0), 'golpes fuertes': av(R.map(r => r.golpes)).toFixed(1) };
 }
 
 async function main() {
