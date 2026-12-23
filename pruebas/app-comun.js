@@ -58,7 +58,7 @@ async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.
   return p;
 }
 // cuándo se quedó congelada una página (en estas máquinas pasa, y no es la conexión), y cuándo dejó de oír al servidor del juego
-const PULSO = () => { if (window.__pulso) return; let u = Date.now(); window.__pulso = []; setInterval(() => { const t = Date.now(); if (t - u > 900) window.__pulso.push(new Date(u).toISOString().slice(11, 21) + ' por ' + Math.round((t - u) / 100) / 10 + ' s'); u = t; }, 100); }, congelada = p => p.evaluate(() => (window.__pulso || []).join(' · ') || 'nunca');
+const PULSO = () => { if (window.__pulso) return; let u = Date.now(); window.__pulso = []; setInterval(() => { const t = Date.now(); if (t - u > 900) window.__pulso.push([u, t - u]); u = t; }, 100); }, pausas = v => (v || []).map(([u, ms]) => new Date(u).toISOString().slice(11, 21) + ' por ' + Math.round(ms / 100) / 10 + ' s').join(' · ') || 'nunca', congelada = async p => pausas(await p.evaluate(() => window.__pulso));
 const callado = (p, ms = 1500) => (p.hilos || []).map(s => 'conexión de las ' + new Date(s.t0).toISOString().slice(11, 19) + (s.fin ? ' cerrada a los ' + s.fin + ' s' : '') + ': ' + (s.huecos.filter(h => h[1] > ms).map(h => 'hasta las ' + new Date(s.t0 + h[0] * 1000).toISOString().slice(11, 21) + ' por ' + Math.round(h[1] / 100) / 10 + ' s').join(' · ') || 'nunca') + (s.avisos.length ? ' · avisos: ' + s.avisos.join(' | ') : '')).join(' ‖ ');
 // ---- los requisitos de la app, iguales en los dos teléfonos --------------------------------------------------------------------
 // T, el teléfono: js(función, ...datos) corre adentro de la página · tocar y deslizar son toques de verdad, en puntos de la
@@ -130,7 +130,7 @@ async function pruebas(T) {
       await T.js(teclas); await b.evaluate(teclas); const t0 = Date.now(), f0 = await T.js(() => NET.L.f); let va = false; for (let i = 0; i < 12 && !va; i++) { va = await espera(T, () => NET.checks >= 5, 9000); if (!va) console.log('          app: ' + await T.js(que) + ' · navegador: ' + await b.evaluate(que)); if (!va && await T.js(() => !NET.lock)) break; } if (!va) bad.push(m + ': se atora'); const f1 = await T.js(() => NET.L.f), s = (Date.now() - t0) / 1000; await T.cap('9-' + m);
       const r = [await T.js(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; }), await b.evaluate(() => { clearInterval(window.__b); down.clear(); return [NET.desync, NET.checks]; })]; console.log('        ' + m + ': ' + Math.round((f1 - f0) / s) + ' pasos por segundo, ' + r[0][1] + ' comprobaciones'); if (r[0][0] || r[1][0]) bad.push(m + ': se separaron en el paso ' + (r[0][0] || r[1][0]));
       await T.js(() => netToLobby()); await b.evaluate(() => netToLobby()); await wait(1500);
-    } console.log('        páginas congeladas: la app ' + await T.js(() => (window.__pulso || []).join(' · ') || 'nunca') + ' · el navegador ' + await congelada(b)); console.log('        el navegador no oyó al servidor: ' + callado(b));
+    } console.log('        páginas congeladas: la app ' + pausas(await T.js(() => window.__pulso)) + ' · el navegador ' + await congelada(b)); console.log('        el navegador no oyó al servidor: ' + callado(b));
     bad.push(...b.errs); await T.js(() => { window.__cada = 6; netLeave(); toTitle(); }); await b.shut(); return none(bad);
   });
   await req(T.p + '-10', 'La app sirve de control para la tele, y regresa al juego', async () => {

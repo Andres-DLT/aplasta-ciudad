@@ -260,6 +260,7 @@ function netPump() {
   if (slept > 1) NET.slept += slept;   // this page was the one asleep: that silence was not the other's, and what it said is still to be read
   if (slept > 1 || NET.link === 'p2p') NET.relT = t;
   NET.pipes.check(!NET.peerId, !!NET.peerId && bothWays());
+  if (NET.lock && t - NET.relT > 5) NET.pipes.spare();   // a round through our server: the reserve stands by, connected and silent, to come in at once
   if (NET.role === 'guest' && !NET.peerId && NET.state !== 'closed' && NET.state !== 'ver' && serverUp()) {
     netJoinPing(false);
     if (NET.state === 'looking' && t - NET.lookT > 12) NET.state = 'nohost';

@@ -17,17 +17,26 @@ function salaOpen(opt) {
     tv: '', tvHeard: 0, holaT: -9, closed: false, pump: 0,
   };
   const tv = S.role === 'tv';
-  const sig = (o, n) => { if (!S.pipes) return false; o.f = S.id; o.n = n || ++S.n; return S.pipes.send(JSON.stringify(o), o.to); };
+  const sig = (o, n) => {
+    if (!S.pipes) return false;
+    const p = o.t !== 'sdp' && o.t !== 'ice' && S.peers.get(o.to), all = !!p && both(p);
+    if (all && lost(p)) o.sin = 1;
+    o.f = S.id; o.n = n || ++S.n;
+    return S.pipes.send(JSON.stringify(o), o.to, all);
+  };
   S.up = () => !!S.pipes && S.pipes.up();
   const open = dc => dc && dc.readyState === 'open';
   function peer(id) {
     let p = S.peers.get(id);
-    if (!p) { p = { id, pc: null, dc: null, link: '', heard: salaNow(), openT: 0, dirT: -99, deafT: -99, linkT: 0, ice: [] }; S.peers.set(id, p); }
+    if (!p) { p = { id, pc: null, dc: null, link: '', heard: salaNow(), openT: 0, dirT: -99, deafT: -99, relT: 0, sinT: -99, linkT: 0, ice: [] }; S.peers.set(id, p); }
     return p;
   }
   // the direct channel can say it is open and carry nothing: quiet for a moment, everything goes both ways, marked deaf ("I
   // can't hear you directly") so the other side does the same (net.js does it too)
   const quiet = p => salaNow() - p.dirT > 2.5, direct = p => open(p.dc) && (!quiet(p) && salaNow() - p.deafT > 3 || !S.up());
+  // our server can go quiet as well: with nothing from the other on it for a moment, what goes through it goes on the reserve
+  // too, marked sin, and the other side does the same. Never the addresses (net.js does it too)
+  const lost = p => !direct(p) && Math.min(S.pipes.quiet(p.id) / 1000, salaNow() - p.relT) > 2.5, both = p => lost(p) || salaNow() - p.sinT < 3;
   S.link = id => { const p = S.peers.get(id || S.tv); return p ? (direct(p) ? 'p2p' : open(p.dc) ? 'relay' : p.link) : ''; };
   S.send = (to, o) => { // the direct channel when it is open, the server otherwise
     if (S.closed || !to) return;
@@ -37,7 +46,7 @@ function salaOpen(opt) {
     o.to = to; sig(o, n);
   };
   S.all = o => { for (const id of S.peers.keys()) S.send(id, Object.assign({}, o)); };
-  function drop(p) { try { if (p.dc) p.dc.close(); if (p.pc) p.pc.close(); } catch (e) { /* gone */ } p.pc = p.dc = null; p.ice = []; p.dirT = p.deafT = -99; }
+  function drop(p) { try { if (p.dc) p.dc.close(); if (p.pc) p.pc.close(); } catch (e) { /* gone */ } p.pc = p.dc = null; p.ice = []; p.dirT = p.deafT = p.sinT = -99; }
   function makePc(p) {
     drop(p);
     if (typeof RTCPeerConnection === 'undefined' || NET_Q.get('p2p') === '0') return null;
@@ -80,7 +89,9 @@ function salaOpen(opt) {
     const o = JSON.parse(s);
     if (!o || !o.f || o.f === S.id) return;
     if (!o.to || o.to === S.id) S.pipes.hear(o.f, pipe);
-    const p = o.deaf && o.to === S.id && S.peers.get(o.f); if (p && salaNow() - p.openT > 3) p.deafT = salaNow();
+    const p = o.to === S.id && S.peers.get(o.f);
+    if (p && o.sin) p.sinT = salaNow();
+    if (p && o.deaf && salaNow() - p.openT > 3) p.deafT = salaNow();
     if (seenBefore(o) || o.to && o.to !== S.id) return;
     recv(o);
   }
@@ -130,7 +141,8 @@ function salaOpen(opt) {
   function tick() { // every 100 ms: say hello until the TV answers, keep the links alive, notice who is gone
     if (S.closed) return;
     const t = salaNow();
-    S.pipes.check(tv ? !S.peers.size : !S.tv);
+    let quietOne = false; for (const p of S.peers.values()) { if (direct(p)) p.relT = t; else if (both(p)) quietOne = true; }
+    S.pipes.check(tv ? !S.peers.size : !S.tv, quietOne);
     if (tv) {
       for (const p of [...S.peers.values()]) {
         if (t - p.heard > 8) { drop(p); S.peers.delete(p.id); opt.onPeer && opt.onPeer(p.id, 'gone'); continue; }

@@ -4,8 +4,8 @@
 // The game's own is its Supabase project, the same one that keeps the world records (records.js): a Realtime channel named
 // after the room's code. It only passes messages along; nothing of a room is kept there.
 // Two free public MQTT brokers (HiveMQ, EMQX) wait in reserve: they are meant for tests and anyone may listen on them, so
-// they come in only when ours doesn't answer or nobody shows up on it. A phone that was heard on ours is never written to
-// on them, so the addresses the two phones trade to connect stay off them.
+// they come in only when ours doesn't answer or nobody shows up on it, and stand by in a round that goes through ours. The
+// addresses the two phones trade to connect stay off them when they met on ours.
 //
 // Any of them can go quiet without closing (a phone that changes networks): each connection asks for a sign of life and
 // opens another one when there is none (pipeLife), and a round that stops hearing the other goes on by the reserve too.
