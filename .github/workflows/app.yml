@@ -5,7 +5,7 @@ name: App
 on:
   workflow_dispatch:
     inputs:   # by hand, on any branch: one part alone, one check alone, and which Mac
-      solo: { description: 'salas, android, iphone, sonda (el servidor del juego), o vacío para todo', default: '' }
+      solo: { description: 'salas, android, iphone, sonda (el servidor del juego), servidor (sondas y salas a la vez), o vacío para todo', default: '' }
       req: { description: 'un requisito, como APP-9 (se repite 3 veces)', default: '' }
       mac: { description: 'xcode-27 o macos-26', default: 'xcode-27' }
   push:
@@ -17,16 +17,17 @@ env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:
   sonda:   # by hand only: how the game's server passes messages, second by second
-    if: ${{ inputs.solo == 'sonda' }}
+    if: ${{ inputs.solo == 'sonda' || inputs.solo == 'servidor' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy: { matrix: { sonda: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
-      - run: cd pruebas && npm install --no-save --no-audit --no-fund --loglevel=error ws@8.18.0 > /dev/null && node sonda.js 170
+      - run: cd pruebas && npm install --no-save --no-audit --no-fund --loglevel=error ws@8.18.0 > /dev/null && JUNTOS=1 node sonda.js 230 500
   salas:   # the rooms, through the real servers
-    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]')) && (!inputs.solo || inputs.solo == 'salas') }}
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]')) && (!inputs.solo || inputs.solo == 'salas' || inputs.solo == 'servidor') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -34,8 +35,9 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - name: Probar las salas
+        env: { SOLO: '${{ inputs.req }}', JUNTOS: "${{ inputs.solo == 'servidor' && '1' || '' }}", MOTORES: "${{ inputs.req && 'chromium' || 'chromium webkit' }}" }
         run: |
-          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium webkit > /dev/null 2>&1   # webkit: Safari's engine, the iPhone's
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps $MOTORES > /dev/null 2>&1   # webkit: Safari's engine, the iPhone's
           MINUTOS=6 node salas.js
   android:
     if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]')) && (!inputs.solo || inputs.solo == 'android') }}

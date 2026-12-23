@@ -2,14 +2,14 @@
 // Las salas por los servidores de verdad (el del juego, en Supabase, y los de reserva), entre navegadores de esta máquina:
 // dice si contestan, qué tan rápido, y si la partida aguanta. Necesita internet abierto: node salas.js
 // (EXTRA='rt=ws://…' usa otro servidor, para probar esto mismo sin internet)
-const { wait, req, none, navegador, fin } = require('./app-comun');
+const { wait, req, none, navegador, congelada, callado, fin } = require('./app-comun');
 const ya = (p, fn, ms, a) => p.waitForFunction(fn, a, { timeout: ms }).then(() => true, () => false);
 const estado = p => p.evaluate(() => ({ st: NET.state, link: NET.link, ms: Math.round(NET.rtt * 1000), nuestro: !!NET.pipes.list.find(c => c.main && c.up), reserva: NET.pipes.spared }));
 async function sala(q = '', conSafari = false) {
   const a = await navegador(q, undefined, undefined, conSafari), t0 = Date.now(), code = await a.evaluate(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); return NET.code; }); await ya(a, () => NET.pipes.up(), 30000); const abre = Date.now() - t0;
   const b = await navegador('sala=' + code + (q ? '&' + q : '')), t1 = Date.now(), ok = (await Promise.all([a, b].map(p => ya(p, () => NET.state === 'ready', 45000)))).every(Boolean), junta = Date.now() - t1; if (ok && !/p2p=0/.test(q)) await Promise.all([a, b].map(p => ya(p, () => NET.link === 'p2p', 15000))); await wait(3500);
   const s = [await estado(a), await estado(b)]; console.log('        el servidor contesta en ' + abre + ' ms, los dos se encuentran en ' + junta + ' ms: ' + s[0].link + ', ' + s[0].ms + ' ms ida y vuelta' + (s[0].reserva ? ', con la reserva abierta' : ''));
-  return { a, b, code, ok, s, end: async () => { await a.shut(); await b.shut(); } };
+  return { a, b, code, ok, s, end: async () => { for (const [n, p] of [['J1', a], ['J2', b]]) { const c = await congelada(p).catch(() => '?'), q = callado(p); if (c !== 'nunca' || / por /.test(q)) console.log('        ' + n + ' se congeló: ' + c + ' · no oyó al servidor: ' + q); } await a.shut(); await b.shut(); } };
 }
 async function jugar(r, m, ka, kb, seg) {
   await r.b.evaluate(k => { NET.kind = k; sendLobby(); }, kb); await wait(500); await r.a.evaluate(([k, m]) => { NET.kind = k; NET.mode = m; sendLobby(); netStartGame(); }, [ka, m]);
@@ -22,6 +22,7 @@ async function jugar(r, m, ka, kb, seg) {
   await Promise.all([r.a, r.b].map(p => p.evaluate(() => netToLobby()))); await wait(1200); return bad;
 }
 (async () => {
+  if (process.env.JUNTOS) await wait(300000 - Date.now() % 300000);   // con las sondas (sonda.js), a la vez
   await req('SAL-1', 'Dos teléfonos se encuentran por el servidor del juego y juegan con conexión directa', async () => {
     const r = await sala(); if (!r.ok) { await r.end(); return 'no se conectan: ' + JSON.stringify(r.s); } const bad = []; if (!r.s[0].nuestro || !r.s[1].nuestro) bad.push('no fue por el servidor del juego'); if (r.s[0].link !== 'p2p') bad.push('no hubo conexión directa: ' + r.s[0].link);
     bad.push(...await jugar(r, 'coop', 'reptil', 'golem', 20), ...r.a.errs, ...r.b.errs); await r.end(); return none(bad);
@@ -32,7 +33,6 @@ async function jugar(r, m, ka, kb, seg) {
   });
   await req('SAL-6', 'Una partida de más de dos minutos por el servidor del juego no se queda callada ni se corta', async () => {
     const r = await sala('p2p=0'); if (!r.ok) { await r.end(); return 'no se conectan: ' + JSON.stringify(r.s); } const bad = []; for (const m of ['coop', 'vs']) { if (m === 'coop') await Promise.all([r.a, r.b].map(p => p.evaluate(() => { const u = updatePlay2; updatePlay2 = dt => { if (NET.L && NET.L.f % 30 === 0) for (const q of PL.list) q.M.hp = 100; u(dt); }; }))); bad.push(...await jugar(r, m, 'pulpo', 'reptil', 70)); }
-    for (const [n, p] of [['J1', r.a], ['J2', r.b]]) for (const s of p.hilos || []) console.log('        ' + n + ': conexión de ' + Math.round((Date.now() - s.t0) / 1000) + ' s' + (s.fin ? ', cerrada a los ' + s.fin : '') + ', callada en ' + (s.huecos.map(h => h[0] + ' s por ' + h[1] + ' ms').join(' · ') || 'ningún momento') + (s.avisos.length ? ' · avisos: ' + s.avisos.join(' | ') : ''));
     bad.push(...r.a.errs, ...r.b.errs); await r.end(); return none(bad);
   });
   await req('SAL-7', 'El motor de Safari y el de Chrome juegan la misma partida por el servidor del juego, y si uno se congela sigue donde iba', async () => {
