@@ -6,7 +6,9 @@
 // - Both connect to the game's server (servidor.js) and talk on a channel named after the room's code. That is only to meet.
 // - Through it they set up a direct WebRTC data channel between the two phones (STUN finds each one's address).
 // - If the direct channel can't open (some mobile networks block it), or goes quiet halfway (a phone that changes from
-//   Wi-Fi to mobile data), the game's messages go through the server instead: a little slower, but it plays.
+//   Wi-Fi to mobile data), the game's messages go through the server instead: a little slower, but it plays. The direct
+//   channel is tried again now and then.
+// - If one phone goes silent (a call, another app, no signal), the round waits for it and goes on where it was (netWait).
 // - Both must run the same round (NET_V): with an older or newer game on the other side, each one is told who has to update.
 //
 // How the round stays the same on both phones: each phone runs the whole two-player game (players.js) itself, with
@@ -19,7 +21,7 @@ const NET = {
   on: false, role: '', code: '', id: '', peerId: '', state: '', link: '', me: 0, lock: false,
   mode: 'coop', kind: 'reptil', other: '', city: 2, night: false, lvl: 0, pick: '', pickT: 0, g: 0, L: null,
   pipes: null, ver: 0, verT: -99, pc: null, dcR: null, dcU: null, seen: new Set(), seenQ: [], n: 0,
-  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, trips: [], rtt: 0,   // rtt: a quick one among the last trips there and back, so slow moments (the page still loading) don't count
+  lastHeard: 0, openT: 0, dirT: -99, deafT: -99, relT: 0, sinT: -99, tickT: 0, slept: 0, tries: 0, trips: [], rtt: 0,   // rtt: a quick one among the last trips there and back, so slow moments (the page still loading) don't count
   pingT: 0, joinT: 0, linkT: 0, lookT: 0, lobbyT: 0, away: 0, remotePause: false, stallT: 0, desync: 0, camAcc: [0, 0],
   prev: null, pump: 0, why: '', rs: [0, 0],
 };
@@ -39,9 +41,18 @@ function netNow() { return performance.now() / 1000; }
 function serverUp() { return !!NET.pipes && NET.pipes.up(); }
 function viaServer(o, n) { // n: the number it already went out with on the direct channel
   if (!NET.pipes) return false;
+  const all = !!o.to && o.to === NET.peerId && bothWays();
+  if (all && srvQuiet()) o.sin = 1;
   o.f = NET.id; o.n = n || ++NET.n;
-  return NET.pipes.send(JSON.stringify(o), o.to || (o.t === 'sdp' || o.t === 'ice' ? NET.peerId : ''));
+  return NET.pipes.send(JSON.stringify(o), o.to || (o.t === 'sdp' || o.t === 'ice' ? NET.peerId : ''), all);
 }
+// Our server can say it is open and carry nothing too. With nothing from the other on it for a moment, what goes through it
+// goes on the reserve as well, marked sin ("I can't hear you on ours") so the other side does the same; when ours carries
+// again, the reserve rests. The addresses the phones trade (sdp, ice) never go this way: they carry no o.to
+function srvQuiet() {
+  return NET.state === 'ready' && NET.link !== 'p2p' && Math.min(NET.pipes.quiet(NET.peerId) / 1000, netNow() - NET.relT) > (NET.lock && scene === 'play' && !NET.remotePause ? 1.5 : 4);
+}
+function bothWays() { return srvQuiet() || netNow() - NET.sinT < 3; }
 function dcOpen(dc) { return dc && dc.readyState === 'open'; }
 // Nothing has come on the direct channel for a moment: it may say it is open and carry nothing. Then everything goes both
 // ways, the direct channel and the server, marked deaf ("I can't hear you directly") so the other side does the same; when
@@ -63,6 +74,7 @@ function onServerMsg(s, pipe) {
   const o = JSON.parse(s);
   if (!o || o.f === NET.id) return;
   if (o.f && (!o.to || o.to === NET.id)) NET.pipes.hear(o.f, pipe);
+  if (o.sin && o.to === NET.id && o.f === NET.peerId) NET.sinT = netNow();
   if (o.deaf && o.to === NET.id && o.f === NET.peerId && netNow() - NET.openT > 3) NET.deafT = netNow();   // (one sent just before the channel opened says nothing)
   if (seenBefore(o) || o.to && o.to !== NET.id) return;
   netRecv(o, 'server');
@@ -81,7 +93,7 @@ function netOpen(role, code) {
   clearTimeout(NET.closeT);   // the room just left closes now, not later on top of this one
   if (NET.on || NET.pipes) netClose();
   Object.assign(NET, { on: true, role, code, id: netRand(10), peerId: '', link: '', me: role === 'host' ? 0 : 1, lock: false, other: '', g: 0, L: null,
-    state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, trips: [], rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
+    state: role === 'host' ? 'waiting' : 'looking', lastHeard: 0, tickT: netNow(), slept: 0, trips: [], rtt: 0, remotePause: false, desync: 0, why: '', joinT: netNow(), lookT: netNow(), n: 0 });
   NET.seen.clear(); NET.seenQ.length = 0;
   if (!NET.prev) NET.prev = { mode, cityNum, nightStart, kinds: PL.kinds.slice(), monKind };
   NET.kind = monKind; NET.mode = netModeOk(NET.mode); NET.city = cityNum; NET.night = nightStart; CAMPS.two = loadCamp(CAMP2_KEY); NET.lvl = CAMPS.two.lvl; NET.pick = '';
@@ -108,7 +120,7 @@ function netLeave(quiet) { // out of the room: tell the other, then the game as 
 }
 function dropPeer() {
   try { if (NET.dcR) NET.dcR.close(); if (NET.dcU) NET.dcU.close(); if (NET.pc) NET.pc.close(); } catch (e) { /* gone */ }
-  NET.pc = NET.dcR = NET.dcU = null; NET.pendingIce = []; NET.dirT = NET.deafT = -99; NET.trips = [];
+  NET.pc = NET.dcR = NET.dcU = null; NET.pendingIce = []; NET.dirT = NET.deafT = NET.sinT = -99; NET.trips = [];
 }
 function netJoinPing(now) {
   const t = netNow();
@@ -141,7 +153,7 @@ function makePeer() {
   };
   const hook = dc => {
     dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === NET.peerId) { NET.dirT = netNow(); if (!seenBefore(o)) netRecv(o, 'p2p'); } } catch (er) { /* not ours */ } };
-    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.openT = NET.dirT = netNow(); NET.link = 'p2p'; if (NET.state === 'linking') linkReady(); } };
+    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.openT = NET.dirT = netNow(); NET.link = 'p2p'; NET.tries = 0; if (NET.state === 'linking') linkReady(); } };
     dc.onclose = () => { if (NET.pc === pc && !dcOpen(NET.dcR)) NET.link = NET.peerId ? 'relay' : ''; };
   };
   pc.ondatachannel = e => { if (e.channel.label === 'r') NET.dcR = e.channel; else NET.dcU = e.channel; hook(e.channel); };
@@ -195,25 +207,26 @@ function netRecv(o, via) {
     if (NET.peerId && NET.peerId !== o.f && netNow() - NET.lastHeard < 8) { viaServer({ t: 'full', to: o.f }); return; }
     if (o.v !== NET_V) { NET.ver = o.v | 0; NET.verT = netNow(); viaServer({ t: 'ver', to: o.f, v: NET_V }); return; }
     const fresh = NET.peerId !== o.f;
-    NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.verT = -99;
+    NET.peerId = o.f; NET.lastHeard = netNow(); NET.slept = 0; NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.verT = -99;
     viaServer({ t: 'welcome', to: o.f, kind: NET.kind, mode: NET.mode });
     // a join means the guest has no link (new, reloaded, or it lost us): set one up again, once a second at most
-    if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); if (NET.lock || NET_ROUND.includes(scene)) netToLobby(); startOffer(); }
+    if (fresh || netNow() - NET.linkT > 1) { NET.state = 'linking'; NET.link = ''; NET.linkT = netNow(); NET.tries = 0; if (NET.lock || NET_ROUND.includes(scene)) netToLobby(); startOffer(); }
     return;
   }
   if (t === 'welcome') {
     if (NET.role !== 'guest' || NET.state === 'ready' && NET.peerId === o.f) return;
-    NET.peerId = o.f; NET.lastHeard = netNow(); NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.mode = netModeOk(o.mode);
+    NET.peerId = o.f; NET.lastHeard = netNow(); NET.slept = 0; NET.other = MON[o.kind] ? o.kind : 'reptil'; NET.mode = netModeOk(o.mode);
     NET.state = 'linking'; NET.link = ''; NET.linkT = netNow();
     return;
   }
   if (t === 'ver') { if (NET.role === 'guest' && !NET.peerId) { NET.state = 'ver'; NET.ver = o.v | 0; } return; }
   if (t === 'full') { if (NET.role === 'guest' && !NET.peerId) NET.state = 'full'; return; }
-  if (o.f !== NET.peerId) return;
-  NET.lastHeard = netNow();
+  if (o.f !== NET.peerId) { if (t === 'ping' && NET.role === 'host' && !NET.peerId) viaServer({ t: 'ido', to: o.f }); return; }   // back after being given up for lost: it is told, and joins again
+  NET.lastHeard = netNow(); NET.slept = 0;
+  if (t === 'ido') { if (NET.role === 'guest') peerLost('lost'); return; }
   if (t === 'sdp') { onSdp(o.d); return; }
   if (t === 'ice') { onIce(o.c); return; }
-  if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); otherRound(o.r); return; }
+  if (t === 'ping') { netSend({ t: 'pong', ts: o.ts }, 'ctl'); if (o.p !== undefined) NET.remotePause = !!o.p; otherRound(o.r); return; }
   if (t === 'pong') { const r = netNow() - o.ts; NET.trips.push(r); if (NET.trips.length > 7) NET.trips.shift(); NET.rtt = [...NET.trips].sort((a, b) => a - b)[(NET.trips.length - 1) >> 2]; tuneDelay(); return; }
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
@@ -243,8 +256,10 @@ function otherRound(r) {
 // ---- every 50 ms: keep the meeting going, check the other is there, resend keys that may have been lost --------------------
 function netPump() {
   if (!NET.on) return;
-  const t = netNow();
-  NET.pipes.check(!NET.peerId);
+  const t = netNow(), slept = t - NET.tickT; NET.tickT = t;
+  if (slept > 1) NET.slept += slept;   // this page was the one asleep: that silence was not the other's, and what it said is still to be read
+  if (slept > 1 || NET.link === 'p2p') NET.relT = t;
+  NET.pipes.check(!NET.peerId, !!NET.peerId && bothWays());
   if (NET.role === 'guest' && !NET.peerId && NET.state !== 'closed' && NET.state !== 'ver' && serverUp()) {
     netJoinPing(false);
     if (NET.state === 'looking' && t - NET.lookT > 12) NET.state = 'nohost';
@@ -252,13 +267,24 @@ function netPump() {
   if (NET.peerId) {
     if (NET.state === 'linking' && t - NET.linkT > (NET_P2P ? 8 : 0.5)) { NET.link = dcOpen(NET.dcR) ? 'p2p' : 'relay'; linkReady(); }
     if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; tuneDelay(); } }
-    if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t, r: NET.lock && NET.L ? NET.L.g : 0 }, 'ctl'); }
+    if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t, r: NET.lock && NET.L ? NET.L.g : 0, p: scene === 'pause' ? 1 : 0 }, 'ctl'); }
     if (NET.state === 'ready' && !NET.lock && t - NET.lobbyT > 3) sendLobby();
     if (NET.lock && NET.L.start && NET.L.have < NET.L.D0 && t - NET.L.startT > 1) { NET.L.startT = t; netSend(Object.assign({}, NET.L.start), 'ctl'); }
     if (NET.pick && t - NET.pickT > 1) netPerkSend();   // the power this phone picked, until the next level starts
-    if (t - NET.lastHeard > (NET.lock ? 10 : 14)) peerLost('lost');
+    // the direct channel is gone for good (a phone that changed networks, or slept): J1 offers another, by our server only
+    if (NET_P2P && NET.role === 'host' && NET.state === 'ready' && NET.link !== 'p2p' && t - NET.dirT > 6 && t - NET.linkT > [20, 40, 60][Math.min(NET.tries, 2)] && NET.pipes.quiet(NET.peerId) < 2000) { NET.linkT = t; NET.tries++; startOffer(); }
+    if (netSilence() > netWait()) peerLost('lost');
   }
   if (NET.lock) lockSend(false);
+}
+
+// how long the other can go without a word before it is given up for lost: longer if it said it paused (a call, another app)
+function netWait() { return !NET.lock ? 14 : NET.remotePause ? 60 : 20; }
+function netSilence() { return netNow() - NET.lastHeard - NET.slept; }
+// the round is stopped waiting for the other: why, and once it has been silent for a while, how much longer it is waited for
+function netWaitText() {
+  const s = netSilence();
+  return (NET.remotePause ? 'TU AMIGO PAUSÓ EL JUEGO' : 'ESPERANDO A TU AMIGO…') + (s > 4 ? (NET.remotePause ? ' · ' : ' ') + Math.max(1, Math.ceil(netWait() - s)) + ' S' : '');
 }
 
 // ---- the round in step with each other -------------------------------------------------------------------------------------
@@ -338,7 +364,7 @@ function netAfterStep() {
 function lockSend(force) { // the keys the other may not have yet, all in one message, so a lost one costs nothing
   const L = NET.L; if (!L || L.gen <= L.acked) return;
   const t = netNow();
-  if (t - L.sendT < (NET.link !== 'p2p' ? RELAY_GAP : force ? 0 : 0.045)) return;
+  if (t - L.sendT < (NET.link !== 'p2p' ? netSilence() > 3 ? 0.5 : RELAY_GAP : force ? 0 : 0.045)) return;   // to one that went silent, only now and then
   L.sendT = t;
   const s = Math.max(L.acked + 1, L.gen - 90), d = [];
   for (let k = s; k <= L.gen; k++) d.push(L.inp[NET.me].get(k) || NO_KEYS);
@@ -590,7 +616,7 @@ function drawHudNet() {
   }
   if (NET.lock && scene === 'play' && netNow() - NET.okT > 0.35) {
     box5(g, 0, 138, RW, 18, veil(0.72));
-    text5(g, NET.remotePause ? 'TU AMIGO PAUSÓ EL JUEGO' : 'ESPERANDO A TU AMIGO…', RW / 2, 144, COL.yellow, { align: 'center' });
+    text5(g, netWaitText(), RW / 2, 144, COL.yellow, { align: 'center' });
   }
   if (NET_Q.get('debug')) text5(g, 'P' + NET.L.f + ' D' + NET.L.D + ' ' + NET.link + ' ' + Math.round(NET.rtt * 1000) + 'MS' + (NET.desync ? ' DESYNC ' + NET.desync : ''), 4, RH - 10, NET.desync ? COL.red : COL.gray);
 }
@@ -643,7 +669,7 @@ function netBoot() {
   UI.from = [['main', null, 'net'], ['net', null, 'joincode']];
   UI.scr = 'lobby'; UI.key = '';
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && NET.on) { NET.pipes.kick(); NET.lastHeard = Math.max(NET.lastHeard, netNow() - 4); } });   // a phone back from sharing the link
+document.addEventListener('visibilitychange', () => { if (!document.hidden && NET.on) NET.pipes.kick(); });   // a phone back from sharing the link, or from a call
 addEventListener('pagehide', () => { if (NET.on) { try { netSend({ t: 'bye' }, 'ctl'); } catch (e) { /* gone */ } } });
 // tests (?debug=1): the parts of the fingerprint, to find where two copies part ways
 function netParts() {

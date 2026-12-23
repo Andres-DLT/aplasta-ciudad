@@ -21,11 +21,11 @@ function serve() {
 }
 function salasUp() { // el servidor de salas del juego: un canal de Supabase Realtime, lo justo para que dos se encuentren
   const WS = require('ws'), rooms = new Map(); rt = new WS.Server({ port: RT });
-  rt.on('connection', c => { let T = ''; c.on('message', b => {
-    const m = JSON.parse(b), back = (o, topic) => c.send(JSON.stringify({ event: 'phx_reply', topic, ref: m.ref, payload: { status: 'ok', response: o } }));
+  rt.on('connection', c => { let T = ''; c.on('message', b => {   // c.mudo: esa conexión sigue abierta, pero ya no lleva nada · c.sordo: solo deja de recibir
+    if (c.mudo) return; const m = JSON.parse(b), back = (o, topic) => c.sordo || c.send(JSON.stringify({ event: 'phx_reply', topic, ref: m.ref, payload: { status: 'ok', response: o } }));
     if (m.event === 'phx_join') { T = m.topic; if (!rooms.has(T)) rooms.set(T, new Set()); rooms.get(T).add(c); back({ postgres_changes: [] }, T); }
     else if (m.event === 'heartbeat') back({}, 'phoenix');
-    else if (m.event === 'broadcast') { pasa.rt.push({ at: Date.now(), s: m.payload.payload.s }); for (const o of rooms.get(T) || []) if (o !== c) o.send(JSON.stringify({ event: 'broadcast', topic: T, ref: null, payload: m.payload })); }
+    else if (m.event === 'broadcast') { pasa.rt.push({ at: Date.now(), s: m.payload.payload.s }); for (const o of rooms.get(T) || []) if (o !== c && !o.mudo && !o.sordo) o.send(JSON.stringify({ event: 'broadcast', topic: T, ref: null, payload: m.payload })); }
   }); c.on('close', () => rooms.has(T) && rooms.get(T).delete(c)); });
 }
 function brokerUp() { // los de reserva: un servidor MQTT en esta máquina, en lugar de los públicos
@@ -505,6 +505,23 @@ async function main() {
       for (const p of [r.h, r.g]) await p.evaluate(() => { window.__b = setInterval(() => { if (scene !== 'play') return; for (const k of ['KeyW', 'KeyK', 'KeyA']) Math.random() < 0.5 ? down.add(k) : down.delete(k); if (Math.random() < 0.4) hit.add(['KeyJ', 'Space'][Math.floor(Math.random() * 2)]); }, 90); });
       const d0 = (await lee())[0][4]; for (const q of quien) await r[q].evaluate(muda); await wait(5000); const a = await lee(); await wait(9000); const b = await lee(); if (!b.every((x, i) => x[0] === 'relay' && !x[2] && x[3] === 'play' && x[1] - a[i][1] > 180)) bad.push(n + ': ' + JSON.stringify([d0, a, b]));
       for (const q of quien) await r[q].evaluate(() => window.__habla()); await wait(8000); const c = await lee(); if (!c.every((x, i) => x[0] === 'p2p' && !x[2] && x[1] > b[i][1] + 150)) bad.push(n + ', al volver: ' + JSON.stringify([b, c])); if (!(await r.h.evaluate(() => NET.checks)) ) bad.push(n + ': sin comprobaciones'); bad.push(...r.h.errs, ...r.g.errs); await r.end(); } return none(bad);
+  });
+
+  await req('LIN-19', 'Si el servidor del juego se queda callado sin cerrarse, la partida sigue por los de reserva, y regresa sola', async () => {
+    const r = await room({ hq: BROKER + '&p2p=0', gq: BROKER + '&p2p=0' }), bad = [], dos = f => Promise.all([r.h, r.g].map(p => p.evaluate(f))); await start(r, 'vs', 'reptil', 'golem'); await dos(() => { window.__q = 0; setInterval(() => { window.__q = Math.max(window.__q, netNow() - NET.okT); }, 50); });
+    for (const [n, calla] of [['los dos', () => { for (const c of rt.clients) c.mudo = true; }], ['uno solo deja de recibir', () => { [...rt.clients][0].sordo = true; }]]) {
+      await dos(() => { window.__q = 0; }); calla(); await wait(4500); const a = await dos(() => NET.L ? NET.L.f : 0); await wait(2500); const b = await dos(() => [scene, NET.L ? NET.L.f : 0, NET.desync, Math.round(window.__q * 10) / 10]); if (!b.every((x, i) => x[0] === 'play' && x[1] - a[i] > 45 && !x[2] && x[3] < 4.5)) bad.push(n + ': ' + JSON.stringify([a, b]));
+      const vuelve = await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => NET.peerId && NET.pipes.quiet(NET.peerId) < 1000 && !bothWays(), null, { timeout: 15000 }).then(() => true, () => false))); await wait(3500); pasa.mq.length = pasa.rt.length = 0; const c = await dos(() => NET.L ? NET.L.f : 0); await wait(3000); const d = await dos(() => [scene, NET.L ? NET.L.f : 0, NET.desync, NET.checks]); if (!vuelve.every(Boolean) || pasa.mq.length > 3 || pasa.rt.length < 30 || !d.every((x, i) => x[0] === 'play' && x[1] - c[i] > 60 && !x[2] && x[3] > 2)) bad.push(n + ', al volver: ' + JSON.stringify([vuelve, pasa.mq.length, pasa.rt.length, c, d]));
+    } if (pasa.mq.some(x => /"t":"(sdp|ice)"/.test(x.s))) bad.push('las direcciones pasan por la reserva'); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
+  });
+  const congela = (p, s) => p.evaluate(s => { const t = performance.now(); while (performance.now() - t < s * 1000); }, s);   // la página no hace nada, como cuando el teléfono la detiene
+  await req('LIN-20', 'Si un teléfono se congela, o su dueño sale un momento de la app, la partida lo espera y sigue donde iba', async () => {
+    const r = await room(), bad = [], lee = () => Promise.all([r.h, r.g].map(p => p.evaluate(() => [scene, NET.L && NET.L.g, NET.L ? NET.L.f : 0, NET.desync, NET.link]))), sigue = async (n, antes) => { await wait(3500); const x = await lee(); if (!x.every((v, i) => v[0] === 'play' && v[1] === antes[i][1] && v[2] - antes[i][2] > 90 && !v[3])) bad.push(n + ': ' + JSON.stringify([antes, x])); return x; }; await start(r, 'coop', 'reptil', 'golem');
+    const a = await lee(), f1 = congela(r.g, 13); await wait(9000); const s1 = await r.h.evaluate(() => [scene, netWaitText()]); await f1; if (s1[0] !== 'play' || !/^ESPERANDO A TU AMIGO… \d+ S$/.test(s1[1])) bad.push('mientras espera: ' + s1); const b = await sigue('se congela 13 s', a);
+    await r.g.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => window.__fuera, configurable: true }); window.__fuera = true; document.dispatchEvent(new Event('visibilitychange')); setTimeout(() => NET.pc && NET.pc.close(), 300); }); await wait(700); const f2 = congela(r.g, 24); await wait(500); [...rt.clients].pop().close(); await wait(20000); const s2 = await r.h.evaluate(() => [scene, netWaitText()]); await f2; if (s2[0] !== 'play' || !/^TU AMIGO PAUSÓ EL JUEGO · \d+ S$/.test(s2[1])) bad.push('mientras está fuera: ' + s2);
+    await r.g.evaluate(() => { window.__fuera = false; document.dispatchEvent(new Event('visibilitychange')); netResume(); }); await wait(1500); await sigue('sale 24 s de la app', b);
+    if (!(await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => NET.link === 'p2p', null, { timeout: 30000 }).then(() => true, () => false)))).every(Boolean)) bad.push('la conexión directa no vuelve: ' + JSON.stringify(await lee())); const c = await lee(); await sigue('de nuevo directa', c);
+    await r.h.evaluate(() => { netWait = () => 3; }); await congela(r.g, 7); const t0 = Date.now(), junta = await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => scene === 'title' && UI.scr === 'lobby' && NET.state === 'ready', null, { timeout: 12000 }).then(() => true, () => false))); if (!junta.every(Boolean)) bad.push('si lo dan por perdido, no regresa a la sala: ' + JSON.stringify([junta, await lee()])); bad.push(...r.h.errs, ...r.g.errs); await r.end(); return none(bad);
   });
 
   await req('LIN-12', 'Si la partida se corta mientras golpeas, los golpes no tocan nada de la sala', async () => {
