@@ -249,6 +249,7 @@ function puffDust(x, y, z, k) {
   fx('dust', x + a, y, z + b, c, d, e, f, 1.2 * k, 3.4 * k);
 }
 function updateParticles(dt) {
+  const gk = gravK();   // reglas.js
   _dustBudget = 70;
   for (const P of FXP.pools) {
     for (let i = 0; i < FXN; i++) {
@@ -256,7 +257,7 @@ function updateParticles(dt) {
       P.life[i] -= dt;
       if (P.life[i] <= 0) { P.alive[i] = 0; P.live--; continue; }
       const K = FXL[P.k[i]];
-      P.vy[i] += K.gy * dt;
+      P.vy[i] += (K.gy < 0 ? K.gy * gk : K.gy) * dt;
       const d = Math.max(0, 1 - K.drag * dt);
       P.vx[i] *= d; P.vz[i] *= d; if (K.gy > -10) P.vy[i] *= d;
       P.x[i] += P.vx[i] * dt; P.y[i] += P.vy[i] * dt; P.z[i] += P.vz[i] * dt;

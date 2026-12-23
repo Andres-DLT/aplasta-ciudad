@@ -207,7 +207,7 @@ function modeLine(m) { // each mode in a few words
   if (m === 'campaign') { const c = m === mode ? camp : CAMPS.one; return t('Nivel ', 'Level ') + (c.lvl + 1) + ': ' + desc(CAMP_LEVELS[c.lvl].name); }
   if (m === 'time') return t('Derriba el ' + p + ' en ' + min + ' minutos', 'Smash ' + p + ' in ' + min + ' minutes');
   if (m === 'free') return t('Derriba el ' + p + ', sin reloj', 'Smash ' + p + ', no clock');
-  if (m === 'daily') return t('La misma ciudad para todos hoy', 'The same city for everyone today') + (rachaN() ? ' · ' + rachaText() : '');   // racha.js
+  if (m === 'daily') return reglaToday() + (rachaN() ? ' · ' + rachaText() : '');   // reglas.js, racha.js
   return desc(modeLines(m)[1].s);
 }
 function monSwap(d) { cycleMonster(d); }
@@ -222,9 +222,9 @@ function homeHtml(sheet) {
   h += btn('pb main play', RETO.on ? t('ACEPTAR RETO', 'TAKE IT ON') : t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
   if (RETO.on && !sheet) h += '<div class="hint inst reto"><b>' + dEsc(retoHome()) + '</b><br>' + dEsc(desc(MODE_NAME[md]) + ' · ' + shareCity()) + btn('', t('Quitar', 'Remove'), retoOff) + '</div>';   // reto.js: a friend's challenge
   else if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b> para empezar.', 'Tap <b>PLAY</b> to start.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
-  if (!RETO.on || sheet) h += btn('chip', dEsc(desc(MODE_NAME[md])) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
+  if (!RETO.on || sheet) h += btn('chip', dEsc(desc(MODE_NAME[md]) + (md === 'daily' ? ': ' + reglaLow(reglaDe(today())) : '')) + ' · <u>' + t('cambiar', 'change') + '</u>', () => openScr('pick', { what: 'mode' }));
   if (twoP()) h += '<div class="p2">' + [0, 1].map(i => btn('chip', t('J', 'P') + (i + 1) + ': ' + dEsc(desc(MON[PL.kinds[i]].tag)), () => openScr('pick', { what: 'p' + i }))).join('') + '</div>';
-  else if (!RETO.on) h += rachaNudge() && !sheet && DUI.hintOff ? btn('chip fl', dico('flame') + ' ' + rachaText() + ' · <u>' + t('jugar el reto de hoy', "play today's challenge") + '</u>', () => setMode('daily')) : '<div class="goal">' + dEsc(modeLine(md)) + '</div>';
+  else if (!RETO.on) h += rachaNudge() && !sheet && DUI.hintOff ? btn('chip fl', dico('flame') + ' ' + rachaText() + ' · <u>' + t('jugar el reto de hoy', "play today's challenge") + '</u>', () => setMode('daily')) : '<div class="goal">' + dEsc(md === 'daily' ? t('La misma ciudad para todos hoy', 'The same city for everyone today') + (rachaN() ? ' · ' + rachaText() : '') : modeLine(md)) + '</div>';
   h += '<div class="icons">' + btn('', '<span>' + dico('friends') + '</span>' + t('Amigos', 'Friends'), () => openScr('friends')) +
     btn('', '<span>' + dico('trophy') + '</span>' + t('Récords', 'Records'), () => { if (typeof wrOn === 'function' && wrOn()) wrOpen('list'); else openScr('records'); }) +
     (typeof postCount === 'function' && postCount() ? btn('', '<span>' + dico('card') + (postUnseen() ? '<em class="dot"></em>' : '') + '</span>' + t('Postales', 'Postcards'), () => openScr('postales')) : '') +   // postales.js

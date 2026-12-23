@@ -71,7 +71,7 @@ function titanWalk(m, dt) { // each player's step: a giant walks through the bui
 }
 
 // ---- the last stretch ------------------------------------------------------------------------------------------------------
-function brittle() { return HX.fin > 0 || furyOn() ? 2 : 1; }   // how many times harder every blow lands on the city
+function brittle() { return HX.fin > 0 || furyOn() || HX.rule === 'prisa' ? 2 : 1; }   // how many times harder every blow lands on the city
 function finalStep(dt) {
   if (HX.fin > 0) {
     if (BOSS.on) { HX.fin = 0; return; }   // the campaign's boss: now it is a duel
@@ -145,7 +145,7 @@ function emoStep(dt) {
   if (state.ending) { if (sorOn() && HX.ev.id !== 'rival') sorEnd(); return; }   // the round is over: whoever ended it a giant stays one on the last screen
   if (HX.titan > 0) { HX.titan -= dt; if (HX.titan <= 0) titanEnd(); }
   else if (c.fill > 0 || c.lv > 1) { c.fill -= dt / comboLast(c.lv); if (c.fill <= 0) comboDown(false); }
-  finalStep(dt); sorStep(dt); misStep(dt);
+  finalStep(dt); reglaStep(dt); sorStep(dt); misStep(dt);
   const left = timed() && !(BOSS.on && !BOSS.dead) && !vsOn() ? Math.ceil(tune.roundTime - clockT()) : 99;   // the last ten seconds, one by one
   if (left !== HX.tick) { if (left <= 10 && left > 0) sfx('beep', left <= 3 ? 0.9 : 0.5); HX.tick = left; }
 }

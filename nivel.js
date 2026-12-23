@@ -97,9 +97,9 @@ function nivText(k) { return t('Nivel ', 'Level ') + nivOf(k); }
 function nivBar(k) { return '<span class="nivb" aria-hidden="true"><i style="width:' + Math.round(100 * nivPart(k)) + '%"></i></span>'; }   // ui.js: under its name
 
 // ---- one goal at the end of a round, and only one: the nearest -----------------------------------------------------------------------
-// Something far away is not a goal: it is only shown when a third or less is missing. A level is always near enough.
+// Something far away is not a goal: it is only shown when a quarter or less is missing. A level is always near enough.
 function metaCerca() { // { text, k }: k is how much is missing, from 0 (it was that close) to 1
-  const L = [], far = 0.35, st = state, k = PL.n > 1 && NET.on ? PL.kinds[NET.me] : PL.n > 1 ? PL.kinds[0] : monKind;
+  const L = [], far = 0.25, st = state, k = PL.n > 1 && NET.on ? PL.kinds[NET.me] : PL.n > 1 ? PL.kinds[0] : monKind;
   if (!vsOn() && st.ending !== 'win') {
     if (BOSS.on && !BOSS.dead && BOSS.b && !BOSS.b.riv) { const u = Math.max(0.01, BOSS.b.hp / BOSS.b.max); if (u < 0.7) L.push([u * 0.5, t('Al jefe le quedaba ' + Math.ceil(u * 100) + ' % de vida', 'The boss had ' + Math.ceil(u * 100) + '% health left')]); }
     else { const f = Math.max(1, Math.ceil(goalPct() - st.city)); if (f / goalPct() < far) L.push([f / goalPct(), t((PL.n > 1 ? 'Les faltó ' : 'Te faltó ') + f + ' % de la ciudad', 'You were ' + f + '% of the city short')]); }

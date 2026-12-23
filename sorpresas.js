@@ -19,11 +19,11 @@ function deckTop(camp = inCamp()) { // the next card, without taking it: a round
   return camp ? d.find(k => k !== 'rival') : d[0];
 }
 function sorPick() {
-  const q = params.get('evento');
+  const q = MANUAL || location.hostname === 'localhost' ? params.get('evento') : '';   // tests
   if (mode === 'vs' || q === 'no') return '';
   if (SOR_IDS.includes(q)) return q;
   if (NET.on) return SOR_IDS.includes(NET.card) ? NET.card : '';
-  if (mode === 'daily') return SOR_IDS[dailyNum(today()) % SOR_IDS.length];
+  if (mode === 'daily') { const k = dailyNum(today()) % SOR_IDS.length, twin = { rayos: 'tormenta', meteoros: 'meteoros', coches: 'pipa' }[reglaDe(today())]; return SOR_IDS[SOR_IDS[k] === twin ? (k + 3) % SOR_IDS.length : k]; }   // not the same as the day's rule
   if (RETO.on && mode === RETO.mode) return SOR_IDS.includes(RETO.card) ? RETO.card : '';
   if (MANUAL) { const k = SOR_IDS[cityNum % SOR_IDS.length]; return inCamp() && k === 'rival' ? 'tormenta' : k; }
   return deckTop();
@@ -35,7 +35,7 @@ function sorReset() { // a new round
 function sorOn() { return !!HX.ev && HX.ev.st === 1; }
 function sorIs(id) { return sorOn() && HX.ev.id === id; }
 function armyBlind() { return sorIs('apagon'); }   // army.js, campaign.js: with the lights out nobody aims
-function sorDark() { return HX.ev ? HX.ev.dark : 0; }   // how far the sky goes toward the night
+function sorDark() { return HX.rule === 'rayos' ? 1 : HX.ev ? HX.ev.dark : 0; }   // how far the sky goes toward the night
 
 // ---- a way through the streets: from one side of the city to the other, passing near a point ---------------------------------
 function sorPath(px, pz) {
@@ -93,22 +93,37 @@ function sorBolt(a, b) { // lightning from the clouds: a thick, broken line, for
   for (let i = 0; i <= n; i++) { const u = i / n; ox += vspread(5); oz += vspread(5); const k = 1 - u, x = lerp(a[0], b[0], u) + ox * k, y = lerp(a[1], b[1], u), z = lerp(a[2], b[2], u) + oz * k; fxNow('glow', x, y, z, 1.9, 0.55, 0.7, 1, 1, 1.4); fxNow('glow', x, y, z, 0.9, 1, 1, 1, 1, 2); }
 }
 
+function stormStep(e, dt) { // rain, and every so often a bolt on what stands tallest nearby: the storm's, and the lightning night's (reglas.js)
+  for (let k = 0; k < 7; k++) { const a = vrng() * 6.283, r = 4 + vrng() * 40; fx('drop', M.x + Math.sin(a) * r, 22 + vspread(8), M.z + Math.cos(a) * r, 3, -46, 1, 0.5, 0.75, 0.75, 0.75, 0.85, 1.0, 1.2); }
+  if (e.bolt && e.bolt.t > 0) { e.bolt.t -= dt; sorBolt(e.bolt.a, e.bolt.b); }
+  e.next -= dt; if (e.next > 0) return; e.next = e.every || 0.95;
+  let b = null; for (let k = 0; k < 26; k++) { const o = CITY.buildings[Math.floor(rng() * CITY.buildings.length)]; const d = Math.hypot(o.cx - M.x, o.cz - M.z); if (o.done || !o.alive || o.main || o.mon || d > 48 || d > 12 && k < 10 && Math.abs(angDiff(cam.yaw, Math.atan2(o.cx - M.x, o.cz - M.z))) > 0.7) continue; if (!b || o.ny > b.ny) b = o; }   // it goes for what stands tallest, in sight if it can
+  if (!b) return;
+  let y = 1; for (const bl of b.blocks) if (bl.alive) y = Math.max(y, bl.y);
+  e.bolt = { t: 0.22, a: [b.cx + vspread(9), 62, b.cz + vspread(9)], b: [b.cx, y, b.cz] };
+  hitBlocks(b.cx, y - 1, b.cz, 5.2, 4, { cause: 'shock', radial: true, speed: 13 }); if (b.power === 2) cutPower(b);
+  fxLight(b.cx, y + 2, b.cz, 40, 1.2, 1.4, 2.2, 0.3); fxSparks(b.cx, y, b.cz, 10, 14); sfxAt('trueno', 1, b.cx, b.cz); G.shake = Math.max(G.shake, 0.4);
+  forPlayers(() => { if (M.dead || M.ray >= 100) return; const c = Math.hypot(b.cx - M.x, b.cz - M.z) < 16; M.ray = Math.min(100, M.ray + (c ? 26 : 10)); if (M.ray >= 100 && !M.rayReady) { M.rayReady = true; sfx('ready'); } });
+}
+function meteorStep(e, dt) { // red circles on the ground, and what comes down on them a moment later: the surprise's, and the meteor shower's (reglas.js)
+  e.next -= dt;
+  if (e.next <= 0 && e.t < e.secs - 1.4) {
+    e.next = e.every || 0.62; let x = M.x + M.vx * 0.9 + sorRnd(-3, 3), z = M.z + M.vz * 0.9 + sorRnd(-3, 3);
+    if (rng() < 0.75) for (let k = 0; k < 12; k++) { const b = CITY.buildings[Math.floor(rng() * CITY.buildings.length)]; if (b.done || Math.hypot(b.cx - M.x, b.cz - M.z) > 44) continue; x = b.cx; z = b.cz; break; }
+    const mk = allocMark('disc'); placeDisc(mk, x, z, 6); if (mk) e.marks.push(mk); e.L.push({ x, z, t: 1.25, mk });
+  }
+  for (let i = e.L.length - 1; i >= 0; i--) {
+    const q = e.L[i]; q.t -= dt;
+    if (q.t < 0.65) { const u = q.t / 0.65, y = 62 * u, x = q.x - 26 * u, z = q.z - 14 * u; fxNow('glow', x, y, z, 3.4, 1, 0.55, 0.15, 1, 1.6); fxNow('glow', x, y, z, 1.6, 1, 0.95, 0.7, 1, 1.6); fx('fire', x, y, z, vspread(2), 4, vspread(2), 0.5, 2.0, 0.6); if (vrng() < 0.5) fx('smoke', x, y, z, vspread(1), 1, vspread(1), 1.1, 1.4, 3.4, 0.3, 0.26, 0.24); }
+    if (q.t <= 0) { e.L.splice(i, 1); freeMark(q.mk); const k = e.marks.indexOf(q.mk); if (k >= 0) e.marks.splice(k, 1); boom(q.x, 1, q.z, 6.2, 'boom', { dmg: 3, monsterDamage: 6 / armyDmg(), shake: 0.6 }); }
+  }
+}
+
 // ---- each surprise: what it says, how long it lasts, and what it does ------------------------------------------------------------------
 const SORPRESAS = {
   tormenta: { name: '¡TORMENTA ELÉCTRICA!', line: 'CADA RELÁMPAGO CARGA TU RAYO', secs: 17, night: 0.8,
     start(e) { e.next = 0.8; },
-    step(e, dt) {
-      for (let k = 0; k < 7; k++) { const a = vrng() * 6.283, r = 4 + vrng() * 40; fx('drop', M.x + Math.sin(a) * r, 22 + vspread(8), M.z + Math.cos(a) * r, 3, -46, 1, 0.5, 0.75, 0.75, 0.75, 0.85, 1.0, 1.2); }
-      if (e.bolt && e.bolt.t > 0) { e.bolt.t -= dt; sorBolt(e.bolt.a, e.bolt.b); }
-      e.next -= dt; if (e.next > 0) return; e.next = 0.95;
-      let b = null; for (let k = 0; k < 26; k++) { const o = CITY.buildings[Math.floor(rng() * CITY.buildings.length)]; const d = Math.hypot(o.cx - M.x, o.cz - M.z); if (o.done || !o.alive || o.main || o.mon || d > 48 || d > 12 && k < 10 && Math.abs(angDiff(cam.yaw, Math.atan2(o.cx - M.x, o.cz - M.z))) > 0.7) continue; if (!b || o.ny > b.ny) b = o; }   // it goes for what stands tallest, in sight if it can
-      if (!b) return;
-      let y = 1; for (const bl of b.blocks) if (bl.alive) y = Math.max(y, bl.y);
-      e.bolt = { t: 0.22, a: [b.cx + vspread(9), 62, b.cz + vspread(9)], b: [b.cx, y, b.cz] };
-      hitBlocks(b.cx, y - 1, b.cz, 5.2, 4, { cause: 'shock', radial: true, speed: 13 }); if (b.power === 2) cutPower(b);
-      fxLight(b.cx, y + 2, b.cz, 40, 1.2, 1.4, 2.2, 0.3); fxSparks(b.cx, y, b.cz, 10, 14); sfxAt('trueno', 1, b.cx, b.cz); G.shake = Math.max(G.shake, 0.4);
-      forPlayers(() => { if (M.dead || M.ray >= 100) return; const c = Math.hypot(b.cx - M.x, b.cz - M.z) < 16; M.ray = Math.min(100, M.ray + (c ? 26 : 10)); if (M.ray >= 100 && !M.rayReady) { M.rayReady = true; sfx('ready'); } });
-    } },
+    step(e, dt) { stormStep(e, dt); } },
   apagon: { name: '¡APAGÓN!', line: 'EL EJÉRCITO NO TE VE: APROVECHA', secs: 18, night: 1,
     start() { SHARED.uBlack.value.set(0, 0, 400); sfx('apagon'); for (const h of ARMY.helis) if (h.st !== 'pass') { freeMark(h.mark); h.mark = null; h.st = 'rest'; h.t = 1; } },
     step(e, dt) { SHARED.uBlackAmt.value = e.t < 0.7 && Math.floor(e.t * 14) % 2 ? 0.2 : 1; forPlayers(() => { if (!M.dead && M.hp > 0) M.hp = Math.min(maxHp(), M.hp + maxHp() * 0.02 * dt); }); },   // hidden in the dark, it gets its breath back
@@ -137,19 +152,7 @@ const SORPRESAS = {
     hit(e, test, how, soft) { if (!e.live || !test(e.x, e.z, 2.8) || soft && (e.heat = (e.heat || 0) + STEP) < 0.3) return; e.heat = 0; e.live = false; e.o.visible = false; e.got++; e.wait = 1.6; boom(e.x, 1, e.z, 13, 'boom', { dmg: 3, monsterDamage: 0, shake: 1.2 }); G.freeze = Math.max(G.freeze, 5); rumble(1, 300); } },
   meteoros: { name: '¡METEORITOS!', line: 'SAL DE LOS CÍRCULOS ROJOS', secs: 17, night: 0.55,
     start(e) { e.next = 0.4; e.L = []; },
-    step(e, dt) {
-      e.next -= dt;
-      if (e.next <= 0 && e.t < e.secs - 1.4) {
-        e.next = 0.62; let x = M.x + M.vx * 0.9 + sorRnd(-3, 3), z = M.z + M.vz * 0.9 + sorRnd(-3, 3);
-        if (rng() < 0.75) for (let k = 0; k < 12; k++) { const b = CITY.buildings[Math.floor(rng() * CITY.buildings.length)]; if (b.done || Math.hypot(b.cx - M.x, b.cz - M.z) > 44) continue; x = b.cx; z = b.cz; break; }
-        const mk = allocMark('disc'); placeDisc(mk, x, z, 6); if (mk) e.marks.push(mk); e.L.push({ x, z, t: 1.25, mk });
-      }
-      for (let i = e.L.length - 1; i >= 0; i--) {
-        const q = e.L[i]; q.t -= dt;
-        if (q.t < 0.65) { const u = q.t / 0.65, y = 62 * u, x = q.x - 26 * u, z = q.z - 14 * u; fxNow('glow', x, y, z, 3.4, 1, 0.55, 0.15, 1, 1.6); fxNow('glow', x, y, z, 1.6, 1, 0.95, 0.7, 1, 1.6); fx('fire', x, y, z, vspread(2), 4, vspread(2), 0.5, 2.0, 0.6); if (vrng() < 0.5) fx('smoke', x, y, z, vspread(1), 1, vspread(1), 1.1, 1.4, 3.4, 0.3, 0.26, 0.24); }
-        if (q.t <= 0) { e.L.splice(i, 1); freeMark(q.mk); const k = e.marks.indexOf(q.mk); if (k >= 0) e.marks.splice(k, 1); boom(q.x, 1, q.z, 6.2, 'boom', { dmg: 3, monsterDamage: 6 / armyDmg(), shake: 0.6 }); }
-      }
-    } },
+    step(e, dt) { meteorStep(e, dt); } },
   rival: { name: '', line: '', secs: 34, prize: 'todo',
     start(e) { rivalSpawn(e); },
     step(e) { if (!BOSS.on) return; const b = BOSS.b; if (b && b.st === 'fight' && e.t >= e.secs) { b.st = 'dying'; b.deadT = 0; b.run = true; showBanner('¡SE FUE A OTRA CIUDAD!', 1.8, '#a8aec0'); } } },

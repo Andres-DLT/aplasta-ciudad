@@ -102,7 +102,7 @@ function updateSoldiers(dt) {
     armyAim(s);   // with two players, each soldier goes after the nearest monster
     s.blink += dt * 5; s.phase += dt * 11;
     if (s.st === 2) {
-      s.vy -= 34 * dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; s.rx += 9 * dt; s.rz += 5 * dt;
+      s.vy -= 34 * gravK() * dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; s.rx += 9 * dt; s.rz += 5 * dt;
       if (s.y <= 0) { for (let k = 0; k < 5; k++) puffDust(s.x, 0.6, s.z, 1.1); arr.splice(i, 1); }
       continue;
     }
@@ -450,7 +450,7 @@ function updateWrecks(dt) {
     const w = ARMY.wrecks[i];
     w.t += dt;
     if (!w.down) { // falling, spinning, trailing smoke and fire
-      w.vy -= 22 * dt; w.y += w.vy * dt;
+      w.vy -= 22 * gravK() * dt; w.y += w.vy * dt;
       w.root.position.y = w.y; w.root.rotation.y += w.spin * dt; w.root.rotation.z = Math.min(0.5, w.root.rotation.z + dt * 0.4);
       if (w.rotor) w.rotor.rotation.y += 9 * dt;
       if (vrng() < 0.6) fx('smoke', w.x + vspread(1), w.y + 1, w.z + vspread(1), vspread(1), 1, vspread(1), vrand(1.2, 1.8), 1.0, 3.0, 0.18, 0.16, 0.17);
@@ -463,7 +463,7 @@ function updateWrecks(dt) {
     }
     if (w.tp && !w.tp.landed) { // the turret in the air
       const tp = w.tp, o = w.turret.position;
-      tp.vy -= 30 * dt; o.y += tp.vy * dt; o.x += tp.vx * dt; o.z += tp.vz * dt; w.turret.rotation.x += tp.r * dt;
+      tp.vy -= 30 * gravK() * dt; o.y += tp.vy * dt; o.x += tp.vx * dt; o.z += tp.vz * dt; w.turret.rotation.x += tp.r * dt;
       if (o.y < -1.0 && tp.vy < 0) { o.y = -1.0; tp.landed = true; for (let k = 0; k < 3; k++) puffDust(w.x + o.x, 0.6, w.z + o.z, 0.9); }
     }
     const burn = Math.max(0, 1 - w.t / (w.life - 2));

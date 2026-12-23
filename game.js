@@ -150,10 +150,11 @@ function resetRun() {
   cam.yaw = Math.PI; cam.pitch = tune.camPitch; cam.tx = M.x + Math.sin(cam.yaw) * 9; cam.ty = 9; cam.tz = M.z + Math.cos(cam.yaw) * 9;
   computeCamera(); cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice();
   SHARED.uBlackAmt.value = 0;
-  applyTimeOfDay(nightStart ? 1 : 0, 0);
+  applyTimeOfDay(Math.max(nightStart ? 1 : 0, sorDark()), 0);
   if (PL.n > 1) setupPlayers();
   resetGente();   // gente.js: who lives here
   if (CITY.T && CITY.T.name) showBanner(CITY.T.name, 2.6, '#ffd34a');   // a real city says its name as the round starts
+  reglaSay();   // reglas.js
 }
 function newState() { // what tests read: small, plain and JSON-safe
   applyPerks();
@@ -534,7 +535,7 @@ function checkEnd(dt) {
       st.gained = 'DESTRUISTE ' + Math.floor(st.city) + '% EN ' + fmtTime(timed() ? Math.min(clockT(), tune.roundTime) : st.t);
       if (inCamp()) campaignEnd(st);
       HX.why = st.ending;
-      if (camp !== RETO.camp) {   // a friend's campaign level, with the friend's powers, is not this player's record (reto.js)
+      if (camp !== RETO.camp && !(HX.rule && mode !== 'daily')) {   // a friend's campaign level, with the friend's powers, is not this player's record (reto.js), nor is a friend's day with its rule
         HX.bestWas = (readTop()[0] || {}).s | 0; saveBest(st.score); HX.best = readBest(); HX.place = addTop(st);
         wrRoundEnd(st);   // records.js: the world table
       }
@@ -727,7 +728,7 @@ function poseMonster() {
   const idle = Math.sin(uiT * 1.7) * 0.5 + 0.5;
   // rest pose
   const sink = (m.stepT || 0) > 0 ? Math.sin(m.stepT / 0.18 * Math.PI) : 0;   // the weight lands on the foot
-  R.body.position.y = Math.abs(Math.sin(ph)) * 0.55 * walk + idle * 0.08 - 0.5 * sink * walk;
+  R.body.position.y = Math.abs(Math.sin(ph)) * (HX.rule === 'luna' ? 3.2 : 0.55) * walk + idle * 0.08 - 0.5 * sink * walk;
   R.body.position.z = 0;
   R.body.rotation.x = 0;
   R.spine.rotation.set(0.14 + idle * 0.02, Math.sin(ph) * 0.12 * walk, 0);

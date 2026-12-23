@@ -6,7 +6,7 @@
 //   node robot.js --lento                  se queda quieto la mitad del tiempo: como quien apenas empieza
 //   node robot.js --modo=campaign          los 6 niveles de la campaña con cada monstruo
 //   node robot.js --a_la_vez=1 --monstruos=reptil   una sola persona: los niveles y récords de una partida siguen en la otra
-//   node robot.js --vueltas=2 --salida=x.json --monstruos=reptil,pulpo --sorpresa=rival
+//   node robot.js --vueltas=2 --salida=x.json --monstruos=reptil,pulpo --sorpresa=rival --regla=vidrio
 // RAIZ=<carpeta> mide otra copia del juego. Ataca sin parar: una persona va más lento.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const opt = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v === undefined ? '1' : v]; }));
@@ -18,7 +18,7 @@ function partida(o) {
   let q = o.semilla * 7919 + 13; const R = () => { q = (Math.imul(q, 1103515245) + 12345) & 0x7fffffff; return q / 0x7fffffff; };   // sus propios dados: la misma semilla juega igual
   monKind = o.monstruo; mode = o.modo; nightStart = false; if (typeof OWN !== 'undefined') OWN.set = new Set(MON_ORDER);
   if (o.modo === 'campaign') { camp.lvl = o.nivel; camp.perks = PERKS.slice(0, o.nivel).map(p => p.id); camp.offer = []; } else cityNum = o.ciudad;
-  reset(); scene = 'play'; if (typeof TUT !== 'undefined') TUT.done = true;
+  if (o.regla) params.set('regla', o.regla); reset(); scene = 'play'; if (typeof TUT !== 'undefined') TUT.done = true;
   if (HX.ev && HX.ev.id) HX.ev.id = o.modo === 'campaign' && o.sorpresa === 'rival' ? 'tormenta' : o.sorpresa;   // todas las sorpresas, por turnos
   const cerca = () => { let b = null, bd = 1e9; for (const bl of CITY.blocks) { if (!bl.alive || bl.y > 14) continue; const dx = bl.x - M.x, dz = bl.z - M.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = bl; } } return b && { b, d: Math.sqrt(bd) }; };
   const meta = () => { // la misión o la sorpresa, si dicen a dónde ir
@@ -80,7 +80,7 @@ async function main() {
   const server = http.createServer((q, r) => { let f = decodeURIComponent(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; const p = path.join(ROOT, f); if (!p.startsWith(ROOT)) { r.writeHead(403); r.end(); return; } fs.readFile(p, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[p.split('.').pop()] || 'application/octet-stream' }); r.end(e ? '' : d); }); });
   await new Promise(ok => server.listen(PORT, ok));
   const mons = (opt.monstruos || 'reptil,cangrejo,golem,pulpo,ala,escarabajo,gorila').split(','), modo = opt.modo || 'time', cola = [];
-  for (let v = 0; v < Number(opt.vueltas || 1); v++) for (const monstruo of mons) for (let i = 0; i < 6; i++) cola.push({ monstruo, modo, nivel: i, ciudad: [1810, 1776, 1964, 1889, 1565, 2560][i], sorpresa: opt.sorpresa || ['tormenta', 'apagon', 'tren', 'pipa', 'meteoros', 'rival', 'trafico', 'pinata'][(cola.length + 3 * v) % 8], semilla: 100 * v + i + 7 * mons.indexOf(monstruo), cuida: !!opt.cuida, lento: !!opt.lento });
+  for (let v = 0; v < Number(opt.vueltas || 1); v++) for (const monstruo of mons) for (let i = 0; i < 6; i++) cola.push({ monstruo, modo, nivel: i, ciudad: [1810, 1776, 1964, 1889, 1565, 2560][i], sorpresa: opt.sorpresa || ['tormenta', 'apagon', 'tren', 'pipa', 'meteoros', 'rival', 'trafico', 'pinata'][(cola.length + 3 * v) % 8], semilla: 100 * v + i + 7 * mons.indexOf(monstruo), cuida: !!opt.cuida, lento: !!opt.lento, regla: opt.regla || '' });
   const R = [], n = Number(opt.a_la_vez) || Math.max(1, Math.min(4, os.cpus().length));
   await Promise.all(Array.from({ length: n }, async () => {
     const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage'] });

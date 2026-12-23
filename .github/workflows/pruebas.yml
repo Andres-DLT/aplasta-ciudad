@@ -21,7 +21,7 @@ jobs:
           - { que: Abrir y app, areas: ARR UI }
           - { que: Menús, areas: MEN }
           - { que: Partida, areas: CTL JUE EMO VIV VS }
-          - { que: 'Misiones, sorpresas y niveles', areas: MIS SOR NIV }
+          - { que: 'Misiones, sorpresas, niveles y reglas', areas: MIS SOR NIV REG }
           - { que: 'Récords, retos y seguridad', areas: GUA RET GAN MED PUB SEG }
           - { que: 'En línea', areas: LIN-2 LIN-3 LIN-4 LIN-5 LIN-6 LIN-7 LIN-8 LIN-9 }
           - { que: 'En línea, conexión', areas: LIN-1 }   # LIN-1 and LIN-10 on

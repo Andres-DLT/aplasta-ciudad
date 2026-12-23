@@ -48,7 +48,7 @@ function wrRound(st) {
   return { v: WR_NOW, mode, monster: monKind, score: Math.round(st.score), pct: Math.round(st.city * 10) / 10, secs: Math.round(st.t * 10) / 10,
     level: mode === 'campaign' ? st.level : null, city: cityNum, day: mode === 'daily' ? today() : 0 };
 }
-function wrSendable(st) { return wrOn() && camp !== RETO.camp && PL.n === 1 && !NET.on && WR_MODES.includes(mode) && st.score > 0; }
+function wrSendable(st) { return wrOn() && camp !== RETO.camp && !(HX.rule && mode !== 'daily') && PL.n === 1 && !NET.on && WR_MODES.includes(mode) && st.score > 0; }
 function wrRoundEnd(st) { // game.js: a round of one player just ended (after the local records)
   WR.last = null;
   if (!wrSendable(st)) return;
@@ -210,6 +210,7 @@ function wrRender(focus) {
     if (WR.old) h += '<p class="head">' + t('Tabla anterior, con el combo de antes', 'The table before the new combo') + '</p>';
     h += '<div class="tabs">' + WR_MODES.filter(m => !WR.old || m !== 'daily').map(m => '<button data-k="t-' + m + '" class="' + (m === WR.tab ? 'on' : '') + '">' + wrTabName(m) + '</button>').join('') + '</div>';
     h += '<select data-k="mon" aria-label="' + t('Monstruo', 'Monster') + '"><option value="">' + t('Todos los monstruos', 'All monsters') + '</option>' + MON_ORDER.map(k => '<option value="' + k + '"' + (k === WR.mon ? ' selected' : '') + '>' + wrEsc(wrCap(tr(MON[k].tag))) + '</option>').join('') + '</select>';
+    if (WR.tab === 'daily') h += '<p class="sub">' + reglaToday() + '</p>';   // reglas.js
     const b = wrBoard(WR.tab, WR.mon), d = b.data;
     if (!d) h += '<p class="note">' + (b.err ? wrErr(b.err) : t('Cargando…', 'Loading…')) + '</p>';
     else if (!d.top.length) h += '<p class="note">' + t('Nadie ha entrado a esta tabla todavía. ¡Sé el primero!', 'Nobody is on this table yet. Be the first!') + '</p>';

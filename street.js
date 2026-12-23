@@ -232,7 +232,8 @@ function knock(it, dx, dz, how) {
     it.st = 'crushed'; it.t = 0; it.squash = 0.4; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0.5;
     fxSparks(it.x, 1, it.z, 6, 9); for (let k = 0; k < 3; k++) puffDust(it.x, 0.8, it.z, 0.9);
     sfxAt('car', 0.8, it.x, it.z);
-    if (it.boomT === undefined && (vrng() < 0.22 || how === 'fire' || how === 'ray')) it.boomT = 0.5 + vrng() * 0.6;   // some go up in flames
+    if (HX.rule === 'coches' && how !== 'army') { it.boomT = 0.16; it.bomb = how !== 'boom'; }   // reglas.js: today they all blow up; the ones it steps on, big
+    else if (it.boomT === undefined && (vrng() < 0.22 || how === 'fire' || how === 'ray')) it.boomT = 0.5 + vrng() * 0.6;   // some go up in flames
   } else if (it.kind === 'hydrant') {
     it.st = 'gone'; it.t = 0; ST.spray.push({ x: it.x, z: it.z, t: 5 });
     sfxAt('hydrant', 0.7, it.x, it.z);
@@ -298,7 +299,7 @@ function updateStreet(dt) {
     } else if (it.st === 'crushed' && it.boomT !== undefined && it.boomT > 0) {
       it.boomT -= dt;
       if (vrng() < 0.4) fx('fire', it.x + vspread(0.8), 1.2, it.z + vspread(0.8), 0, vrand(2, 4), 0, 0.4, 0.9, 0.3);
-      if (it.boomT <= 0) { it.burnt = 1; writeItem(it); boom(it.x, 1, it.z, 3.2, 'boom', { dmg: 1, monsterDamage: 0, shake: 0.3, soft: true }); }
+      if (it.boomT <= 0) { it.burnt = 1; writeItem(it); boom(it.x, 1, it.z, it.bomb ? 6.6 : 3.2, 'boom', { dmg: it.bomb ? 2 : 1, monsterDamage: 0, shake: 0.3, soft: true }); }
     }
   }
   // the cars still on the move: down their lane, turning back when the monster is ahead, round again at the end

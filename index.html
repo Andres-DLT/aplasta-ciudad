@@ -125,6 +125,7 @@
 <script src="emocion.js"></script>
 <script src="misiones.js"></script>
 <script src="sorpresas.js"></script>
+<script src="reglas.js"></script>
 <script src="players.js"></script>
 <script src="menu.js"></script>
 <script src="game.js"></script>
@@ -163,7 +164,7 @@
 // ---- Built to be checked ----------------------------------------------------------------
 const params = new URLSearchParams(location.search);
 if (params.get('manual') === '1') document.body.classList.remove('booting');   // tests draw by hand: shown at once
-const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.walkSpeed is CONFIG.walkSpeed.value
+const tune = new Proxy({}, { get: (_, k) => { const f = REGLA.f[k]; return f === undefined ? CONFIG[k].value : CONFIG[k].value * f; } });   // reglas.js: the day's rule may multiply a few. Live: tune.walkSpeed is CONFIG.walkSpeed.value
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const PIXEL = true;             // whole-number scale, no smoothing
 const TITLE = 'Aplasta Ciudad';
@@ -360,6 +361,7 @@ function reset(fresh) { // fresh: a new city; otherwise the same one again (the 
   if (mode === 'daily') cityNum = dailyNum(today());
   else if (inCamp()) { cityNum = LV().city; if (!params.has('night')) nightStart = LV().night; }
   else if (fresh) cityNum = newCityNum();
+  reglaReset();   // reglas.js: the daily challenge plays differently each day
   seed = cityNum;
   state = newState();   // game.js: what tests read (time, score, health, the city's percent, gained)
   resetRun();           // game.js: the monster, the city whole again, the army gone, the sky at sunset

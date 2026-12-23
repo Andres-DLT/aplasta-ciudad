@@ -215,7 +215,7 @@ function placeCity(n) {
 function resetCity() {
   const n = typeof cityNum === 'number' ? cityNum : 1;
   if (themeOf(n) !== CITY.theme) buildCity(themeOf(n));
-  placeCity(n);
+  placeCity(n); reglaCity();   // reglas.js: a day with everything made of glass
   chunkBlocks();
   if (typeof cityGround === 'function') cityGround();   // cities.js: the real map's streets on the ground
   CITY.colH.fill(0);
@@ -225,8 +225,8 @@ function resetCity() {
   for (const b of CITY.buildings) {
     b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0; b.hangFell = false; b.said = false; b.led = false;
     // the city's own colours (cities.js): tint picks one for the building; plain is a wall in that colour, painted, not brick
-    const own = CITY.T.tint ? CITY.T.tint(b, rng) : null;
-    const pal = b.key === 'SHOP' ? SHOP_TINTS : b.key === 'CHURCH' ? STONE_TINTS : b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
+    const own = CITY.T.tint && !(CITY.glass && b.mat === 3) ? CITY.T.tint(b, rng) : null;
+    const pal = b.key === 'SHOP' && !CITY.glass ? SHOP_TINTS : b.key === 'CHURCH' ? STONE_TINTS : CITY.glass && b.mat === 3 ? CRISTAL : b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
     const pick = pal[Math.floor(rng() * pal.length)];
     b.tint = own && own.c ? own.c : pick;
     for (const bl of b.blocks) {
@@ -285,7 +285,7 @@ function occFree(bl) {
 }
 const OCC_BL = new Map();   // the block at each place of the grid, to find a neighbour
 function chunkBlocks() {
-  const key = CITY.theme + ':' + (CITY.T.items ? '' : CITY.num);
+  const key = CITY.theme + ':' + (CITY.T.items ? '' : CITY.num) + (CITY.glass ? ':v' : '');
   if (CITY.chunkKey === key || !CITY.mats) return;
   CITY.chunkKey = key;
   for (const ch of CITY.chunks || []) { CITY.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh.dispose(); }
@@ -419,6 +419,7 @@ function hitBlocks(cx, cy, cz, r, dmg, o) {
       killed++;
     } else { darken(bl, 0.78); hurt++; if (bl.mat === 2 && vrng() < 0.4) puffDust(bl.x, bl.y, bl.z, 0.6); }
   }
+  if (o.cause === 'punch' && HX.rule === 'fuego') reglaPunch(cx, cy, cz, r);   // reglas.js
   if (killed || o.settle !== false) settleColumns();
   if ((o.disc || cy - r < 3) && typeof streetHit === 'function') streetHit(cx, cz, r, PLAYER_CAUSES[o.cause] ? o.cause : 'army');
   return killed + hurt * 0;
@@ -539,11 +540,12 @@ function spawnDebris(bl, c, dx, dz, sp, hold) {
   } else if (vrng() < 0.15) puffDust(bl.x, bl.y, bl.z, 0.7);
 }
 function updateDebris(dt) {
+  const GR = 30 * gravK();   // reglas.js
   for (let i = 0; i < DN; i++) {
     const s = DB.st[i];
     if (s === 0 || s === 3) continue;
     if (s === 1) { DB.hold[i] -= dt; if (DB.hold[i] <= 0) DB.st[i] = 2; continue; }
-    DB.vy[i] -= 30 * dt;
+    DB.vy[i] -= GR * dt;
     DB.x[i] += DB.vx[i] * dt; DB.y[i] += DB.vy[i] * dt; DB.z[i] += DB.vz[i] * dt;
     DB.rx[i] += DB.vrx[i] * dt; DB.ry[i] += DB.vry[i] * dt; DB.rz[i] += DB.vrz[i] * dt;
     const floor = DB.sz[i] * 0.34;
