@@ -7,7 +7,7 @@
 // ?reto=<mode>.<city>.<sky>.<score>.<monster>.<more>.<name>  (numbers in base 36; more: the day of the daily challenge, or
 // the campaign's level and its powers). Anyone can write one of these, so everything in it is checked before it is used.
 
-const RETO = { on: false, mode: '', city: 0, night: false, score: 0, kind: '', name: '', day: 0, camp: null, beat: false, prev: null };
+const RETO = { card: '', on: false, mode: '', city: 0, night: false, score: 0, kind: '', name: '', day: 0, camp: null, beat: false, prev: null };
 const RETO_MODE = { t: 'time', f: 'free', d: 'daily', c: 'campaign' };
 const RETO_PERK = 'vupyrcgsaebk';   // one letter for each power, in the order of PERKS (campaign.js)
 
@@ -18,7 +18,7 @@ function retoLink() {
   const m = Object.keys(RETO_MODE).find(k => RETO_MODE[k] === mode); if (!m || PL.n > 1 || NET.on) return '';
   const more = m === 'd' ? HX.day.toString(36) : m === 'c' ? HX.lvl + HX.perks.map(p => RETO_PERK[PERKS.findIndex(q => q.id === p)]).join('') : '';
   const nick = wrSigned() ? WR.me.nick : '';
-  return siteHere() + '?reto=' + encodeURIComponent([m, cityNum.toString(36), nightStart ? 1 : 0, Math.round(state.score).toString(36), isParody(monKind) ? '' : monKind, more, nick].join('.'));
+  return siteHere() + '?reto=' + encodeURIComponent([m, cityNum.toString(36), nightStart ? 1 : 0, Math.round(state.score).toString(36), isParody(monKind) ? '' : monKind, more, nick, SOR_IDS.indexOf(HX.ev.id)].join('.'));   // the last one: the surprise that came (sorpresas.js)
 }
 function retoText() { // what goes with it
   return t('Hice ', 'I scored ') + shareNum(state.score) + t(' puntos en ', ' points in ') + shareCity() + (isParody(monKind) ? '' : t(' con ', ' as ') + shareMon(monKind)) + t('. ¿Me superas?', '. Can you beat me?');
@@ -35,7 +35,7 @@ function retoRead(s) {
   const p = String(s || '').slice(0, 90).split('.'), num = (x, lo, hi) => { const n = /^[0-9a-z]{1,8}$/.test(x || '') ? parseInt(x, 36) : NaN; return n >= lo && n <= hi ? n : 0; };
   const m = Object.prototype.hasOwnProperty.call(RETO_MODE, p[0]) ? RETO_MODE[p[0]] : '', city = num(p[1], 1, 99999), score = num(p[3], 1, 9999999);
   if (!m || !city || !score) return null;
-  const o = { mode: m, city, night: p[2] === '1', score, kind: MON_ORDER.includes(p[4]) && !isParody(p[4]) ? p[4] : '', name: /^[A-ZÑ0-9]{3,12}$/.test(p[6] || '') ? p[6] : '', day: 0, camp: null };
+  const o = { mode: m, city, night: p[2] === '1', score, kind: MON_ORDER.includes(p[4]) && !isParody(p[4]) ? p[4] : '', name: /^[A-ZÑ0-9]{3,12}$/.test(p[6] || '') ? p[6] : '', day: 0, camp: null, card: /^[0-7]$/.test(p[7] || '') ? SOR_IDS[Number(p[7])] : '' };
   if (m === 'daily') { o.day = num(p[5], 20200101, 21000101); if (o.day !== today() || city !== dailyNum(o.day)) o.mode = 'time'; }   // another day's challenge: the same city, against the clock
   if (m === 'campaign') {
     const g = /^([0-9])([a-z]{0,12})$/.exec(p[5] || ''); if (!g || Number(g[1]) >= CAMP_LEVELS.length) return null;

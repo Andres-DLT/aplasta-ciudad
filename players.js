@@ -128,7 +128,7 @@ function worldStep2(dt) {
   updateStreet(dt); settleColumns();
   scoring(dt); emoStep(dt);
   const glow = Math.min(1, burning.length / 45);
-  applyTimeOfDay(nightStart ? 1 : Math.min(1, clockT() / tune.roundTime), glow);
+  applyTimeOfDay(Math.max(sorDark(), nightStart ? 1 : Math.min(1, clockT() / tune.roundTime)), glow);
   if (HX.blackT > 0) { HX.blackT -= dt; SHARED.uBlackAmt.value = Math.floor(HX.blackT * 12) % 2 ? 0.15 : 1; }
   else if (SHARED.uBlack.value.z > 0 && CITY.tower && CITY.tower.done) SHARED.uBlackAmt.value = 1;
   ambience(true, PL.list.some(p => p.M.breathing));
@@ -399,12 +399,12 @@ function renderSplit() {
 function drawTogether(g, w) {
   const st = state, duel = BOSS.on && !BOSS.dead, left = Math.max(0, tune.roundTime - clockT());
   panel5(g, w - 46, 2, 92, inCamp() ? 29 : 20);
-  text5(g, duel ? '¡JEFE!' : (inCamp() ? 'N' + (HX.lvl + 1) + ' ' : '') + fmtTime(left) + '  ' + Math.floor(st.city) + '%', w, 5, (duel || left < 30) && Math.floor(uiT * 4) % 2 ? COL.red : COL.white, { align: 'center' });
+  text5(g, duel ? (BOSS.b && BOSS.b.riv ? '¡PELEA!' : '¡JEFE!') : (inCamp() ? 'N' + (HX.lvl + 1) + ' ' : '') + fmtTime(left) + '  ' + Math.floor(st.city) + '%', w, 5, (duel || left < 30) && Math.floor(uiT * 4) % 2 ? COL.red : COL.white, { align: 'center' });
   bar5(g, w - 40, 13, 80, 5, st.city / 100, '#e0e0ff', '#222');
   if (inCamp()) { g.fillStyle = COL.yellow; g.fillRect(w - 40 + 1 + Math.round(78 * goalPct() / 100), 11, 1, 9); drawAlert(g, w, 22); }
   if (duel) drawBossBar(); else text5(g, String(st.score), w, RH - 24, COL.yellow, { align: 'center' });
   if (HX.combo.lv > 1 || HX.titan > 0) { panel5(g, w - 50, RH - 40, 100, 12); drawCombo(g, w - 46, RH - 37, 92); }   // emocion.js: one combo for both
-  drawPeaks(g); drawHint(g, 154);
+  drawPeaks(g); const card = !duel && (drawMission(g, 146) || drawSorpresa(g, 146)); drawHint(g, card ? 126 : 154);   // misiones.js, sorpresas.js: for both
 }
 // the HUD for two: each half its own bars, the middle the clock and the city (together) or the rounds (VS)
 function drawHud2() {
@@ -418,7 +418,7 @@ function drawHud2() {
     bar5(g, px + 3, y + 8, 44, 4, m.rage / 100, COL.orange);
     bar5(g, px + 51, y + 8, 44, 4, m.ray / 100, m.ray >= 100 && Math.floor(uiT * 5) % 2 ? '#ffffff' : K.beamHex);
     if (vs) { const s = vsTag(m); if (s) text5(g, s, i ? RW - 5 : 5, 40, COL.yellow, { align: i ? 'right' : 'left' }); }
-    rivalArrow(g, p, PL.list[1 - i], x0, x0 + w);
+    rivalArrow(g, p, PL.list[1 - i], x0, x0 + w); drawAimTwo(g, p, x0, x0 + w);   // misiones.js: what the mission asks for
     if (m.dead && !vs) text5(g, 'VUELVE EN ' + Math.max(0, Math.ceil(6 - m.deadT)), x0 + w / 2, 100, PCOL[i], { align: 'center', scale: 1 });
     const hurt = m.hurtFx || 0;
     if (hurt > 0) { g.fillStyle = 'rgba(255,30,10,' + clamp(hurt * 1.6, 0, 0.5).toFixed(2) + ')'; g.fillRect(x0, 0, w, 3); g.fillRect(x0, RH - 3, w, 3); g.fillRect(x0, 0, 3, RH); g.fillRect(x0 + w - 3, 0, 3, RH); m.hurtFx = Math.max(0, hurt - STEP); }

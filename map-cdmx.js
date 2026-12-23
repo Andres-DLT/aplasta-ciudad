@@ -271,7 +271,7 @@ function mxDeco(b, d) {
 
 cityWords('Ciudad de México', 'Mexico City'); cityWords('CDMX', 'CDMX');
 cityWords('el Ángel de la Independencia', 'the Angel of Independence'); cityWords('la Estela de Luz', 'the Estela de Luz');
-cityWords('la Diana Cazadora', 'the Diana the Huntress'); cityWords('la Torre Mayor', 'Torre Mayor'); cityWords('la Torre BBVA', 'the BBVA Tower');
+cityWords('la Diana Cazadora', 'Diana the Huntress'); cityWords('la Torre Mayor', 'Torre Mayor'); cityWords('la Torre BBVA', 'the BBVA Tower');
 cityWords('la Torre Reforma', 'Torre Reforma');
 THEMES.cdmx = {
   key: 'cdmx', name: 'CIUDAD DE MÉXICO', short: 'CDMX', label: ['Ciudad de México', 'Mexico City'], line: ['Reforma, de la Estela de Luz al Ángel', 'Reforma, from the Estela de Luz to the Angel'],

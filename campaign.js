@@ -97,7 +97,7 @@ function armyPace() { return (inCamp() ? LV().pace : 1) * (1 + 0.1 * (ALERT.lvl 
 // How hard it hits: gentle at first, and near the end it can turn a round around. It goes with how much of the city is down, not
 // with the clock like the alert, so whoever goes slowly is not punished for it.
 const ARMY_HIT = [0, 0, 0.1, 0.4, 1, 2.2];
-function armyDmg() { return (inCamp() ? LV().dmg : 1) * (1 + tune.alertDmg * ARMY_HIT[Math.min(5, (inCamp() ? LV().alert : 1) + Math.floor(state.city / 20) + (HX.fin > 0 ? 1 : 0))]); }
+function armyDmg() { return (inCamp() ? LV().dmg : 1) * (1 + tune.alertDmg * ARMY_HIT[Math.min(5, (inCamp() ? LV().alert : 1) + Math.floor(state.city / 20) + (HX.fin > 0 ? 1 : 0))]) * (BOSS.b && BOSS.b.riv ? 0.5 : 1); }   // with another monster in the city (sorpresas.js) it has two to shoot at
 function updateAlert(dt) {
   ALERT.flash = Math.max(0, ALERT.flash - dt);
   const base = inCamp() ? LV().alert : 1;
@@ -110,7 +110,7 @@ function updateAlert(dt) {
   }
 }
 // the clock: in the campaign it stops while the boss is fighting
-function clockT() { return state.t - (HX.bossClock || 0); }
+function clockT() { return state.t - (HX.bossClock || 0) - (HX.extra || 0); }   // HX.extra: the time a mission gave back (misiones.js)
 
 // ---- fighter jets: a red line on the ground, a scream overhead, then a row of bombs along the line -------------
 const JETS = { list: [], bombs: [], next: 1e9, seen: false };
@@ -156,7 +156,7 @@ function spawnJet(offset) {
   if (!JETS.seen) { JETS.seen = true; showBanner('¡CAZAS! SAL DE LA LÍNEA ROJA', 2.6, '#ff5a4a'); }
 }
 function updateJets(dt) {
-  if (ALERT.lvl >= 3 && !BOSS.on && state.t >= JETS.next && !state.ending) {
+  if (ALERT.lvl >= 3 && !BOSS.on && state.t >= JETS.next && !state.ending && !armyBlind()) {
     spawnJet(0);
     if (ALERT.lvl >= 5) spawnJet((rng() < 0.5 ? -1 : 1) * 14);
     JETS.next = state.t + tune.jetEvery / armyPace() * (0.85 + 0.3 * rng());
@@ -310,7 +310,7 @@ function bossHit(dmg, how) { // the monster lands a blow on the boss
   HX.bossHurt = 0.3;
   if (how !== 'fire') {
     fxSparks(b.x, 8 * b.K.scale, b.z, 10, 16);
-    sfxAt('clang', Math.min(1, 0.4 + dmg / 20), b.x, b.z); rumble(0.6, 60);
+    sfxAt(b.riv ? 'punchHit' : 'clang', Math.min(1, 0.4 + dmg / 20), b.x, b.z); rumble(0.6, 60);
     G.freeze = Math.max(G.freeze, 2);
   } else if (vrng() < 0.2) fxSparks(b.x + vspread(2), 9, b.z + vspread(2), 2, 8);
   if (dmg >= 30) { b.stagger = 1.2; b.act = null; clearBossMarks(); }
@@ -341,7 +341,7 @@ function updateBoss(dt) {
     b.y = 70 * (1 - u * u);
     if (vrng() < 0.8) fx('fire', b.x + vspread(2), b.y + 2, b.z + vspread(2), vspread(2), -8, vspread(2), 0.35, 1.6, 0.6);   // the thrusters
     if (u >= 1) {
-      b.st = 'fight'; b.y = 0; clearBossMarks();
+      b.st = 'fight'; b.y = 0; b.t = 0; clearBossMarks();
       hitBlocks(b.x, 0, b.z, 7 * S, 3, { cause: 'boss', disc: true, maxY: 30, radial: true, speed: 14 });
       fxExplosion(b.x, 1, b.z, 7, true);
       fx('ring', b.x, 0.12, b.z, 0, 0, 0, 0.8, 3, 26);
@@ -357,6 +357,7 @@ function updateBoss(dt) {
   }
   if (b.st === 'dying') {
     b.deadT += dt;
+    if (b.riv) { rivalOver(b, dt); return; }   // sorpresas.js: another monster, not a machine
     b.boomT -= dt;
     if (b.boomT <= 0) {
       b.boomT = 0.22;
@@ -376,6 +377,7 @@ function updateBoss(dt) {
     return;
   }
   // fighting
+  if (b.riv) { b.t += dt; rivalFight(b, dt, d, want); return; }
   if (b.stagger <= 0) b.yaw += clamp(angDiff(b.yaw, want), -2.2 * dt, 2.2 * dt);
   // walking up to the monster, crushing what is in the way
   if (!b.act && b.stagger <= 0 && d > 11 * S) {
@@ -503,6 +505,7 @@ function updateLaser(dt) { if (HX.laser) { HX.laser.t -= dt; if (HX.laser.t <= 0
 function poseBoss() {
   const b = BOSS.b;
   if (!b || BOSS.dead) return;
+  if (b.riv) { poseRival(b); return; }
   const R = b.R, a = ALPHA, S = b.K.scale;
   const x = lerp(b.px, b.x, a), z = lerp(b.pz, b.z, a), y = lerp(b.py, b.y, a);
   R.root.position.set(x, y, z); R.root.rotation.y = b.yaw;
@@ -549,7 +552,7 @@ function poseBoss() {
 }
 function bossLights(out) {
   const b = BOSS.b;
-  if (!b || BOSS.dead) return;
+  if (!b || BOSS.dead || b.riv) return;
   const c = b.K.core;
   out.push([b.x, 10 * b.K.scale, b.z, 14, c[0] * 0.9, c[1] * 0.9, c[2] * 0.9]);
 }

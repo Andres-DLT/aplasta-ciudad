@@ -26,7 +26,7 @@ function initArmy(scene) {
   ARMY.beamGeo = new THREE.ConeGeometry(1, 1, 12, 1, true); ARMY.beamGeo.translate(0, -0.5, 0); // apex at the lamp, pointing down
   const disc = new THREE.CircleGeometry(1, 18); disc.rotateX(-Math.PI / 2);
   const line = new THREE.PlaneGeometry(1, 1); line.rotateX(-Math.PI / 2);
-  for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(disc, mm); m.visible = false; m.renderOrder = 20; m.frustumCulled = false; scene.add(m); ARMY.marks.push({ mesh: m, kind: 'disc', used: false }); }
+  for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(disc, mm); m.visible = false; m.renderOrder = 20; m.frustumCulled = false; scene.add(m); ARMY.marks.push({ mesh: m, kind: 'disc', used: false }); }
   for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(line, mm); m.visible = false; m.renderOrder = 20; m.frustumCulled = false; scene.add(m); ARMY.marks.push({ mesh: m, kind: 'line', used: false }); }
 }
 function resetArmy() {
@@ -90,7 +90,7 @@ function killSoldier(s, dx, dz, power, cause) {
   s.st = 2;
   const d = Math.hypot(dx, dz) || 1;
   s.vx = dx / d * power * (0.7 + 0.6 * rng()); s.vz = dz / d * power * (0.7 + 0.6 * rng()); s.vy = 11 + rng() * 8;
-  award(tune.pointsSoldier, s.x, 2, s.z, cause, 's'); sfxAt('ouch', 0.7, s.x, s.z);
+  award(tune.pointsSoldier, s.x, 2, s.z, cause, 's'); misGain('tropa'); sfxAt('ouch', 0.7, s.x, s.z);
   M.rage = Math.min(100, M.rage + tune.rageSoldier);
   G.accEnemies = (G.accEnemies | 0) + 1;
   for (let k = 0; k < 4; k++) puffDust(s.x, 0.8, s.z, 0.8);
@@ -126,7 +126,7 @@ function updateSoldiers(dt) {
       }
     } else {
       if (d > tune.soldierRange * 1.3) s.st = 0;
-      s.fireT -= dt;
+      if (!armyBlind()) s.fireT -= dt;   // sorpresas.js: in the dark nobody aims
       if (s.fireT <= 0) {
         s.fireT = tune.soldierFire * (0.8 + 0.4 * rng());
         const tx = M.x + (rng() - 0.5) * 4, ty = 5 + rng() * 6, tz = M.z + (rng() - 0.5) * 4;
@@ -203,7 +203,7 @@ function hurtTank(t, dmg, how) {
   if (t.hp <= 0) {
     boom(t.x, 1.8, t.z, 4.2, 'boom', { dmg: 1, monsterDamage: 0, shake: 0.5, soft: true });
     for (let k = 0; k < 7; k++) spawnPiece(t.x, 2 + vrng() * 2, t.z, vspread(8), vrand(8, 17), vspread(8), vrand(0.9, 1.7), 0.22, 0.26, 0.17, 0);
-    award(tune.pointsTank, t.x, 4, t.z, how, 't');
+    award(tune.pointsTank, t.x, 4, t.z, how, 't'); misGain('tanque');
     M.rage = Math.min(100, M.rage + tune.rageTank);
     makeWreck(t.root, t.turret, t.x, t.z, null);
     if (t.shell) { freeMark(t.shell.mark); const k = ARMY.shells.indexOf(t.shell); if (k >= 0) ARMY.shells.splice(k, 1); t.shell = null; }
@@ -235,7 +235,7 @@ function updateTanks(dt) {
     t.tur += Math.max(-2 * dt, Math.min(2 * dt, rel));
     t.root.position.set(t.x, 0, t.z); t.root.rotation.y = t.yaw; t.turret.rotation.y = t.tur;
     t.recoil = Math.max(0, t.recoil - dt); t.barrel.position.z = 3.6 - 1.3 * (t.recoil / 0.25);
-    if (d < tune.tankRange * 1.2 && !t.shell) {
+    if (d < tune.tankRange * 1.2 && !t.shell && !armyBlind()) {
       t.fireT -= dt;
       if (t.fireT <= 0) {
         const lead = tune.tankWarn * 0.9;
@@ -278,7 +278,7 @@ function hurtHeli(h, dmg) {
   if (h.hp <= 0) {
     boom(h.x, h.y, h.z, 5, 'boom', { dmg: 0, monsterDamage: 0, shake: 0.6, air: true });
     for (let k = 0; k < 9; k++) spawnPiece(h.x, h.y, h.z, vspread(9), vrand(2, 10), vspread(9), vrand(0.7, 1.6), 0.22, 0.26, 0.17, 0);
-    award(tune.pointsHeli, h.x, h.y, h.z, 'fire', 'h');
+    award(tune.pointsHeli, h.x, h.y, h.z, 'fire', 'h'); misGain('heli');
     M.rage = Math.min(100, M.rage + tune.rageHeli);
     freeMark(h.mark);
     ARMY.scene.remove(h.beam);
@@ -295,7 +295,7 @@ function updateHelis(dt) {
       h.t -= dt;
       h.yaw += angDiff(h.yaw, Math.atan2(M.x - h.x, M.z - h.z)) * Math.min(1, dt * 2);
       h.y = 19 + Math.sin(state.t * 2 + h.x) * 0.6;
-      if (h.t <= 0) planPass(h);
+      if (h.t <= 0 && !armyBlind()) planPass(h);
     } else if (h.st === 'warn') {
       h.t -= dt;
       const tx = h.sx - h.x, tz = h.sz - h.z, d = Math.hypot(tx, tz);

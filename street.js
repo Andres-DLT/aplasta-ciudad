@@ -243,7 +243,7 @@ function knock(it, dx, dz, how) {
     sfxAt('collapse', 0.9, it.x, it.z); G.shake = Math.max(G.shake, 0.7);
     if (it.name) showBanner('¡DERRIBASTE ' + it.name.toUpperCase() + '!', 3.0, '#ffd34a');
     if (it.name && how !== 'army' && typeof postalDown === 'function') postalDown(it.name);   // postales.js: its postcard
-    if (how !== 'army') { furyGain(FURY_NEED); state.score += it.pts || 1500; addPopup(it.x, (it.y || 0) + 4, it.z, it.pts || 1500, 1); }
+    if (how !== 'army') { furyGain(FURY_NEED); misGain('mon', 1, it); state.score += it.pts || 1500; addPopup(it.x, (it.y || 0) + 4, it.z, it.pts || 1500, 1); }
     writeItem(it); return;
   } else if (it.kind === 'tree' || it.kind === 'light') {
     it.st = 'falling'; it.t = 0; it.burnt = how === 'fire' || how === 'ray' ? 1 : 0;
@@ -254,6 +254,7 @@ function knock(it, dx, dz, how) {
     for (let k = 0; k < 4; k++) spawnPiece(it.x, 1, it.z, vspread(6), vrand(4, 9), vspread(6), vrand(0.4, 0.8), 0.45, 0.4, 0.38, 0);
     sfxAt('crash', 0.3, it.x, it.z);
   }
+  if (how !== 'army') { if (it.kind === 'car') { misGain('coche'); sorCar(); } else if (it.kind === 'tree') misGain('arbol'); }   // misiones.js, sorpresas.js
   if (how !== 'army') { const v = ST_POINTS[it.kind] || 5; state.score += v; addPopup(it.x, 2, it.z, v, 1); }   // a few points, outside the combo
   writeItem(it);
 }
@@ -261,9 +262,11 @@ function knock(it, dx, dz, how) {
 function streetHit(x, z, r, how) {
   if (!ST.ready) return;
   for (const it of ST.items) { if (it.st !== 'ok') continue; const dx = it.x - x, dz = it.z - z; if (dx * dx + dz * dz < (r + it.r) * (r + it.r)) knock(it, dx, dz, how); }
+  sorHit((a, b, c) => (a - x) * (a - x) + (b - z) * (b - z) < (r + c) * (r + c), how);
 }
 function streetLine(sx, sz, ux, uz, L, W, how) {
   for (const it of ST.items) { if (it.st !== 'ok') continue; const vx = it.x - sx, vz = it.z - sz, t = vx * ux + vz * uz; if (t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W + it.r) knock(it, ux, uz, how); }
+  sorHit((a, b, c) => { const vx = a - sx, vz = b - sz, t = vx * ux + vz * uz; return t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W + c; }, how);
 }
 function streetCone(test, dt) { // the special's cone: trees catch fire and fall, cars heat up and blow
   for (const it of ST.items) {
@@ -271,6 +274,7 @@ function streetCone(test, dt) { // the special's cone: trees catch fire and fall
     it.heat = (it.heat || 0) + dt;
     if (it.heat > (it.kind === 'car' ? 0.5 : 0.25)) knock(it, it.x - M.x, it.z - M.z, 'fire');
   }
+  sorHit((a, b, c) => test(a, 3, b, c), 'fire', true);
 }
 
 // ---- one step --------------------------------------------------------------------------------------------------------
@@ -326,6 +330,7 @@ function streetTrample() {
   if (!ST.ready || M.y <= -3) return;
   const rad = MK().rad + 0.6;
   for (const it of ST.items) if (it.st === 'ok') { const dx = it.x - M.x, dz = it.z - M.z; if (dx * dx + dz * dz < (rad + it.r) * (rad + it.r)) knock(it, dx, dz, 'trample'); }
+  sorHit((a, b, c) => (a - M.x) * (a - M.x) + (b - M.z) * (b - M.z) < (rad + c) * (rad + c), 'trample');
 }
 // once per drawing: the buffers, the lights that blink, the fountain's water
 function syncStreet() {

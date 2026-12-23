@@ -14,6 +14,7 @@ const FINAL_LEFT = 30, FINAL_AT = 0.8, FURY_SECS = 6, FURY_NEED = 10, FURY_BACK 
 function emoReset() { // game.js: a new round
   Object.assign(HX.combo, { lv: 1, fill: 0, safe: 0, drop: 0 });
   HX.titan = 0; HX.titans = 0; HX.fin = 0; HX.fury = null; HX.back = 0; HX.hint = null; HX.tick = 99;
+  misReset(); sorReset();   // misiones.js, sorpresas.js
 }
 
 // ---- the combo ---------------------------------------------------------------------------------------------------------
@@ -141,10 +142,10 @@ function emoStep(dt) {
   const c = HX.combo;
   c.drop = Math.max(0, c.drop - dt);
   if (HX.hint) { HX.hint.t -= dt; if (HX.hint.t <= 0) HX.hint = null; }
-  if (state.ending) return;   // the round is over: whoever ended it a giant stays one on the last screen
+  if (state.ending) { if (sorOn() && HX.ev.id !== 'rival') sorEnd(); return; }   // the round is over: whoever ended it a giant stays one on the last screen
   if (HX.titan > 0) { HX.titan -= dt; if (HX.titan <= 0) titanEnd(); }
   else if (c.fill > 0 || c.lv > 1) { c.fill -= dt / comboLast(c.lv); if (c.fill <= 0) comboDown(false); }
-  finalStep(dt);
+  finalStep(dt); sorStep(dt); misStep(dt);
   const left = timed() && !(BOSS.on && !BOSS.dead) && !vsOn() ? Math.ceil(tune.roundTime - clockT()) : 99;   // the last ten seconds, one by one
   if (left !== HX.tick) { if (left <= 10 && left > 0) sfx('beep', left <= 3 ? 0.9 : 0.5); HX.tick = left; }
 }
@@ -178,7 +179,7 @@ function drawPeaks(g) { // over the round, for one player and for two
     drawEdge(g, 'rgba(255,30,10,' + (0.3 + 0.4 * beat).toFixed(2) + ')', 5);
     box5(g, 0, 52, RW, 45, veil(0.72)); g.fillStyle = COL.red; g.fillRect(0, 52, RW, 1); g.fillRect(0, 96, RW, 1);
     textFx(g, '¡ÚLTIMA FURIA!', cx, 57, FX.red, { scale: 2, align: 'center' });
-    text5(g, f.boss ? '¡GOLPEA AL JEFE!' : 'TIRA 10 EDIFICIOS', cx - 34, 77, COL.white, { align: 'center' });
+    text5(g, f.boss ? (BOSS.b && BOSS.b.riv ? '¡GOLPEA AL RIVAL!' : '¡GOLPEA AL JEFE!') : 'TIRA 10 EDIFICIOS', cx - 34, 77, COL.white, { align: 'center' });
     for (let i = 0; i < FURY_NEED; i++) { g.fillStyle = i < Math.floor(f.n) ? COL.green : 'rgba(255,255,255,0.22)'; g.fillRect(cx + 26 + i * 7, 77, 5, 5); }   // one little square for each one down
     bar5(g, cx - 82, 87, 178, 5, k, k > 0.4 ? COL.orange : COL.red, '#222');
   }

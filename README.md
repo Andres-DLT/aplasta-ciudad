@@ -80,6 +80,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **El combo:** una sola barra y ocho niveles, de ×1 a ×8. Sube con lo que tiras, se vacía si te detienes y cada nivel cuesta más que el anterior; un golpe fuerte del ejército te baja uno. En ×8 entras en **Modo Titán**: ocho segundos gigante, con más fuerza y más alcance, aplastas los edificios al caminar y el combo no baja.
 - **Recta final:** en los últimos 30 segundos, o al pasar del 80 % de la meta, la ciudad se vuelve frágil. Cada edificio que cae se lleva a los más débiles de junto, casi no te curas y el ejército va con todo.
 - **Última furia:** la primera vez que te quedas sin vida tienes seis segundos, con el rayo cargado, para tirar 10 edificios o un monumento (contra un jefe, golpearlo). Si lo logras te levantas con 25 % de vida. En dos jugadores no hace falta: el que cae vuelve del mar.
+- **Misiones:** cada 30 segundos sale una, corta y según lo que hay en esa ciudad y en ese momento: tirar un monumento con su nombre, aplastar cinco coches, destruir un tanque o que no te peguen en 12 segundos. Una flecha dice a dónde ir y el premio llega al cumplirla: vida, el rayo lleno o diez segundos más. Fallarla no quita nada.
+- **La sorpresa:** antes del primer minuto pasa algo que no esperas, una vez por partida y sin repetirse hasta que salieron las ocho: tormenta eléctrica, apagón, un tren en fuga, una pipa de gasolina, meteoritos, otro monstruo que llega a pelear, la hora pico o una piñata gigante. En una sala es la misma para los dos, el reto diario tiene la suya y el reto de un amigo trae la que le tocó a él.
 - Golpear y pisar llena la furia, que gasta el ataque especial. Derribar un edificio entero cura un poco.
 - Derribar edificios carga el rayo: cuando la barra está llena, el monstruo lanza un rayo del color de su especie que arrasa toda la calle que tiene enfrente, con edificios, tanques y helicópteros, y deja una marca quemada en el suelo.
 - Los edificios se derrumban con trozos grandes, polvo y una sacudida de cámara que crece con su tamaño, un estruendo grave, el crujido de la estructura y escombros que siguen cayendo un rato.
@@ -120,7 +122,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **Ajuste:** todos los valores (daño, tiempos, cámara, ejército) están en `config.js`, cada uno con mínimo, máximo y paso.
 - **Para jugar por primera vez:** al empezar una partida sale un consejo a la vez (caminar y golpe; pisotón y especial; el rayo y la pausa), no todas las teclas juntas. Después de tres partidas solo queda el primero unos segundos.
 - **Celular como control** (`tele.js`, `sala.js`, `c/`): la tele y los celulares se encuentran en el mismo servidor del modo en línea y abren una conexión WebRTC directa con cada celular (si no se puede, siguen por el servidor). La tele corre el juego como siempre y cada celular es un control más: manda qué botones tiene apretados y los toques rápidos, y la tele le dice qué pantalla mostrar (remoto o control), con qué monstruo juega y cuándo vibrar. El código QR lo dibuja `vendor/qrcode.js` (qrcode-generator de Kazuhiko Arase, MIT).
-- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?rt=` y `?broker=` cambian el servidor de salas y los de reserva (para probar con unos locales), `?p2p=0` juega solo por el servidor, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión. Tele: `?tele=1` abre la tele, `?code=` fija su código (pruebas) y `c/?s=` entra con un código.
+- **Ganchos para pruebas automatizadas** en `index.html`: `window.game`, y los parámetros `?scene=`, `?seed=`, `?mode=`, `?monster=` (reptil, cangrejo, golem, pulpo, ala, escarabajo, gorila), `?night=1`, `?level=` (nivel de la campaña, con `?mode=campaign`), `?perks=` (poderes separados por comas), `?evento=` (tormenta, apagon, tren, pipa, meteoros, rival, trafico, pinata o no) y `?manual=1`; `?touch=1` muestra los controles táctiles y `?poster=1` quita el HUD para una imagen limpia. En línea: `?sala=` entra a una sala, `?rt=` y `?broker=` cambian el servidor de salas y los de reserva (para probar con unos locales), `?p2p=0` juega solo por el servidor, `?delay=` fija el retraso en pasos y `?debug=1` muestra el paso, el retraso y la conexión. Tele: `?tele=1` abre la tele, `?code=` fija su código (pruebas) y `c/?s=` entra con un código.
 
 | Archivo | Qué contiene |
 |---|---|
@@ -129,6 +131,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `city.js` | ciudad, bloques, fuego y escombros |
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
 | `emocion.js` | los picos de la partida: el combo y el Modo Titán, la recta final y la última furia |
+| `misiones.js` | las misiones cortas, una a la vez, y su premio |
+| `sorpresas.js` | la sorpresa de cada partida: la baraja de ocho y lo que hace cada una |
 | `campaign.js` | campaña, alerta, cazas, jefes, poderes y sus pantallas |
 | `reto.js` | retar a un amigo: el enlace con la ciudad, el modo y el puntaje a superar |
 | `racha.js` | la racha del reto diario |
@@ -203,7 +207,7 @@ El juego suma en el mismo servidor cuántas veces pasa algo cada día (se abrió
 
 `pruebas/espec.js` juega de verdad en un navegador y revisa cada requisito del juego. GitHub las corre todas con cada cambio ([`pruebas.yml`](.github/workflows/pruebas.yml)); un cambio pasa a `main`, que es lo que se publica, cuando salen bien en su rama.
 
-`pruebas/robot.js` juega solo decenas de partidas y mide cómo se sienten: cuánto cuesta el combo, el ritmo de los derrumbes y qué tan cerca queda quien pierde. Sirve para comparar antes y después de un cambio con la misma vara (`node robot.js`; con `--cuida` esquiva lo que ve venir, con `--modo=campaign` juega la campaña).
+`pruebas/robot.js` juega solo decenas de partidas y mide cómo se sienten: cuánto cuesta el combo, el ritmo de los derrumbes, qué tan cerca queda quien pierde y cuánto rato pasa sin nada nuevo. Sirve para comparar antes y después de un cambio con la misma vara (`node robot.js`; con `--cuida` esquiva lo que ve venir, con `--modo=campaign` juega la campaña).
 
 ## Ejecutarlo en local
 

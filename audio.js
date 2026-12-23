@@ -311,7 +311,7 @@ const VERB = { boom: 0.6, collapse: 0.55, roar: 0.5, stomp: 0.45, siren: 0.7, je
   cry_hi: 0.35, cry_lo: 0.35, order: 0.4, ouch: 0.25, bark: 0.3, skid: 0.25, whistle: 0.2, wings: 0.15, clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
 // the least time between two of the same sound, so a burst of hits doesn't pile into noise
 const GAP = { cry_hi: 0.12, cry_lo: 0.12, order: 1.6, radio: 6, ouch: 0.14, bark: 0.3, skid: 0.35, whistle: 0.25, whiz: 0.1, wings: 0.4, tree: 0.05, shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
-const GLOBAL = new Set(['combo', 'comboDown', 'titan', 'titanOut', 'fury', 'beep', 'siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet']); // heard the same everywhere
+const GLOBAL = new Set(['mision', 'premio', 'apagon', 'combo', 'comboDown', 'titan', 'titanOut', 'fury', 'beep', 'siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet']); // heard the same everywhere
 function placeOf(name) { // { gain, pan, lp } for the sound being built
   const out = { gain: 1, pan: 0, lp: 0 };
   if (GLOBAL.has(name) || typeof M === 'undefined' || !M) return out;
@@ -446,6 +446,14 @@ function sfx(name, v) {
         for (const at of [0, 0.62]) { sndThump(72, 30, 0.28, 1.0 * v, at); sndThump(60, 26, 0.3, 0.7 * v, at + 0.2); }
         sndOsc('sawtooth', 104, 78, 1.5, 0.08 * v, 0, { lp: 650, dirt: true, vib: [6, 6] }); sndOsc('square', 622, 587, 0.5, 0.04 * v, 0, { lp: 2200 }); sndOsc('square', 622, 587, 0.5, 0.04 * v, 0.62, { lp: 2200 });
         duckMusic(0.8, 1.4); break;
+      // missions and surprises (misiones.js, sorpresas.js)
+      case 'mision': [659, 988].forEach((f, i) => { sndOsc('triangle', f, f, 0.22, 0.11 * v, i * 0.1, { atk: 0.004 }); sndOsc('square', f, f, 0.08, 0.03 * v, i * 0.1, { lp: 4000 }); }); break;
+      case 'premio': [784, 988, 1175, 1568, 1976].forEach((f, i) => { sndOsc('triangle', f, f, 0.3, 0.1 * v, i * 0.07, { atk: 0.004 }); sndOsc('square', f / 2, f / 2, 0.12, 0.03 * v, i * 0.07, { lp: 3500 }); }); sndNoise(0.5, 0.08 * v, 0.28, { type: 'highpass', f0: 6000 }); break;
+      case 'trueno': // lightning close by: the crack, then the roll
+        sndNoise(0.05, 0.9 * v, 0, { type: 'highpass', f0: 1800 }); sndNoise(0.3, 0.6 * v, 0.02, { type: 'bandpass', f0: 1600, f1: 300, q: 0.7, dirt: true });
+        sndThump(90, 24, 1.2, 0.8 * v, 0.04); sndNoise(1.7, 0.4 * v, 0.1, { type: 'lowpass', f0: 420, f1: 90, dirt: true }); duckMusic(0.3, 0.6); break;
+      case 'apagon': sndOsc('sawtooth', 220, 40, 1.4, 0.08 * v, 0, { lp: 1400, glide: 1.2 }); sndOsc('square', 120, 30, 1.2, 0.05 * v, 0.05, { lp: 700, glide: 1.1 }); sndNoise(0.08, 0.3 * v, 0, { type: 'highpass', f0: 2500 }); break;
+      case 'tren': for (const [at, d] of [[0, 0.35], [0.45, 0.9]]) for (const f of [311, 370, 466]) sndOsc('sawtooth', f, f * 0.98, d, 0.045 * v, at, { lp: 2400, atk: 0.03 }); break;   // its whistle: three notes together
       // the city
       case 'crash': // concrete giving way under a hand or a foot
         sndNoise(0.04, 0.4 * v, 0, { type: 'bandpass', f0: sndRnd(1200, 2400), q: 1.5 });

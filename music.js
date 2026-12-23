@@ -68,7 +68,7 @@ function musicTick() {
     const on = scene === 'play' && !!state, titan = on && HX.titan > 0, last = on && HX.fin > 0, fury = on && furyOn();   // emocion.js
     MUS.bus.gain.setTargetAtTime((titan ? 0.8 : last ? 0.65 : 0.55) * lvl, ac.currentTime, titan ? 0.05 : 0.15);
     if (lvl === 0) { MUS.next = ac.currentTime + 0.1; MUS.step = 0; return; }
-    const left = scene === 'play' && state && timed() ? tune.roundTime - state.t : 999;
+    const left = scene === 'play' && state && timed() ? tune.roundTime - clockT() : 999;
     const final = left < 60 || titan || last, armed = scene === 'play' && state && state.t > 20, menu = scene !== 'play';
     const boss = scene === 'play' && typeof BOSS !== 'undefined' && BOSS.on && !BOSS.dead;
     const sixteenth = 60 / (titan ? 188 : last ? 176 : final ? 168 : boss ? 150 : menu ? 112 : 136) / 4;

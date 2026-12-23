@@ -105,7 +105,7 @@ function arenaSpots() {
 function toggleCalm() { calm = !calm; showBanner(calm ? 'CÁMARA TRANQUILA' : 'CÁMARA CON TEMBLOR', 1.2, '#ffffff'); }
 function showBanner(text, secs, color) { HX.banner = { text, t: secs, max: secs, color: color || '#ffffff' }; }
 function addPopup(x, y, z, val, mult, label) {
-  if (HX.titan > 0 || HX.fin > 0) {   // when everything falls at once, one number that climbs instead of a pile of them
+  if (HX.titan > 0 || HX.fin > 0 || sorOn() || HX.popups.length > 4) {   // when everything falls at once, one number that climbs instead of a pile of them
     const p = HX.popups.find(q => q.label === (label || '') && q.age < 0.9), o = HX.popups.find(q => q.label !== (label || '') && q.age < 0.9);
     if (p) { p.val += val; p.mult = mult; p.age = Math.min(p.age, 0.2); x = p.x + (x - p.x) * 0.3; y = p.y + (y - p.y) * 0.3; z = p.z + (z - p.z) * 0.3; }
     for (const q of [p, o]) if (q) Object.assign(q, { x, y, z });   // the points and the health go together, one over the other
@@ -127,7 +127,7 @@ function award(pts, x, y, z, cause, kind) { // points for something the monster 
 function hurtMonster(a, why) {
   if (M.dead || state.ending === 'win' || untouchable()) return;
   a *= MK().armor * PERK.armor * (why === 'boss' ? 1 : armyDmg()) * (HX.titan > 0 ? 0.35 : 1);   // the crab's shell and the golem's rock take less; the alert makes the army hit harder; a giant barely feels it
-  comboHurt(a);
+  comboHurt(a); if (a >= 2) misHurt();
   M.hp = Math.max(0, M.hp - a);
   HX.hurtT = a >= 5 ? 0.35 : 0.12; M.hurtT = Math.max(M.hurtT, 0.25); M.hurtFx = HX.hurtT;
   if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); M.flinchT = 0.35; rumble(0.9, 160); }
@@ -301,7 +301,7 @@ function doRay() {
   const m = M, K = MK(), c = K.beam, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
   const big = bodyS(), sx = m.x + ux * 4, sz = m.z + uz * 4, L = tune.rayRange * big, W = tune.rayWidth * big;
   const inBeam = (x, z) => { const vx = x - sx, vz = z - sz, t = vx * ux + vz * uz; return t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W ? t : -1; };
-  G.curCause = 'ray';
+  G.curCause = 'ray'; HX.mis.rayT = state.t + 2.4; if (HX.mis.cur && HX.mis.cur.id === 'rayo') HX.mis.cur.got = 0;
   for (const bl of CITY.blocks) {
     if (!bl.alive) continue;
     const t = inBeam(bl.x, bl.z);
@@ -464,7 +464,7 @@ function onBuildingDown(b) {
   cam.kick = Math.max(cam.kick, Math.min(0.8, 0.2 + b.total / 120));
   sfxAt('collapse', Math.min(1, 0.4 + b.total / 60), b.cx, b.cz); geShock(b.cx, b.cz, 9 + Math.min(9, b.total / 14), 4);
   if (mine && b.total >= 18) startRoar(0.8);
-  if (mine) furyGain(1); domino(b);   // emocion.js
+  if (mine) { furyGain(1); misGain('edi'); if (state.t < HX.mis.rayT) misGain('rayo'); } domino(b);   // emocion.js, misiones.js
   if (mine && !furyOn()) {
     const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total) * PERK.heal * healK();
     M.hp = Math.min(maxHp(), M.hp + heal * maxHp() / 100);
@@ -474,6 +474,7 @@ function onBuildingDown(b) {
     logEvent({ kind: 'loop', step: 'reward' });
   }
   if (b.main) {
+    if (mine) misGain('mon', 1, b);
     HX.blackT = 0.9; SHARED.uBlack.value.set(b.cx, b.cz, 56); G.shake = 1;
     showBanner('¡CAYÓ ' + (b.name || 'LA TORRE DEL PUERTO').toUpperCase() + '! SE APAGAN LAS LUCES', 3.4, '#ffd34a');
     sfx('boom', 1); rumble(1, 260);
@@ -482,7 +483,7 @@ function onBuildingDown(b) {
 function updateBuildings(dt) {
   for (const b of CITY.buildings) {
     if (b.mon && !b.main && !b.said && b.crown.every(bl => !bl.alive)) {   // a monument of a real city (cities.js): down once its top is
-      b.said = true; G.shake = Math.max(G.shake, 0.8); furyGain(FURY_NEED);
+      b.said = true; G.shake = Math.max(G.shake, 0.8); furyGain(FURY_NEED); misGain('mon', 1, b);
       showBanner('¡DERRIBASTE ' + b.name.toUpperCase() + '!', 3.0, '#ffd34a');
       if (typeof postalDown === 'function') postalDown(b.name);   // postales.js: its postcard
       sfx('boom', 0.8); rumble(0.8, 200);
@@ -697,7 +698,7 @@ function worldStep(dt) {
   scoring(dt); emoStep(dt); retoStep();   // reto.js: a friend's score to beat
   // the sky: sunset at the start, night lit by fire at the end
   const glow = Math.min(1, burning.length / 45);
-  applyTimeOfDay(nightStart ? 1 : Math.min(1, clockT() / tune.roundTime), glow);
+  applyTimeOfDay(Math.max(sorDark(), nightStart ? 1 : Math.min(1, clockT() / tune.roundTime)), glow);
   if (HX.blackT > 0) { HX.blackT -= dt; SHARED.uBlackAmt.value = Math.floor(HX.blackT * 12) % 2 ? 0.15 : 1; }
   else if (SHARED.uBlack.value.z > 0 && CITY.tower && CITY.tower.done) SHARED.uBlackAmt.value = 1;
   ambience(true, M.breathing);
@@ -936,7 +937,7 @@ function drawPlayHud() {
   g.save(); g.translate(mid, 0);
   panel5(g, 146, 2, 92, 46);
   const left = timed() ? Math.max(0, tune.roundTime - clockT()) : 999, duel = BOSS.on && !BOSS.dead;
-  if (duel) textFx(g, 'JEFE', 192, 6, Math.floor(uiT * 3) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
+  if (duel) textFx(g, BOSS.b && BOSS.b.riv ? 'PELEA' : 'JEFE', 192, 6, Math.floor(uiT * 3) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
   else if (timed()) textFx(g, fmtTime(left), 192, 6, left < 30 && Math.floor(uiT * 4) % 2 ? FX.red : FX.white, { scale: 2, align: 'center' });
   else { textFx(g, fmtTime(st.t), 192, 6, FX.white, { scale: 2, align: 'center' }); text5(g, 'LIBRE', 236, 6, COL.gray, { align: 'right' }); }
   if (inCamp() && !duel) text5(g, 'N' + (HX.lvl + 1), 149, 6, COL.yellow);
@@ -987,9 +988,11 @@ function drawPlayHud() {
   const tipEnd = tipRounds < 3 ? 18 : 6;
   if (scene === 'play' && st.t > tipEnd && !tipCounted) { tipCounted = true; tipRounds++; try { localStorage.setItem(TIPS_KEY, String(tipRounds)); } catch (e) { /* no storage */ } }
   if (st.t < 0.5) tipCounted = false;
+  const guided = typeof tutOn === 'function' && tutOn(), fight = BOSS.on && !BOSS.dead, card = scene === 'play' && !guided && !fight && (drawMission(g, 188) || drawSorpresa(g, 188));   // misiones.js, sorpresas.js
   if (scene !== 'play') { /* a menu is open over the game: it lists the keys itself */ }
-  else if (typeof tutOn === 'function' && tutOn()) { /* tutorial.js: its own card says one thing at a time */ }
-  else if (drawHint(g)) { /* emocion.js: something new, in a line */ }
+  else if (guided) { /* tutorial.js: its own card says one thing at a time */ }
+  else if (drawHint(g, card || fight ? 166 : 196)) { /* emocion.js: something new, in a line */ }
+  else if (card) { /* the mission, or the surprise, has the place */ }
   else if (st.t < tipEnd && !BOSS.on) {
     const T = firstTips(), k = tipRounds < 3 ? Math.min(T.length - 1, Math.floor(st.t / 6)) : 0, tt = st.t - k * 6;
     g.globalAlpha = clamp(Math.min(tt / 0.3, (tipEnd - st.t) / 0.6, k < T.length - 1 && tipRounds < 3 ? (6 - tt) / 0.4 : 9), 0, 1);

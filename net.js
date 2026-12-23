@@ -26,7 +26,7 @@ const NET = {
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
-const NET_V = 6;
+const NET_V = 7;
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -276,14 +276,14 @@ function netDelay() { // how many steps ahead each phone sends its keys: enough 
 function tuneDelay() { const L = NET.L; if (!NET.lock || !L) return; const D = netDelay(); L.D = D >= L.D ? D : L.D - Math.ceil((L.D - D) / 3); }
 function netStartGame(won) { // won: the power just picked in the campaign for two, to name it on both phones
   if (NET.role !== 'host' || NET.state !== 'ready') return;
-  const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay() };
+  const o = { t: 'start', g: NET.g + 1, mode: NET.mode, city: NET.city, night: NET.night, kinds: [NET.kind, NET.other || 'reptil'], D: netDelay(), card: deckDeal(NET.mode === 'camp2') };
   if (NET.mode === 'camp2') { const c = CAMPS.two; if (NET.lvl !== c.lvl) campZero(c); if (perkDue2()) { netShowPerks(true); return; } Object.assign(o, { lvl: c.lvl, perks: c.perks.slice(), total: c.total | 0, won: typeof won === 'string' ? won : '' }); }   // both play the host's campaign
   netSend(Object.assign({}, o), 'ctl');
   netBegin(o);
   NET.L.start = o; NET.L.startT = netNow();
 }
 function netBegin(o) {
-  NET.g = o.g;
+  NET.g = o.g; NET.card = o.card || '';   // sorpresas.js: the surprise, the same for both
   mode = netModeOk(o.mode); cityNum = o.city | 0 || 2; nightStart = !!o.night; NET.pick = '';
   if (mode === 'camp2') { const c = CAMPS.two; c.lvl = NET.lvl = netLvl(o.lvl); c.perks = (Array.isArray(o.perks) ? o.perks : []).filter(p => PERKS.some(q => q.id === p)); c.offer = []; c.total = o.total | 0; if (NET.role === 'guest') saveCamp(); }
   PL.kinds = [MON[o.kinds[0]] ? o.kinds[0] : 'reptil', MON[o.kinds[1]] ? o.kinds[1] : 'reptil'];
@@ -372,7 +372,7 @@ function netHash() {
   const add = v => { h ^= Math.round(v * 64) | 0; h = Math.imul(h, 16777619); };
   for (const p of PL.list) { add(p.M.x); add(p.M.z); add(p.M.yaw); add(p.M.hp); add(p.M.rage); add(p.M.ray); }
   if (BOSS.b) { add(BOSS.b.x); add(BOSS.b.z); add(BOSS.b.hp); }
-  add(HX.combo.lv); add(HX.combo.fill); add(HX.titan); add(HX.fin); add(state.score); add(G.destroyed); add(state.t * 60); add(ARMY.soldiers.length); add(ARMY.tanks.length); add(ARMY.helis.length); add(burning.length); h ^= seed; h = Math.imul(h, 16777619); h ^= vseed; h = Math.imul(h, 16777619);
+  add(HX.combo.lv); add(HX.combo.fill); add(HX.titan); add(HX.fin); add(HX.mis.done * 8 + HX.ev.st); add(HX.ev.got); add(HX.extra); add(state.score); add(G.destroyed); add(state.t * 60); add(ARMY.soldiers.length); add(ARMY.tanks.length); add(ARMY.helis.length); add(burning.length); h ^= seed; h = Math.imul(h, 16777619); h ^= vseed; h = Math.imul(h, 16777619);
   return h >>> 0;
 }
 function hashRecv(o) { const L = NET.L; if (!L || o.g !== L.g) return; const e = L.hash.get(o.k) || {}; e.b = o.v; L.hash.set(o.k, e); checkHash(o.k); }
@@ -567,7 +567,7 @@ function drawHudNet() {
   bars(me, 3, 3, 104, true);
   bars(oth, RW - 3 - 86 - 6, 3, 86, false);
   if (vs) { const a = vsTag(me.M), b = vsTag(oth.M); if (a) text5(g, a, 112, 6, COL.yellow); if (b) text5(g, b, RW - 5, 28, COL.yellow, { align: 'right' }); }
-  rivalArrow(g, me, oth, 0, RW);
+  rivalArrow(g, me, oth, 0, RW); drawAimTwo(g, me, 0, RW);
   if (me.M.dead && !vs) text5(g, 'VUELVES EN ' + Math.max(0, Math.ceil(6 - me.M.deadT)), RW / 2, 100, PCOL[me.idx], { align: 'center', scale: 1 });
   if (oth.M.dead && !vs) text5(g, 'TU AMIGO VUELVE EN ' + Math.max(0, Math.ceil(6 - oth.M.deadT)), RW / 2, 112, PCOL[oth.idx], { align: 'center' });
   genteHud(g);

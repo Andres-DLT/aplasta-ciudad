@@ -53,6 +53,7 @@ addEventListener('DOMContentLoaded', () => {   // i18n.js loads after this file
   const en = s => CITY_EN[s] || s;
   TR_RULES.unshift(
     [/^¡DERRIBASTE (.+)!$/, (m, a) => 'YOU TOPPLED ' + en(a) + '!'],
+    [/^TIRA (?!\d)(.+)$/, (m, a) => 'BRING DOWN ' + en(a)],   // misiones.js
     [/^¡CAYÓ (.+)! SE APAGAN LAS LUCES$/, (m, a) => en(a) + ' FELL! THE LIGHTS GO OUT'],
     [new RegExp('^(' + Object.keys(THEMES).filter(k => THEMES[k].name).map(k => trEsc(THEMES[k].name)).join('|') + ')$'), (m, a) => en(a)]);
   TR_CACHE.clear(); TR_DONE.clear();
