@@ -3,7 +3,7 @@
 // las capturas (salen en el registro como texto, FOTO|nombre|parte|total|datos) y el sitio en un navegador normal,
 // para jugar en línea contra la app.
 const fs = require('fs'), path = require('path'), http = require('http');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const ROOT = path.join(__dirname, '..'), PORT = 8780, SITIO = 'http://localhost:' + PORT + '/';
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', ttf: 'font/ttf', webmanifest: 'application/manifest+json', json: 'application/json' };
 const turno = new (require('async_hooks').AsyncLocalStorage)();   // el requisito que corre: cuando se le acaba el tiempo, lo que le quede por hacer se detiene
@@ -34,7 +34,7 @@ async function foto(name, png) {
   for (let i = 0; i < n; i++) console.log('FOTO|' + name + '|' + (i + 1) + '|' + n + '|' + s.slice(i * 3000, (i + 1) * 3000));
 }
 
-let server, browser; const abiertos = [];
+let server, browser, safari; const abiertos = [];
 async function serve() {
   if (server) return;
   server = http.createServer((q, r) => {
@@ -45,10 +45,11 @@ async function serve() {
   await new Promise(ok => server.listen(PORT, ok));
 }
 // el juego en un navegador de esta máquina: el amigo del otro lado, o la tele
-async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.html') {
+async function navegador(q = '', vp = { width: 640, height: 300 }, pag = 'index.html', conSafari = false) {   // conSafari: con su motor, el mismo que usa el iPhone
   await serve();
+  if (conSafari && !safari) safari = await webkit.launch();
   if (!browser) browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
-  const ctx = await browser.newContext({ viewport: vp, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }), p = await ctx.newPage(); p.errs = [];
+  const ctx = await (conSafari ? safari : browser).newContext({ viewport: vp, hasTouch: true, serviceWorkers: 'block', locale: 'es-MX' }), p = await ctx.newPage(); p.errs = [];
   abiertos.push(ctx); p.on('pageerror', e => p.errs.push(String(e).slice(0, 200))); p.salen = p.reserva = 0; p.on('websocket', w => { const mq = /mqtt/.test(w.url()); w.on('framesent', () => { p[mq ? 'reserva' : 'salen']++; });
     if (!mq) { const s = { t0: Date.now(), oye: Date.now(), huecos: [], fin: 0, avisos: [] }; (p.hilos = p.hilos || []).push(s); w.on('framereceived', f => { const t = Date.now(), d = String(f.payload || ''); if (/"broadcast"/.test(d)) { if (t - s.oye > 700) s.huecos.push([Math.round((t - s.t0) / 100) / 10, t - s.oye]); s.oye = t; } else if (!/phx_reply/.test(d)) s.avisos.push(Math.round((t - s.t0) / 1000) + ' s: ' + d.slice(0, 160)); }); w.on('close', () => { s.fin = Math.round((Date.now() - s.t0) / 100) / 10; }); } });   // cada conexión con el servidor del juego: cuándo se quedó callada y cuándo se cerró
   await p.goto(SITIO + pag + '?render=cheap&lang=es&' + (/\brt=/.test(q) || !process.env.EXTRA ? '' : process.env.EXTRA + '&') + q, { timeout: 120000, waitUntil: 'commit' }); p.shut = () => ctx.close(); if (pag !== 'index.html') return p;
@@ -146,5 +147,5 @@ async function pruebas(T) {
 }
 
 function resumen() { const f = results.filter(r => !r.ok); console.log('\n' + results.length + ' requisitos, ' + (results.length - f.length) + ' pasan, ' + f.length + ' fallan' + (f.length ? ': ' + f.map(r => r.id).join(' ') : '')); return f.length; }
-async function fin() { if (browser) await browser.close(); if (server) server.close(); process.exit(resumen() ? 1 : 0); }
+async function fin() { for (const b of [browser, safari]) if (b) await b.close(); if (server) server.close(); process.exit(resumen() ? 1 : 0); }
 module.exports = { wait, req, none, foto, navegador, fin, resumen, pruebas, gestos, listo, ligero, espera, inicio, pinta, gancho, SITIO, serve };

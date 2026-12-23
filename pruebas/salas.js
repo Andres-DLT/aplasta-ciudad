@@ -5,8 +5,8 @@
 const { wait, req, none, navegador, fin } = require('./app-comun');
 const ya = (p, fn, ms, a) => p.waitForFunction(fn, a, { timeout: ms }).then(() => true, () => false);
 const estado = p => p.evaluate(() => ({ st: NET.state, link: NET.link, ms: Math.round(NET.rtt * 1000), nuestro: !!NET.pipes.list.find(c => c.main && c.up), reserva: NET.pipes.spared }));
-async function sala(q = '') {
-  const a = await navegador(q), t0 = Date.now(), code = await a.evaluate(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); return NET.code; }); await ya(a, () => NET.pipes.up(), 30000); const abre = Date.now() - t0;
+async function sala(q = '', conSafari = false) {
+  const a = await navegador(q, undefined, undefined, conSafari), t0 = Date.now(), code = await a.evaluate(() => { DUI.hintOff = true; openScr('net'); netHost(); openScr('lobby'); return NET.code; }); await ya(a, () => NET.pipes.up(), 30000); const abre = Date.now() - t0;
   const b = await navegador('sala=' + code + (q ? '&' + q : '')), t1 = Date.now(), ok = (await Promise.all([a, b].map(p => ya(p, () => NET.state === 'ready', 45000)))).every(Boolean), junta = Date.now() - t1; if (ok && !/p2p=0/.test(q)) await Promise.all([a, b].map(p => ya(p, () => NET.link === 'p2p', 15000))); await wait(3500);
   const s = [await estado(a), await estado(b)]; console.log('        el servidor contesta en ' + abre + ' ms, los dos se encuentran en ' + junta + ' ms: ' + s[0].link + ', ' + s[0].ms + ' ms ida y vuelta' + (s[0].reserva ? ', con la reserva abierta' : ''));
   return { a, b, code, ok, s, end: async () => { await a.shut(); await b.shut(); } };
@@ -33,6 +33,12 @@ async function jugar(r, m, ka, kb, seg) {
   await req('SAL-6', 'Una partida de más de dos minutos por el servidor del juego no se queda callada ni se corta', async () => {
     const r = await sala('p2p=0'); if (!r.ok) { await r.end(); return 'no se conectan: ' + JSON.stringify(r.s); } const bad = []; for (const m of ['coop', 'vs']) { if (m === 'coop') await Promise.all([r.a, r.b].map(p => p.evaluate(() => { const u = updatePlay2; updatePlay2 = dt => { if (NET.L && NET.L.f % 30 === 0) for (const q of PL.list) q.M.hp = 100; u(dt); }; }))); bad.push(...await jugar(r, m, 'pulpo', 'reptil', 70)); }
     for (const [n, p] of [['J1', r.a], ['J2', r.b]]) for (const s of p.hilos || []) console.log('        ' + n + ': conexión de ' + Math.round((Date.now() - s.t0) / 1000) + ' s' + (s.fin ? ', cerrada a los ' + s.fin : '') + ', callada en ' + (s.huecos.map(h => h[0] + ' s por ' + h[1] + ' ms').join(' · ') || 'ningún momento') + (s.avisos.length ? ' · avisos: ' + s.avisos.join(' | ') : ''));
+    bad.push(...r.a.errs, ...r.b.errs); await r.end(); return none(bad);
+  });
+  await req('SAL-7', 'El motor de Safari y el de Chrome juegan la misma partida por el servidor del juego, y si uno se congela sigue donde iba', async () => {
+    const r = await sala('', true); if (!r.ok) { await r.end(); return 'no se conectan: ' + JSON.stringify(r.s); } const bad = [...await jugar(r, 'coop', 'reptil', 'golem', 25), ...await jugar(r, 'vs', 'putin', 'pulpo', 25)];
+    await r.a.evaluate(() => { NET.mode = 'coop'; netStartGame(); }); if (!(await Promise.all([r.a, r.b].map(p => ya(p, () => scene === 'play' && NET.lock && NET.L.f > 60, 60000)))).every(Boolean)) bad.push('no arranca otra vez');
+    else for (const [n, p] of [['Safari', r.a], ['Chrome', r.b]]) { const g = await r.a.evaluate(() => NET.L.g), f = await p.evaluate(() => { const t = performance.now(); while (performance.now() - t < 12000); return NET.L.f; }); const ok = await Promise.all([r.a, r.b].map(p => ya(p, ([g, f]) => scene === 'play' && NET.L.g === g && NET.L.f > f + 150 && !NET.desync, 20000, [g, f]))); console.log('        ' + n + ' se congela 12 s: ' + (ok.every(Boolean) ? 'la partida sigue' : 'se pierde')); if (!ok.every(Boolean)) { bad.push(n + ' se congela 12 s y la partida se pierde: ' + JSON.stringify(await Promise.all([r.a, r.b].map(p => p.evaluate(() => [scene, NET.state, NET.link, NET.L && NET.L.f, NET.desync]))))); break; } }
     bad.push(...r.a.errs, ...r.b.errs); await r.end(); return none(bad);
   });
   await req('SAL-3', 'Si el servidor del juego se cae, la sala se abre por los de reserva', async () => {

@@ -19,15 +19,15 @@ jobs:
   salas:   # the rooms, through the real servers
     if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]')) && (!inputs.solo || inputs.solo == 'salas') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - name: Probar las salas
         run: |
-          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
-          node salas.js
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium webkit > /dev/null 2>&1   # webkit: Safari's engine, the iPhone's
+          MINUTOS=6 node salas.js
   android:
     if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]')) && (!inputs.solo || inputs.solo == 'android') }}
     runs-on: ubuntu-24.04
