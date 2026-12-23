@@ -494,6 +494,9 @@ async function main() {
     const hay = new Set(l.map(x => x[1])), bad = l.filter(([m, f]) => m === '120000' && !fs.existsSync(path.join(ROOT, f))).map(x => x[1] + ' es un enlace roto');
     for (const [f, d] of [['index.html', ''], ['c/index.html', 'c/'], ['privacidad.html', '']]) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:src|href)="([^"#?:]+)"|url\(["']?([^"')#?:]+)["']?\)/g)) { const x = m[1] || m[2], r = path.posix.normalize(d + x); if (!/^\/\//.test(x) && !/(^\.|\/)$/.test(r) && !hay.has(r)) bad.push(f + ' pide ' + r); } return none([...new Set(bad)]);
   });
+  await req('PUB-2', 'GitHub corre todas las pruebas: ninguna se queda fuera de los grupos', async () => {
+    const areas = [...fs.readFileSync(path.join(ROOT, '.github/workflows/pruebas.yml'), 'utf8').matchAll(/areas: ([A-Z0-9 -]+)/g)].flatMap(m => m[1].trim().split(/\s+/)), ids = [...fs.readFileSync(__filename, 'utf8').matchAll(/await req\('([A-Z]+-\d+)'/g)].map(m => m[1]); return none(ids.filter(id => !areas.some(a => id.startsWith(a))));
+  });
   await req('SEG-3', 'La política de privacidad se abre desde Ajustes y los récords, en los dos idiomas, y regresa al juego', async () => {
     const bad = []; for (const [lang, palabra] of [['es', 'Récords mundiales'], ['en', 'World records']]) for (const desde of ['ajustes', 'récords']) {
       const p = await open('render=cheap&lang=' + lang, { vp: { width: 390, height: 844 }, touch: true }); await slow(p);
