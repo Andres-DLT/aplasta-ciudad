@@ -54,7 +54,7 @@ async function req(id, text, fn) {
 }
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
-const HUELLA = '7:8zijo1.12vchua.1yfode2';   // LIN-8: la versión de la sala y la huella de sus dos partidas
+const HUELLA = '7:8zijo1.12vchua.hx21aq';   // LIN-8: la versión de la sala, la huella de sus dos partidas y la de las misiones y sorpresas
 const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];
 const CIUDADES = [1810, 1776, 1964, 1889, 1565, 2560];   // un número de cada una
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
@@ -439,7 +439,8 @@ async function main() {
       await r.h.evaluate(c => { NET.city = c; NET.night = false; }, city); await start(r, m, a, b); await Promise.all([r.h, r.g].map(p => p.waitForFunction(() => window.__huella, null, { timeout: 150000 }))); const [x, y] = await Promise.all([r.h, r.g].map(p => p.evaluate(() => window.__huella))); h.push(x === y ? x.toString(36) : x + '≠' + y); await Promise.all([r.h, r.g].map(p => p.evaluate(() => netToLobby()))); await wait(700); }
     const v = await r.h.evaluate(() => NET_V); await r.end();
     // y otra parte sin sala: las misiones y las 8 sorpresas enteras, con dos monstruos que se mueven solos
-    const p = await hand('mode=coop'); h.push(await p.evaluate(C => { let q = 0; PL.kinds = ['reptil', 'pulpo']; SOR_IDS.forEach((id, n) => { mode = 'coop'; cityNum = C[n % 6]; nightStart = false; seed = 1; reset(); scene = 'play'; let f = 0; buildInputs = () => { PL.inp = [0, 1].map(i => { const d = new Set(), h = new Set(), k = (f >> 5) + i * 3; if (f > 200) { d.add(['KeyW', 'KeyA', 'KeyW', 'KeyD', 'KeyW', 'KeyS'][k % 6]); if (k % 5 === 1) d.add('KeyK'); if (f % 40 === i * 7) h.add('KeyJ'); if (f % 150 === 60 + i) h.add('Space'); if (f % 400 === 300) h.add('KeyL'); } return { d, h }; }); }; HX.mis.at = 4; HX.ev.id = id; HX.ev.at = 5; while (f < 3000 && HX.ev.st !== 2) { game.step(1, false); f++; } q = Math.imul(q ^ netHash() ^ f, 16777619) >>> 0; }); return q.toString(36); }, CIUDADES)); if (p.errs.length) h.push(p.errs[0]); await p.shut();
+    const p = await hand('mode=coop'); h.push(await p.evaluate(C => { let q = 0; detOn();   // con las cuentas exactas de una sala: las del navegador cambian de una máquina a otra
+      PL.kinds = ['reptil', 'pulpo']; SOR_IDS.forEach((id, n) => { mode = 'coop'; cityNum = C[n % 6]; nightStart = false; seed = 1; reset(); scene = 'play'; let f = 0; buildInputs = () => { PL.inp = [0, 1].map(i => { const d = new Set(), h = new Set(), k = (f >> 5) + i * 3; if (f > 200) { d.add(['KeyW', 'KeyA', 'KeyW', 'KeyD', 'KeyW', 'KeyS'][k % 6]); if (k % 5 === 1) d.add('KeyK'); if (f % 40 === i * 7) h.add('KeyJ'); if (f % 150 === 60 + i) h.add('Space'); if (f % 400 === 300) h.add('KeyL'); } return { d, h }; }); }; HX.mis.at = 4; HX.ev.id = id; HX.ev.at = 5; while (f < 3000 && HX.ev.st !== 2) { game.step(1, false); f++; } q = Math.imul(q ^ netHash() ^ f, 16777619) >>> 0; }); detOff(); return q.toString(36); }, CIUDADES)); if (p.errs.length) h.push(p.errs[0]); await p.shut();
     const now = v + ':' + h.join('.'); return now === HUELLA || 'la partida cambió: sube NET_V en net.js y pon aquí HUELLA = \'' + now + '\' (era ' + HUELLA + ')';
   });
   await req('LIN-9', 'Las direcciones de los teléfonos no pasan por los servidores de reserva', async () => {
