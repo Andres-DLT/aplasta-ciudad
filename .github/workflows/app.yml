@@ -79,7 +79,17 @@ jobs:
           cd ios/App && set -o pipefail && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: .*(App/App|nativa)|BUILD|Fetching|Resolved" | tail -40
           ls -d build/Build/Products/Debug-iphonesimulator/*.app
       - name: Probar en iPhone
+        env:   # "[solo iphone] [APP-9]" in the commit message: only that one, three times
+          SOLO: ${{ contains(github.event.head_commit.message, '[APP-9]') && 'APP-9' || '' }}
+          VECES: ${{ contains(github.event.head_commit.message, '[APP-9]') && '3' || '1' }}
         run: |
+          ( while sleep 4; do echo "$(date -u +%T) $(sysctl -n vm.swapusage | cut -c1-60) · $(ps -Aro %cpu,comm | sed -n '2,6p' | awk '{n=split($0,a,"/"); printf "%s %s · ", $1, a[n]}')"; done > "$RUNNER_TEMP/carga.txt" 2>&1 ) &
           curl -fsSL -o "$RUNNER_TEMP/wda.zip" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@17.3.2/WebDriverAgentRunner-Build-Sim-arm64.zip' && unzip -q "$RUNNER_TEMP/wda.zip" -d "$RUNNER_TEMP/wda"
           cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install chromium > /dev/null 2>&1
           MINUTOS=6 TOPE=62 node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app" "$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name '*.app' | head -1)"
+      - name: Lo que hacía la máquina
+        if: always()
+        run: |
+          tail -150 "$RUNNER_TEMP/carga.txt" || true
+          ls -lt /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports 2>/dev/null | head -30
+          for f in $(ls -t /Library/Logs/DiagnosticReports/*resource* ~/Library/Logs/DiagnosticReports/*resource* 2>/dev/null | head -5); do echo "== $f"; sudo head -32 "$f"; done
