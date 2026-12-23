@@ -30,6 +30,11 @@ async function jugar(r, m, ka, kb, seg) {
     const r = await sala('p2p=0'); if (!r.ok) { await r.end(); return 'no se conectan: ' + JSON.stringify(r.s); } const bad = []; if (!r.s[0].nuestro || r.s[0].link !== 'relay') bad.push('no va por el servidor del juego: ' + JSON.stringify(r.s[0]));
     bad.push(...await jugar(r, 'coop', 'pulpo', 'ala', 25), ...await jugar(r, 'vs', 'gorila', 'reptil', 25), ...r.a.errs, ...r.b.errs); await r.end(); return none(bad);
   });
+  await req('SAL-6', 'Una partida de más de dos minutos por el servidor del juego no se queda callada ni se corta', async () => {
+    const r = await sala('p2p=0'); if (!r.ok) { await r.end(); return 'no se conectan: ' + JSON.stringify(r.s); } const bad = []; for (const m of ['coop', 'vs']) { if (m === 'coop') await Promise.all([r.a, r.b].map(p => p.evaluate(() => { const u = updatePlay2; updatePlay2 = dt => { if (NET.L && NET.L.f % 30 === 0) for (const q of PL.list) q.M.hp = 100; u(dt); }; }))); bad.push(...await jugar(r, m, 'pulpo', 'reptil', 70)); }
+    for (const [n, p] of [['J1', r.a], ['J2', r.b]]) for (const s of p.hilos || []) console.log('        ' + n + ': conexión de ' + Math.round((Date.now() - s.t0) / 1000) + ' s' + (s.fin ? ', cerrada a los ' + s.fin : '') + ', callada en ' + (s.huecos.map(h => h[0] + ' s por ' + h[1] + ' ms').join(' · ') || 'ningún momento') + (s.avisos.length ? ' · avisos: ' + s.avisos.join(' | ') : ''));
+    bad.push(...r.a.errs, ...r.b.errs); await r.end(); return none(bad);
+  });
   await req('SAL-3', 'Si el servidor del juego se cae, la sala se abre por los de reserva', async () => {
     const r = await sala('rt=' + encodeURIComponent('ws://127.0.0.1:9')); const bad = []; if (!r.ok) bad.push('no se conectan: ' + JSON.stringify(r.s)); else if (r.s[0].nuestro || !r.s[0].reserva) bad.push(JSON.stringify(r.s[0])); await r.end(); return none(bad);
   });
