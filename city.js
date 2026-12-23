@@ -220,10 +220,10 @@ function resetCity() {
   if (typeof cityGround === 'function') cityGround();   // cities.js: the real map's streets on the ground
   CITY.colH.fill(0);
   burning.length = 0; settleList.length = 0;
-  G.destroyed = 0; G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;
+  G.destroyed = 0; G.accBlocks = G.accPts = G.accFeed = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;
   G.accX = G.accY = G.accZ = 0; G.fireClock = 0; G.shake = 0; G.freeze = 0; G.noSettle = false;
   for (const b of CITY.buildings) {
-    b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0; b.hangFell = false; b.said = false;
+    b.alive = b.total; b.done = false; b.crumble = -1; b.lastCause = 'punch'; b.power = 2; b.powerT = 0; b.hangFell = false; b.said = false; b.led = false;
     // the city's own colours (cities.js): tint picks one for the building; plain is a wall in that colour, painted, not brick
     const own = CITY.T.tint ? CITY.T.tint(b, rng) : null;
     const pal = b.key === 'SHOP' ? SHOP_TINTS : b.key === 'CHURCH' ? STONE_TINTS : b.mat === 1 ? WOOD_TINTS : b.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
@@ -357,7 +357,8 @@ function killBlock(bl, cause, dx, dz, sp, hold) {
   G.destroyed += b.weight;   // terrain (a real map's hill) counts for less than a building
   const c = cause === 'fall' ? G.curCause : cause;
   if (PLAYER_CAUSES[c]) {
-    G.accBlocks++; G.accPts += blockPoints(bl);
+    const pts = blockPoints(bl) * b.weight;   // a hill's rock is worth as little as it counts
+    G.accBlocks++; G.accPts += pts; G.accFeed += c === 'fire' || c === 'crumble' ? pts * 0.5 : pts;   // the combo: what falls by itself counts half (emocion.js)
     if (c === 'punch' || c === 'stomp') G.accRage++;
   }
   G.accKilled++;
@@ -399,7 +400,7 @@ function darken(bl, f) { bl.shade *= f; bl.tr *= f; bl.tg *= f; bl.tb *= f; touc
 // A hit on every block inside a sphere (or, for a stomp, a disc on the ground that reaches up to maxY).
 // o: cause, dx/dz (thrown that way), speed, radial (throw away from the centre), maxY, disc
 function hitBlocks(cx, cy, cz, r, dmg, o) {
-  G.curCause = o.cause;
+  G.curCause = o.cause; dmg *= brittle();   // emocion.js: twice as much in the last stretch
   const r2 = r * r;
   let killed = 0, hurt = 0;
   for (const bl of CITY.blocks) {

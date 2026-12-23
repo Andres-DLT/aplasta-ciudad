@@ -77,6 +77,9 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - **Los jefes:** Centinela, Centinela MK-II, Martillo, Acorazado y Titán de Acero, robots originales hechos de bloques. Golpean el suelo frente a ellos (círculo rojo; después se quedan atorados un momento, que es cuando más conviene pegarles), disparan misiles desde los hombros (círculos rojos pequeños) y, desde el tercero, un láser que barre la calle marcada en rojo. Mientras dura el duelo el reloj se detiene y no llegan tropas nuevas.
 - **Los poderes de la campaña:** Piel gruesa (+30 % de vida), Puños de roca (+50 % de daño al golpear), Terremoto (pisotón más amplio y más seguido), Núcleo radiante (el rayo carga 60 % más rápido), Sangre caliente (empiezas con la furia llena y ganas más), Escamas de acero (25 % menos daño), Regeneración (recuperas vida poco a poco) y Rugido sísmico (cada rugido derriba soldados y frena a los tanques cercanos).
 - **La gente:** hasta cien personas en la calle ven venir al monstruo, lo graban, gritan y corren; salen de los edificios que golpeas y de los coches que vas a pisar. Nadie sale herido. También hay perros que ladran, parvadas de palomas y patrullas con sirena.
+- **El combo:** una sola barra y ocho niveles, de ×1 a ×8. Sube con lo que tiras, se vacía si te detienes y cada nivel cuesta más que el anterior; un golpe fuerte del ejército te baja uno. En ×8 entras en **Modo Titán**: ocho segundos gigante, con más fuerza y más alcance, aplastas los edificios al caminar y el combo no baja.
+- **Recta final:** en los últimos 30 segundos, o al pasar del 80 % de la meta, la ciudad se vuelve frágil. Cada edificio que cae se lleva a los más débiles de junto, casi no te curas y el ejército va con todo.
+- **Última furia:** la primera vez que te quedas sin vida tienes seis segundos, con el rayo cargado, para tirar 10 edificios o un monumento (contra un jefe, golpearlo). Si lo logras te levantas con 25 % de vida. En dos jugadores no hace falta: el que cae vuelve del mar.
 - Golpear y pisar llena la furia, que gasta el ataque especial. Derribar un edificio entero cura un poco.
 - Derribar edificios carga el rayo: cuando la barra está llena, el monstruo lanza un rayo del color de su especie que arrasa toda la calle que tiene enfrente, con edificios, tanques y helicópteros, y deja una marca quemada en el suelo.
 - Los edificios se derrumban con trozos grandes, polvo y una sacudida de cámara que crece con su tamaño, un estruendo grave, el crujido de la estructura y escombros que siguen cayendo un rato.
@@ -94,7 +97,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 - De noche se encienden las farolas, que el monstruo tumba a su paso, y las ventanas de un edificio golpeado parpadean y se apagan; mientras más ciudad cae, más cuadras se quedan sin luz.
 - La música chiptune se acelera en el último minuto, aprieta contra los jefes y baja un momento bajo los golpes grandes; en los menús suena suave.
 - **El sonido:** cada monstruo tiene su propio rugido, sus pisadas y el sonido de su especial (llama, vapor, lava, agua, electricidad, el zumbido del escarabajo, aire helado). Los golpes, derrumbes y explosiones tienen capas (el crujido, el golpe grave, los escombros que siguen cayendo) y un eco de ciudad. Lo que pasa lejos se oye más bajo y apagado, y a la izquierda o a la derecha según dónde está; en dos jugadores, lo que pasa junto al jugador 1 suena a la izquierda y junto al jugador 2 a la derecha. Se oyen los coches aplastados (a veces con su alarma), los cláxones, los árboles, los hidrantes, el viento, una sirena lejana y el fuego que crece con los incendios.
-- Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido.
+- Tus 5 mejores puntajes de cada modo se guardan en tu navegador, con la fecha, la ciudad y el porcentaje destruido. Los que hiciste con el combo de antes siguen ahí, aparte.
 - **Reta a un amigo:** al terminar una partida, MANDAR RETO comparte un enlace. Quien lo abre juega la misma ciudad y el mismo modo con tu puntaje a superar, cuando quiera.
 - **Racha:** cada día que juegas el reto diario suma uno; si faltas un día, empieza de nuevo.
 - **Récords mundiales:** una tabla para todos los que juegan, por modo (campaña, contrarreloj, libre y el reto de hoy) y por monstruo, con el top y tu puesto. Entra quien quiera: basta escribir un nombre, sin cuenta, correo ni datos personales, y ese aparato lo recuerda para los siguientes récords. Si rompes un récord sin nombre, el juego te ofrece ponerlo y lo sube después. Sin conexión, o si la tabla no responde, el juego sigue igual y envía la partida más tarde.
@@ -125,6 +128,7 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `game.js` | monstruo, ronda, puntaje, cámara y pantallas |
 | `city.js` | ciudad, bloques, fuego y escombros |
 | `army.js` | soldados, tanques, helicópteros y depósitos de combustible |
+| `emocion.js` | los picos de la partida: el combo y el Modo Titán, la recta final y la última furia |
 | `campaign.js` | campaña, alerta, cazas, jefes, poderes y sus pantallas |
 | `reto.js` | retar a un amigo: el enlace con la ciudad, el modo y el puntaje a superar |
 | `racha.js` | la racha del reto diario |
@@ -187,6 +191,8 @@ La tabla vive en un proyecto gratuito de [Supabase](https://supabase.com). El ju
 - duración posible para el modo y un puntaje que una partida de esa duración y con ese porcentaje de ciudad destruida puede dar;
 - límites de envío por jugador y por conexión, y de nombres nuevos por conexión.
 
+Cuando cambió el combo cambiaron los puntos, así que empezó una segunda tabla: los modos que terminan en 2 (`time2`, `campaign2`…). La primera se quedó como estaba y se puede ver desde Récords; un juego sin actualizar todavía sube a ella.
+
 Para montarla en otro proyecto: pega `supabase/records.sql` en el SQL Editor y ejecútalo (se puede volver a ejecutar sin perder datos), y pon la Project URL y la Publishable key en `SERVER`. Sin esos dos valores el juego funciona igual, sin la tabla. Los proyectos gratuitos se pausan tras una semana sin uso; se reactivan desde el panel de Supabase.
 
 ## Cuánto se juega
@@ -196,6 +202,8 @@ El juego suma en el mismo servidor cuántas veces pasa algo cada día (se abrió
 ## Pruebas
 
 `pruebas/espec.js` juega de verdad en un navegador y revisa cada requisito del juego. GitHub las corre todas con cada cambio ([`pruebas.yml`](.github/workflows/pruebas.yml)); un cambio pasa a `main`, que es lo que se publica, cuando salen bien en su rama.
+
+`pruebas/robot.js` juega solo decenas de partidas y mide cómo se sienten: cuánto cuesta el combo, el ritmo de los derrumbes y qué tan cerca queda quien pierde. Sirve para comparar antes y después de un cambio con la misma vara (`node robot.js`; con `--cuida` esquiva lo que ve venir, con `--modo=campaign` juega la campaña).
 
 ## Ejecutarlo en local
 

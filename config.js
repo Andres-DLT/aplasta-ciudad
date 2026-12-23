@@ -55,20 +55,29 @@ window.CONFIG = {
   tankBlast: { value: 9, min: 4, max: 16, step: 0.5 },            // radius of a fuel tank blast
 
   // ---- score
-  pointsSoldier: { value: 25, min: 1, max: 200, step: 1 },
-  pointsTank: { value: 150, min: 10, max: 600, step: 10 },
-  pointsHeli: { value: 250, min: 10, max: 800, step: 10 },
-  pointsFuel: { value: 60, min: 5, max: 300, step: 5 },
+  pointsSoldier: { value: 40, min: 1, max: 200, step: 1 },
+  pointsTank: { value: 250, min: 10, max: 600, step: 10 },
+  pointsHeli: { value: 400, min: 10, max: 800, step: 10 },
+  pointsFuel: { value: 100, min: 5, max: 300, step: 5 },
   rageSoldier: { value: 1.5, min: 0, max: 10, step: 0.5 },        // fury gained per soldier, tank and helicopter brought down
   rageTank: { value: 10, min: 0, max: 40, step: 1 },
   rageHeli: { value: 15, min: 0, max: 40, step: 1 },
-  pointsWood: { value: 8, min: 1, max: 100, step: 1 },            // points per wooden block
-  pointsBrick: { value: 20, min: 1, max: 100, step: 1 },          // per brick block
-  pointsGlass: { value: 12, min: 1, max: 100, step: 1 },          // per glass block
-  buildingBonus: { value: 6, min: 0, max: 30, step: 1 },          // bonus per block of a building brought down
-  comboWindow: { value: 2.4, min: 0.5, max: 6, step: 0.1 },       // seconds to keep the chain going
-  comboStep: { value: 14, min: 4, max: 60, step: 1 },             // blocks per +1 on the multiplier
-  comboMax: { value: 8, min: 2, max: 20, step: 1 },               // highest multiplier
+  pointsWood: { value: 14, min: 1, max: 100, step: 1 },            // points per wooden block
+  pointsBrick: { value: 34, min: 1, max: 100, step: 1 },          // per brick block
+  pointsGlass: { value: 20, min: 1, max: 100, step: 1 },          // per glass block
+  buildingBonus: { value: 10, min: 0, max: 30, step: 1 },          // bonus per block of a building brought down
+
+  // ---- the peaks of a round (emocion.js)
+  comboNeed: { value: 13.5, min: 4, max: 90, step: 0.5 },             // blocks to go from x1 to x2
+  comboGrow: { value: 1.35, min: 1, max: 2.5, step: 0.02 },       // each level asks for this many times the one before
+  comboLast: { value: 2.8, min: 0.5, max: 8, step: 0.1 },         // seconds a full bar lasts at x1 with nothing falling
+  comboTire: { value: 0.92, min: 0.6, max: 1, step: 0.01 },       // and how much shorter at each level
+  finalCrumble: { value: 0.45, min: 0.2, max: 0.9, step: 0.05 },  // the last stretch: a building with this fraction left finishes falling by itself
+  finalHeal: { value: 0.25, min: 0, max: 1, step: 0.05 },         // how much of the usual health a building gives back in the last stretch
+  furyHeal: { value: 0.5, min: 0, max: 1, step: 0.05 },           // and after the last fury
+  finalTakes: { value: 4, min: 0, max: 5, step: 1 },              // how many neighbours each building takes with it
+  finalDomino: { value: 30, min: 0, max: 200, step: 5 },          // of up to this many blocks
+  finalWaveIn: { value: 0.35, min: 0, max: 1, step: 0.05 },       // as it begins, how much of what is missing falls by itself: the buildings already broken
 
   // ---- the army: waves start at these times and come back busier
   soldierStart: { value: 25, min: 5, max: 120, step: 5 },         // first soldiers
@@ -97,6 +106,7 @@ window.CONFIG = {
   heliSpeed: { value: 22, min: 10, max: 50, step: 1 },            // units per second on a pass
   heliWarn: { value: 1.4, min: 0.6, max: 3, step: 0.1 },          // seconds the red line shows before the pass
   heliDamage: { value: 3, min: 0.5, max: 12, step: 0.5 },         // health lost per rocket that lands on you
+  alertDmg: { value: 1, min: 0, max: 2, step: 0.05 },             // how much harder the army hits as the city falls (ARMY_HIT, campaign.js)
   finalWave: { value: 180, min: 60, max: 300, step: 5 },          // seconds: the last, biggest wave
   jetEvery: { value: 24, min: 8, max: 80, step: 1 },              // seconds between bombing runs, from alert 3 on
   jetWarn: { value: 1.7, min: 0.8, max: 3.5, step: 0.1 },         // seconds the red line shows before the jet arrives

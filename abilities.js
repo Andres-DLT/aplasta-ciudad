@@ -40,7 +40,7 @@ function chargeStep(m, dt) {
   if (m.chargeT > 0) return;
   m.chargeT = 0.07;
   const cx = m.x + fwx * 4.5, cz = m.z + fwz * 4.5, before = G.destroyed;
-  hitBlocks(cx, 4, cz, 4.4, 3, { cause: 'charge', dx: fwx, dz: fwz, speed: 18 });
+  hitBlocks(cx, 4, cz, 4.4 * bodyS(), 3, { cause: 'charge', dx: fwx, dz: fwz, speed: 18 });
   meleeArmy(cx, cz, 4.6, fwx, fwz, 'punch');
   breakLamps(cx, cz, 4.5);
   if ((m.ramHit || 0) <= state.t && bossMelee(cx, cz, 4, 14, 'punch')) m.ramHit = state.t + 0.5;
@@ -89,7 +89,7 @@ function shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
 }
 function zap(bl) { // a strike on one block: glass bursts, the rest cracks, the building loses its power
   if (bl.b.power === 2) cutPower(bl.b);
-  bl.hp -= bl.mat === 3 ? 9 : 1.5;
+  bl.hp -= (bl.mat === 3 ? 9 : 1.5) * brittle();
   if (bl.hp <= 0) killBlock(bl, 'shock', vspread(1), vspread(1), 8, 0);
   else darken(bl, 0.85);
   fxSparks(bl.x, bl.y, bl.z, 4, 10);
@@ -152,7 +152,7 @@ function iceStep(m, mx, my, mz, dx, dy, dz, range, half, dt) {
     const vx = bl.x - mx, vy = bl.y - my, vz = bl.z - mz, d2 = vx * vx + vy * vy + vz * vz;
     if (d2 > R2 || d2 < 0.01) continue;
     if ((vx * dx + vy * dy + vz * dz) / Math.sqrt(d2) < cosA - 0.08) continue;
-    bl.heat += dt;
+    bl.heat += dt * brittle();
     if (!bl.frozen) { if (bl.heat > 0.25) freezeBlock(bl); }
     else if (bl.heat > (bl.mat === 3 ? 0.45 : bl.mat === 1 ? 0.7 : 0.9)) { // kept in the cold it cracks by itself: glass, wood, then brick
       if (vrng() < 0.5) fx('glint', bl.x, bl.y, bl.z, vspread(6), vrand(2, 6), vspread(6), 0.7, 0.5, 0.3, 0.7, 0.9, 1.0);

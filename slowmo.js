@@ -54,7 +54,7 @@ function slowStep0() {
   let D = 0, B = 0, X = 0, Z = 0, W = 0;
   for (const h of SLOW.hist) { if (now - h[0] <= 1.2) D += h[1]; B += h[2]; X += h[3] * h[5]; Z += h[4] * h[5]; W += h[5]; }
   const mag = D / 35 + B + (mon ? 4 : 0);
-  if (mag < 3.2) return;
+  if (mag < (HX.titan > 0 || HX.fin > 0 ? 10 : 3.2)) return;   // in Titan mode and the last stretch (emocion.js) everything falls: only the biggest moments
   if (SLOW.r > 0 && mag <= SLOW.mag + 1.5) return;   // already slow: only a much bigger one takes over
   const name = mon ? tr((mon.name || 'LA TORRE DEL PUERTO').toUpperCase()) : '';
   slowStart(mag, mon ? '¡' + name + '!' : B >= 2 ? t('¡' + B + ' EDIFICIOS!', B + ' BUILDINGS!') : t('¡DESTROZO MASIVO!', 'MASSIVE DESTRUCTION!'), W ? X / W : M.x, W ? Z / W : M.z);

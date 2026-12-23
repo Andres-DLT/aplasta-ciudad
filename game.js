@@ -2,7 +2,7 @@
 // Aplasta Ciudad: the monster, the round, the camera, the HUD and the screens.
 // The look is ps1.js, the city city.js, the army army.js; index.html keeps the test hooks.
 
-const HX = { flashT: 0, acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { n: 0, t: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9,
+const HX = { flashT: 0, acted: false, endT: 0, best: 0, why: '', banner: null, popups: [], combo: { lv: 1, fill: 0, safe: 0, drop: 0 }, hurtT: 0, blackT: 0, lastCrash: -9, lastHit: -9, lastGlass: -9,
   hpShow: 100, cityFlash: 0, lastCity: 0, multPop: 0, lastMult: 1, introB: 0, screenT: 0, trail: [] };
 let M = null, worldReady = false, worldScene = null, camera = null, monster = null;
 const cam = { kick: 0, roll: 0, yaw: Math.PI, pitch: 0.42, tx: 0, ty: 9, tz: 86, pos: [0, 20, 120], prev: [0, 20, 120], look: [0, 8, 86], lprev: [0, 8, 86], shx: 0, shy: 0, shz: 0, fov: 0 };
@@ -10,20 +10,20 @@ let uiT = 0, calm = false; // calm: the camera shakes a quarter as much (V)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease3 = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
-const BEST_KEY = 'aplasta-ciudad-best';
+const BEST_KEY = 'aplasta-ciudad-best-2';   // the 2: since the combo of emocion.js. The ones from before stay on the device, untouched (drawTop shows them)
 
 function logEvent(e) { events.push(e); if (events.length > 120) events.shift(); }
 function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function readBest() { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; } }
 function saveBest(v) { try { if (v > readBest()) localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* no storage */ } }
 // the five best rounds: points, how much of the city fell, which city, the day
-const TOP_KEY = 'aplasta-ciudad-top5';   // against the clock; free play and each day's challenge keep their own
-const DAILY_PREFIX = 'aplasta-ciudad-reto-';
+const TOP_KEY = 'aplasta-ciudad-top5-2', TOP_OLD = 'aplasta-ciudad-top5';   // against the clock; free play and each day's challenge keep their own
+const DAILY_PREFIX = 'aplasta-ciudad-reto2-';
 const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-function topKey() { return mode === 'daily' ? DAILY_PREFIX + today() : TOP_KEY + ({ free: '-libre', campaign: '-campana', coop: '-2j', camp2: '-campana-2j' }[mode] || ''); }
+function topKey(old) { return mode === 'daily' ? DAILY_PREFIX + today() : (old ? TOP_OLD : TOP_KEY) + ({ free: '-libre', campaign: '-campana', coop: '-2j', camp2: '-campana-2j' }[mode] || ''); }
 function dayLabel() { const d = new Date(); return d.getDate() + ' ' + MES[d.getMonth()]; }
-function readTop() {
-  try { const a = JSON.parse(localStorage.getItem(topKey()) || '[]'); return Array.isArray(a) ? a.filter(r => r && typeof r.s === 'number').slice(0, 5) : []; } catch (e) { return []; }
+function readTop(old) {
+  try { const a = JSON.parse(localStorage.getItem(topKey(old)) || '[]'); return Array.isArray(a) ? a.filter(r => r && typeof r.s === 'number').slice(0, 5) : []; } catch (e) { return []; }
 }
 function addTop(st) { // returns the place this round took (1..5), or 0
   const day = dayLabel();
@@ -104,8 +104,13 @@ function arenaSpots() {
 // ---- messages, points, hits on the monster ----------------------------------------------------------------------------
 function toggleCalm() { calm = !calm; showBanner(calm ? 'CÁMARA TRANQUILA' : 'CÁMARA CON TEMBLOR', 1.2, '#ffffff'); }
 function showBanner(text, secs, color) { HX.banner = { text, t: secs, max: secs, color: color || '#ffffff' }; }
-function comboMult() { return Math.min(tune.comboMax, 1 + Math.floor(HX.combo.n / tune.comboStep)); }
 function addPopup(x, y, z, val, mult, label) {
+  if (HX.titan > 0 || HX.fin > 0) {   // when everything falls at once, one number that climbs instead of a pile of them
+    const p = HX.popups.find(q => q.label === (label || '') && q.age < 0.9), o = HX.popups.find(q => q.label !== (label || '') && q.age < 0.9);
+    if (p) { p.val += val; p.mult = mult; p.age = Math.min(p.age, 0.2); x = p.x + (x - p.x) * 0.3; y = p.y + (y - p.y) * 0.3; z = p.z + (z - p.z) * 0.3; }
+    for (const q of [p, o]) if (q) Object.assign(q, { x, y, z });   // the points and the health go together, one over the other
+    if (p) return;
+  }
   const last = HX.popups[HX.popups.length - 1];
   if (!label && last && !last.label && last.age < 0.35 && Math.hypot(last.x - x, last.z - z) < 16) { last.val += val; last.mult = mult; last.age = 0; return; }
   HX.popups.push({ x, y, z, val, mult, age: 0, label: label || '' });
@@ -113,15 +118,16 @@ function addPopup(x, y, z, val, mult, label) {
 }
 function award(pts, x, y, z, cause, kind) { // points for something the monster did, at the combo's multiplier
   if (kind) state.dn[kind] = (state.dn[kind] || 0) + 1;
-  HX.combo.n += 1; HX.combo.t = tune.comboWindow * PERK.combo;
+  comboFeed(pts / 20);
   const mult = comboMult(), v = Math.round(pts * mult);
   state.score += v;
   addPopup(x, y, z, v, mult);
   logEvent({ kind: 'loop', step: 'result' }); logEvent({ kind: 'loop', step: 'reward' });
 }
 function hurtMonster(a, why) {
-  if (M.dead || state.ending === 'win') return;
-  a *= MK().armor * PERK.armor * (why === 'boss' ? 1 : armyDmg());   // the crab's shell and the golem's rock take less; the alert makes the army hit harder
+  if (M.dead || state.ending === 'win' || untouchable()) return;
+  a *= MK().armor * PERK.armor * (why === 'boss' ? 1 : armyDmg()) * (HX.titan > 0 ? 0.35 : 1);   // the crab's shell and the golem's rock take less; the alert makes the army hit harder; a giant barely feels it
+  comboHurt(a);
   M.hp = Math.max(0, M.hp - a);
   HX.hurtT = a >= 5 ? 0.35 : 0.12; M.hurtT = Math.max(M.hurtT, 0.25); M.hurtFx = HX.hurtT;
   if (a >= 5) { G.shake = Math.max(G.shake, 0.75); sfx('hurt', 0.9); G.freeze = Math.max(G.freeze, 3); M.flinchT = 0.35; rumble(0.9, 160); }
@@ -138,7 +144,7 @@ function resetRun() {
   useMonster();
   M = newMonster();
   resetCity(); toOpenSpot(M, MK().rad); resetArmy(); resetLamps(); clearPuddles(); resetProps(); resetChallenge(); HX.beam = null;
-  HX.banner = null; HX.popups.length = 0; HX.combo.n = 0; HX.combo.t = 0; HX.hurtT = 0; HX.blackT = 0;
+  HX.banner = null; HX.popups.length = 0; emoReset(); HX.hurtT = 0; HX.blackT = 0;
   HX.hpShow = maxHp(); HX.cityFlash = 0; HX.lastCity = 0; HX.multPop = 0; HX.lastMult = 1; HX.introB = 0; HX.trail.length = 0;
   vreset(seed);
   cam.yaw = Math.PI; cam.pitch = tune.camPitch; cam.tx = M.x + Math.sin(cam.yaw) * 9; cam.ty = 9; cam.tz = M.z + Math.cos(cam.yaw) * 9;
@@ -168,7 +174,7 @@ function control(dt, ctl) {
   let wx = sy * iz - cy * ix, wz = cy * iz + sy * ix;
   const len = Math.hypot(wx, wz), busy = m.act !== null;
   const K = MK(), wet = m.z > 78.5;
-  const cap = tune.walkSpeed * K.walk * PERK.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? (K.own === 'propulsor' ? 1.5 : 0.6) : 1) * amt * vsEffects(m, dt);
+  const cap = tune.walkSpeed * K.walk * PERK.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? (K.own === 'propulsor' ? 1.5 : 0.6) : 1) * amt * (1 + 0.35 * titanK()) * vsEffects(m, dt);
   let tvx = 0, tvz = 0;
   if (len > 0) {
     wx /= len; wz /= len;
@@ -202,7 +208,7 @@ function startStomp() {
 // where the blow lands on the city: how far ahead, and how high. At the monster's reach and at its chest; down low when only
 // a ground floor is left there; and nearer when all that stands is a piece of wall right in front of its feet
 function punchAt(m, reach, rad, fwx, fwz) {
-  const r2 = rad * rad, y0 = tune.punchHeight, cx = m.x + fwx * reach, cz = m.z + fwz * reach;
+  const r2 = rad * rad, y0 = tune.punchHeight * bodyS(), cx = m.x + fwx * reach, cz = m.z + fwz * reach;
   let low = false, near = reach, ny = y0;
   for (const bl of CITY.blocks) {
     if (!bl.alive) continue;
@@ -216,7 +222,7 @@ function punchAt(m, reach, rad, fwx, fwz) {
 }
 function doPunch() {
   const m = M, P = MK().punch, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
-  const reach = tune.punchReach * P.reach, rad = tune.punchRadius * P.radius, dmg = Math.round(tune.punchDamage * P.dmg * PERK.punch);
+  const big = bodyS(), reach = tune.punchReach * P.reach * big, rad = tune.punchRadius * P.radius * big, dmg = Math.round(tune.punchDamage * P.dmg * PERK.punch * (1 + titanK()));
   const cx = m.x + fwx * reach, cz = m.z + fwz * reach, [near, cy] = punchAt(m, reach, rad, fwx, fwz), bx = m.x + fwx * near, bz = m.z + fwz * near;   // b: on the city; c: on whoever stands there
   const before = G.destroyed;
   let hitAt = null;
@@ -250,8 +256,8 @@ function doPunch() {
 function doStomp() {
   const m = M, fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw);
   const cx = m.x + fwx * 3, cz = m.z + fwz * 3;
-  const R = tune.stompRadius * MK().stomp * PERK.stomp;
-  hitBlocks(cx, 0, cz, R, tune.stompDamage, { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight, radial: true, speed: 13 });
+  const big = bodyS(), R = tune.stompRadius * MK().stomp * PERK.stomp * big;
+  hitBlocks(cx, 0, cz, R, tune.stompDamage * (big > 1.2 ? 2 : 1), { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight * big * big, radial: true, speed: 13 });
   meleeArmy(cx, cz, R, 0, 0, 'stomp'); bossMelee(cx, cz, R, tune.bossStompDamage * PERK.stomp, 'stomp'); vsStomp(m, cx, cz, R);
   breakLamps(cx, cz, R + 1); geShock(cx, cz, R * 1.6, 7);
   G.shake = Math.max(G.shake, 0.9); G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60 * 1.5));
@@ -273,7 +279,7 @@ function rayKey() { return inputMode === 'pad' ? 'LB' : inputMode === 'touch' ||
 function chargeRay(blocks) {
   const m = M;
   if (m.ray >= 100 || blocks <= 0) return;
-  m.ray = Math.min(100, m.ray + blocks * tune.rayGain * PERK.ray);
+  m.ray = Math.min(100, m.ray + blocks * tune.rayGain * PERK.ray / brittle());   // in the last stretch everything falls: it charges as before, not twice as fast
   if (m.ray >= 100 && !m.rayReady) { m.rayReady = true; showBanner('¡RAYO LISTO! PULSA ' + rayKey(), 2.2, '#8ae8ff'); sfx('ready'); rumble(0.4, 80); }
 }
 function startRay() {
@@ -282,8 +288,8 @@ function startRay() {
   HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); sfx('roar', 0.9);
 }
 function rayGlow(dt) { // the wind-up: light gathers at the mouth
-  const m = M, K = MK(), c = K.beam, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
-  const mx = m.x + ux * K.mouthF, my = m.y + K.mouthY, mz = m.z + uz * K.mouthF;
+  const m = M, K = MK(), c = K.beam, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw), big = bodyS();
+  const mx = m.x + ux * K.mouthF * big, my = m.y + K.mouthY * big, mz = m.z + uz * K.mouthF * big;
   for (let k = 0; k < 3; k++) {
     const a = vrng() * 6.283, r = 3 + vrng() * 2;
     fx('flash', mx + Math.cos(a) * r, my + vspread(2), mz + Math.sin(a) * r, -Math.cos(a) * r * 4, 0, -Math.sin(a) * r * 4, 0.25, 0.9, 0.2, c[0], c[1], c[2]);
@@ -293,7 +299,7 @@ function rayGlow(dt) { // the wind-up: light gathers at the mouth
 }
 function doRay() {
   const m = M, K = MK(), c = K.beam, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
-  const sx = m.x + ux * 4, sz = m.z + uz * 4, L = tune.rayRange, W = tune.rayWidth;
+  const big = bodyS(), sx = m.x + ux * 4, sz = m.z + uz * 4, L = tune.rayRange * big, W = tune.rayWidth * big;
   const inBeam = (x, z) => { const vx = x - sx, vz = z - sz, t = vx * ux + vz * uz; return t >= -2 && t <= L && Math.abs(vx * uz - vz * ux) <= W ? t : -1; };
   G.curCause = 'ray';
   for (const bl of CITY.blocks) {
@@ -312,7 +318,7 @@ function doRay() {
   streetLine(sx, sz, ux, uz, L, W, 'ray');
   vsRay(m, sx, sz, ux, uz, L, W);
   // the beam itself: a line of light low over the street, a burnt track left on the ground, a blast at its end
-  const y0 = m.y + K.mouthY;
+  const y0 = m.y + K.mouthY * big;
   for (let d = 0; d < L; d += 1.6) {
     const x = sx + ux * d, z = sz + uz * d, y = y0 - (y0 - 2) * Math.min(1, d / 18);
     fx('flash', x, Math.max(1.5, y), z, vspread(1.5), 2 + vrng() * 3, vspread(1.5), 0.45 + vrng() * 0.3, 2.6, 0.6, c[0], c[1], c[2]);
@@ -354,8 +360,8 @@ function breath(dt, ctl) {
     if (!m.wasBreathing) { HX.acted = true; logEvent({ kind: 'loop', step: 'act' }); }
     m.breathing = true; m.wasBreathing = true;
     m.rage = Math.max(0, m.rage - tune.breathCost * K.cost * PERK.cost * dt);
-    const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), range = tune.breathRange * K.range, half = tune.breathAngle * K.angle;
-    const mx = m.x + fwx * K.mouthF, my = m.y + K.mouthY, mz = m.z + fwz * K.mouthF;
+    const fwx = Math.sin(m.yaw), fwz = Math.cos(m.yaw), big = bodyS(), range = tune.breathRange * K.range * (1 + (big - 1) * 0.6), half = tune.breathAngle * K.angle;
+    const mx = m.x + fwx * K.mouthF * big, my = m.y + K.mouthY * big, mz = m.z + fwz * K.mouthF * big;
     vsFace(m, range * 1.2, 0.9, 2.4 * dt);
     if (sp === 'charge') { chargeStep(m, dt); return; }   // the beetle's ram: no cone, it runs
     // aim: up at a helicopter in front of the monster, otherwise down at the roofs (the tentacles reach out level)
@@ -379,7 +385,7 @@ function breath(dt, ctl) {
     if (sp === 'shock') { shockStep(m, mx, my, mz, dx, dy, dz, range, half, dt); return; }
     if (sp === 'drag') { dragBlocks(m, dt, range, half); return; }
     // heat on the blocks in the cone: what it does depends on the special
-    const cosA = Math.cos(half), R2 = range * range, hot = heatOf(m);
+    const cosA = Math.cos(half), R2 = range * range, hot = heatOf(m) * brittle();
     const cause = sp === 'fire' ? 'fire' : sp;
     G.curCause = cause;
     for (const bl of CITY.blocks) {
@@ -438,7 +444,7 @@ function dragBlocks(m, dt, range, half) {
   }
   pick.sort((a, b) => a[0] - b[0]);
   G.curCause = 'drag';
-  for (let k = 0; k < Math.min(4, pick.length); k++) {
+  for (let k = 0; k < Math.min(4 * brittle(), pick.length); k++) {
     const bl = pick[k][1], ddx = m.x - bl.x, ddz = m.z - bl.z, d = Math.hypot(ddx, ddz) || 1;
     killBlock(bl, 'drag', ddx / d, ddz / d, 9 + d * 0.5, 0);
     for (let j = 0; j < 2; j++) fx('drop', bl.x, bl.y, bl.z, vspread(4), vrand(2, 6), vspread(4), 0.7, 0.4, 0.3);
@@ -451,17 +457,18 @@ function dragBlocks(m, dt, range, half) {
 function onBuildingDown(b) {
   const mine = PLAYER_CAUSES[b.lastCause] === 1;
   const sz = Math.min(1.6, 0.6 + b.total / 40);
-  for (let k = 0; k < 12; k++) fx('dust', b.cx + vspread(5), vrand(0.5, 3), b.cz + vspread(5), vspread(5), vrand(1, 3), vspread(5), vrand(1.3, 2.2), 1.8 * sz, 5.2 * sz);
+  for (let k = 0; k < (b.led ? 4 : 12); k++) fx('dust', b.cx + vspread(5), vrand(0.5, 3), b.cz + vspread(5), vspread(5), vrand(1, 3), vspread(5), vrand(1.3, 2.2), 1.8 * sz, 5.2 * sz);
   fx('ring', b.cx, 0.12, b.cz, 0, 0, 0, 0.7, 3, 12 * sz);
-  fxCollapse(b, sz);
+  if (!b.led) fxCollapse(b, sz);   // the ones that fall behind another one raise less dust: there can be many
   G.shake = Math.max(G.shake, 0.3 + Math.min(0.6, b.total / 90)); rumblePattern(b.total > 40 ? [70, 40, 120, 40, 60] : [50, 30, 70], Math.min(1, 0.3 + b.total / 100));
   cam.kick = Math.max(cam.kick, Math.min(0.8, 0.2 + b.total / 120));
   sfxAt('collapse', Math.min(1, 0.4 + b.total / 60), b.cx, b.cz); geShock(b.cx, b.cz, 9 + Math.min(9, b.total / 14), 4);
   if (mine && b.total >= 18) startRoar(0.8);
-  if (mine) {
-    const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total) * PERK.heal;
+  if (mine) furyGain(1); domino(b);   // emocion.js
+  if (mine && !furyOn()) {
+    const heal = Math.min(tune.healMax, tune.healBase + tune.healPerBlock * b.total) * PERK.heal * healK();
     M.hp = Math.min(maxHp(), M.hp + heal * maxHp() / 100);
-    const bonus = Math.round(tune.buildingBonus * b.total * comboMult() * blockWorth());
+    const bonus = Math.round(tune.buildingBonus * b.total * b.weight * comboMult() * blockWorth());
     state.score += bonus;
     addPopup(b.cx, b.ny * BS + 2, b.cz, bonus, comboMult(), '+VIDA');
     logEvent({ kind: 'loop', step: 'reward' });
@@ -475,7 +482,7 @@ function onBuildingDown(b) {
 function updateBuildings(dt) {
   for (const b of CITY.buildings) {
     if (b.mon && !b.main && !b.said && b.crown.every(bl => !bl.alive)) {   // a monument of a real city (cities.js): down once its top is
-      b.said = true; G.shake = Math.max(G.shake, 0.8);
+      b.said = true; G.shake = Math.max(G.shake, 0.8); furyGain(FURY_NEED);
       showBanner('¡DERRIBASTE ' + b.name.toUpperCase() + '!', 3.0, '#ffd34a');
       if (typeof postalDown === 'function') postalDown(b.name);   // postales.js: its postcard
       sfx('boom', 0.8); rumble(0.8, 200);
@@ -488,13 +495,13 @@ function updateBuildings(dt) {
         b.crumble = -1; G.curCause = 'crumble';
         for (const bl of b.blocks) if (bl.alive) killBlock(bl, 'crumble', (rng() - 0.5) * 2, (rng() - 0.5) * 2, 3, rng() * 0.5);
       }
-    } else if (b.alive <= b.total * tune.crumbleFrac) b.crumble = tune.crumbleDelay;
+    } else if (b.alive <= b.total * (brittle() > 1 ? tune.finalCrumble : tune.crumbleFrac)) b.crumble = tune.crumbleDelay / brittle();
   }
 }
 function scoring(dt) {
   if (G.accKilled > 0 || G.accEnemies > 0) {
     if (G.accBlocks > 0) {
-      HX.combo.n += G.accBlocks; HX.combo.t = tune.comboWindow * PERK.combo;
+      comboFeed(G.accFeed * blockWorth() / tune.pointsBrick);
       const mult = comboMult(), pts = Math.round(G.accPts * mult * blockWorth());
       state.score += pts;
       addPopup(G.accX / G.accKilled, G.accY / G.accKilled + 2, G.accZ / G.accKilled, pts, mult);
@@ -507,8 +514,7 @@ function scoring(dt) {
     if (G.accGlass > 0 && state.t - HX.lastGlass > 0.1) { sfx('glass', Math.min(1, 0.4 + G.accGlass / 8)); HX.lastGlass = state.t; }
   }
   HX.rayKilled = 0;
-  G.accBlocks = G.accPts = G.accRage = G.accKilled = G.accGlass = G.accEnemies = 0; G.accX = G.accY = G.accZ = 0;
-  if (HX.combo.t > 0) { HX.combo.t -= dt; if (HX.combo.t <= 0) HX.combo.n = 0; }
+  G.accBlocks = G.accPts = G.accFeed = G.accRage = G.accKilled = G.accGlass = G.accEnemies = 0; G.accX = G.accY = G.accZ = 0;
   for (let i = HX.popups.length - 1; i >= 0; i--) { HX.popups[i].age += dt; if (HX.popups[i].age > 1.3) HX.popups.splice(i, 1); }
   if (HX.banner) { HX.banner.t -= dt; if (HX.banner.t <= 0) HX.banner = null; }
   HX.hurtT = Math.max(0, HX.hurtT - dt); HX.flashT = Math.max(0, HX.flashT - dt);
@@ -520,7 +526,7 @@ function checkEnd(dt) {
     // the campaign: reaching the goal brings the boss; the level is won when the boss falls
     const reached = st.city >= goalPct();
     if (inCamp() && reached && !BOSS.on) spawnBoss();
-    if (M.hp <= 0) { st.ending = 'hp'; HX.endT = 1.6; M.dead = true; sfx('lose'); G.shake = 1; rumble(1, 400); }
+    if ((furyOn() || M.hp <= 0) && !furyStep(dt)) { st.ending = 'hp'; HX.endT = 1.6; M.dead = true; sfx('lose'); G.shake = 1; rumble(1, 400); }
     else if (inCamp() ? BOSS.dead : reached) { st.ending = 'win'; HX.endT = inCamp() ? 2.6 : 2.0; sfx('win'); showBanner(inCamp() ? '¡NIVEL SUPERADO!' : '¡CIUDAD ARRASADA!', 2, '#ffd34a'); }
     else if (timed() && !(BOSS.on && !BOSS.dead) && clockT() >= tune.roundTime) { st.ending = 'time'; HX.endT = 1.0; sfx('lose'); }
     if (st.ending) {
@@ -541,7 +547,7 @@ function checkEnd(dt) {
 function mirror() {
   const st = state;
   st.hp = Math.round(M.hp * 10) / 10; st.rage = Math.round(M.rage * 10) / 10;
-  st.combo = HX.combo.n; st.mult = comboMult(); st.wave = ARMY.w.soldierWave; st.alert = ALERT.lvl;
+  st.combo = Math.round(HX.combo.fill * 100); st.mult = comboMult(); st.wave = ARMY.w.soldierWave; st.alert = ALERT.lvl;
   st.boss = BOSS.b ? Math.round(BOSS.b.hp) : 0;
   st.margin = Math.max(0, M.hp / maxHp()); st.fire = burning.length; // fire: blocks burning right now
   if (st.beat === 'show' && HX.acted) st.beat = 'try';
@@ -550,7 +556,7 @@ function mirror() {
 
 // ---- one step of play ---------------------------------------------------------------------------------------------------------
 function computeCamera() {
-  const dist = tune.camDist, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const dist = tune.camDist * (1 + 0.32 * titanK()), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   cam.pos = [cam.tx - Math.sin(cam.yaw) * dist * cp, Math.max(3, cam.ty + dist * sp), cam.tz - Math.cos(cam.yaw) * dist * cp];
   cam.look = [cam.tx, cam.ty - 1.5, cam.tz];
 }
@@ -563,7 +569,7 @@ function updateCamera(dt) {
   const k = 1 - Math.exp(-8 * dt);
   // aim a little ahead of the monster, so it sits low in the picture and does not hide what it hits
   const ax = M.x + Math.sin(cam.yaw) * 9, az = M.z + Math.cos(cam.yaw) * 9;
-  cam.tx += (ax - cam.tx) * k; cam.tz += (az - cam.tz) * k; cam.ty = 9 + Math.min(0, M.y) * 0.4;
+  cam.tx += (ax - cam.tx) * k; cam.tz += (az - cam.tz) * k; cam.ty = 9 + Math.min(0, M.y) * 0.4 + 4 * titanK();
   G.shake *= Math.exp(-5 * dt); if (G.shake < 0.01) G.shake = 0;
   const s = G.shake * tune.shake * 1.7 * (calm ? 0.25 : 1);
   cam.kick *= Math.exp(-7 * dt); if (cam.kick < 0.01) cam.kick = 0;
@@ -587,7 +593,7 @@ function footstep(side) {
   const m = M, s = side ? 1 : -1, x = m.x + Math.cos(m.yaw) * 1.8 * s, z = m.z - Math.sin(m.yaw) * 1.8 * s;
   fxStep(x, z, z > 78.5);
   const K = MK();
-  G.shake = Math.max(G.shake, tune.stepShake * K.stepShake);
+  G.shake = Math.max(G.shake, tune.stepShake * K.stepShake * (1 + 2 * titanK()));
   breakLamps(m.x, m.z, K.rad + 1.2);
   if (K.puddles && z < 78) addPuddle(x, z, 1.9, 5);
   m.stepT = 0.18;                                               // the body sinks onto the foot (poseMonster)
@@ -655,7 +661,7 @@ function playerStep(dt) {
   if (m.splash === 1 && rt > 0.9) { m.splash = 2; splashes(m.x, m.z, 18); sfx('splash', 0.6); }
   if (m.splash === 2 && rt > 1.7) { m.splash = 3; splashes(m.x, m.z, 14); G.shake = 0.5; }
   if (m.splash === 3 && rt > 2.45) { m.splash = 4; startRoar(1); }
-  control(dt, ctl);
+  control(dt, ctl); titanWalk(m, dt);
   const si = Math.floor(m.phase / Math.PI);
   if (si !== m.stepIdx) { m.stepIdx = si; if (m.speed > 2.5 && m.y > -2 && !m.dead) footstep(si & 1); }
   if (m.bufL > 0) m.bufL -= dt;
@@ -688,7 +694,7 @@ function worldStep(dt) {
   updateFire(dt); fireVisuals(); settleColumns(); updateBuildings(dt);
   updateDebris(dt); updateParticles(dt); updatePuddles(dt); updatePower(dt);
   updateArmy(dt); updateChallenge(dt); updateStreet(dt); settleColumns();
-  scoring(dt); retoStep();   // reto.js: a friend's score to beat
+  scoring(dt); emoStep(dt); retoStep();   // reto.js: a friend's score to beat
   // the sky: sunset at the start, night lit by fire at the end
   const glow = Math.min(1, burning.length / 45);
   applyTimeOfDay(nightStart ? 1 : Math.min(1, clockT() / tune.roundTime), glow);
@@ -712,7 +718,7 @@ function poseMonster() {
   const x = lerp(m.px, m.x, a), z = lerp(m.pz, m.z, a), yaw = m.pyaw + angDiff(m.pyaw, m.yaw) * a;
   const footY = -0.7 * clamp((z - 74) / 6, 0, 1);
   R.root.position.set(x, m.y + footY, z);
-  R.root.rotation.y = yaw;
+  R.root.rotation.y = yaw; R.root.scale.setScalar(bodyS());   // emocion.js: a giant in Titan mode
   const walk = clamp(m.speed / (tune.walkSpeed * MK().walk), 0, 1), ph = m.phase;
   const tt = m.act ? m.actT + a * STEP : 0;
   const idle = Math.sin(uiT * 1.7) * 0.5 + 0.5;
@@ -944,12 +950,7 @@ function drawPlayHud() {
   panel5(g, 262, 2, 120, 38);
   text5(g, 'PUNTOS', 378, 6, COL.gray, { align: 'right' });
   textFx(g, String(st.score), 378, 15, FX.gold, { scale: 2, align: 'right' });
-  if (HX.combo.n > 0) {
-    const mu = comboMult();
-    text5(g, 'COMBO ' + HX.combo.n, 266, 31, mu > 1 ? COL.yellow : COL.gray);
-    if (mu > 1) text5(g, 'X' + mu, 378, 31, COL.yellow, { align: 'right' });
-    bar5(g, 330, 33, 36, 4, HX.combo.t / (tune.comboWindow * PERK.combo), COL.yellow, '#222');
-  }
+  drawCombo(g, 266, 30, 112);   // emocion.js
   if (retoLive()) { // the friend's score, under the player's own
     text5(g, RETO.beat ? '¡RETO SUPERADO!' : 'RETO: ' + shareNum(RETO.score), 380, 43, RETO.beat ? COL.green : COL.orange, { align: 'right' });
   }
@@ -967,7 +968,7 @@ function drawPlayHud() {
     g.globalAlpha = clamp(1.6 - p.age * 1.2, 0, 1);
     const txt = p.label ? p.label + ' +' + p.val : '+' + p.val + (p.mult > 1 ? ' X' + p.mult : '');
     const big = p.val >= 300, hop = p.age < 0.16 ? Math.round((0.16 - p.age) * 40) : 0; // it hops in; the big ones are drawn big
-    text5(g, txt, clamp(s[0], 40, RW - 40), clamp(s[1] - hop, 44, RH - 22), p.label ? COL.green : p.mult > 2 || p.val >= 300 ? COL.yellow : COL.white, { align: 'center', scale: big ? 2 : 1, shadowColor: big ? '#3a1010' : undefined });
+    text5(g, txt, clamp(s[0], 40, RW - 40), clamp(s[1] - hop - (p.label ? 15 : 0), 44, RH - 22), p.label ? COL.green : p.mult > 2 || p.val >= 300 ? COL.yellow : COL.white, { align: 'center', scale: big ? 2 : 1, shadowColor: big ? '#3a1010' : undefined });
     g.globalAlpha = 1;
   }
   // a banner for what is arriving
@@ -988,6 +989,7 @@ function drawPlayHud() {
   if (st.t < 0.5) tipCounted = false;
   if (scene !== 'play') { /* a menu is open over the game: it lists the keys itself */ }
   else if (typeof tutOn === 'function' && tutOn()) { /* tutorial.js: its own card says one thing at a time */ }
+  else if (drawHint(g)) { /* emocion.js: something new, in a line */ }
   else if (st.t < tipEnd && !BOSS.on) {
     const T = firstTips(), k = tipRounds < 3 ? Math.min(T.length - 1, Math.floor(st.t / 6)) : 0, tt = st.t - k * 6;
     g.globalAlpha = clamp(Math.min(tt / 0.3, (tipEnd - st.t) / 0.6, k < T.length - 1 && tipRounds < 3 ? (6 - tt) / 0.4 : 9), 0, 1);
@@ -1003,12 +1005,12 @@ function drawPlayHud() {
   // a hit on the monster: the edges go red
   if (HX.hurtT > 0) { g.fillStyle = 'rgba(255,30,10,' + (clamp(HX.hurtT * 1.6, 0, 0.5)).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, 3); g.fillRect(-SAFE_L, RH - 3, VIEWW, 3); g.fillRect(-SAFE_L, 0, 3, RH); g.fillRect(VIEWW - SAFE_L - 3, 0, 3, RH); }
   // low on health: the edges beat red like a heart
-  if (hf < 0.3 && !st.ending) {
+  if (hf < 0.3 && !st.ending && !furyOn()) {
     const beat = Math.pow(Math.max(0, Math.sin(uiT * 6.5)), 6);
     if (beat > 0.05) { const w = 2 + Math.round(4 * beat); g.fillStyle = 'rgba(255,20,10,' + (0.35 * beat).toFixed(2) + ')'; g.fillRect(-SAFE_L, 0, VIEWW, w); g.fillRect(-SAFE_L, RH - w, VIEWW, w); g.fillRect(-SAFE_L, 0, w, RH); g.fillRect(VIEWW - SAFE_L - w, 0, w, RH); }
   }
   // the last stretch: a red frame
-  drawBossBar();
+  drawPeaks(g); drawBossBar();
   if (left < 15 && !st.ending && !(BOSS.on && !BOSS.dead)) { g.fillStyle = 'rgba(255,40,20,0.35)'; if (Math.floor(uiT * 3) % 2) { g.fillRect(-SAFE_L, 0, VIEWW, 1); g.fillRect(-SAFE_L, RH - 1, VIEWW, 1); } }
   if (st.ending === 'win' && scene === 'play') textFx(g, inCamp() ? '¡NIVEL SUPERADO!' : '¡CIUDAD ARRASADA!', RW / 2, 90, FX.gold, { scale: 3, align: 'center' });
 }
@@ -1043,6 +1045,8 @@ function drawTop(g, y, mark) { // the five best rounds as a small table
     if (r.m && MON[r.m]) text5(g, MON[r.m].tag, 252, yy, c);
     text5(g, String(r.d), 360, yy, c, { align: 'right' });
   }
+  const old = mode === 'daily' ? [] : readTop(true);
+  if (old.length) text5(g, 'CON EL COMBO DE ANTES: ' + old.slice(0, 3).map(r => r.s).join('   '), RW / 2, y + 68, COL.gray, { align: 'center' });
 }
 function controlsList(g, y, gap) {
   const rows = guideRows().flat();

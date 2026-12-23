@@ -26,7 +26,7 @@ const NET = {
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
-const NET_V = 5;
+const NET_V = 6;
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -372,7 +372,7 @@ function netHash() {
   const add = v => { h ^= Math.round(v * 64) | 0; h = Math.imul(h, 16777619); };
   for (const p of PL.list) { add(p.M.x); add(p.M.z); add(p.M.yaw); add(p.M.hp); add(p.M.rage); add(p.M.ray); }
   if (BOSS.b) { add(BOSS.b.x); add(BOSS.b.z); add(BOSS.b.hp); }
-  add(state.score); add(G.destroyed); add(state.t * 60); add(ARMY.soldiers.length); add(ARMY.tanks.length); add(ARMY.helis.length); add(burning.length); h ^= seed; h = Math.imul(h, 16777619); h ^= vseed; h = Math.imul(h, 16777619);
+  add(HX.combo.lv); add(HX.combo.fill); add(HX.titan); add(HX.fin); add(state.score); add(G.destroyed); add(state.t * 60); add(ARMY.soldiers.length); add(ARMY.tanks.length); add(ARMY.helis.length); add(burning.length); h ^= seed; h = Math.imul(h, 16777619); h ^= vseed; h = Math.imul(h, 16777619);
   return h >>> 0;
 }
 function hashRecv(o) { const L = NET.L; if (!L || o.g !== L.g) return; const e = L.hash.get(o.k) || {}; e.b = o.v; L.hash.set(o.k, e); checkHash(o.k); }

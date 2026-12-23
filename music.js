@@ -65,18 +65,21 @@ function musicTick() {
     const ac = audio.ac;
     if (!MUS.bus) musSetup(ac);
     const lvl = musicLevel();
-    MUS.bus.gain.setTargetAtTime(0.55 * lvl, ac.currentTime, 0.15);
+    const on = scene === 'play' && !!state, titan = on && HX.titan > 0, last = on && HX.fin > 0, fury = on && furyOn();   // emocion.js
+    MUS.bus.gain.setTargetAtTime((titan ? 0.8 : last ? 0.65 : 0.55) * lvl, ac.currentTime, titan ? 0.05 : 0.15);
     if (lvl === 0) { MUS.next = ac.currentTime + 0.1; MUS.step = 0; return; }
     const left = scene === 'play' && state && timed() ? tune.roundTime - state.t : 999;
-    const final = left < 60, armed = scene === 'play' && state && state.t > 20, menu = scene !== 'play';
+    const final = left < 60 || titan || last, armed = scene === 'play' && state && state.t > 20, menu = scene !== 'play';
     const boss = scene === 'play' && typeof BOSS !== 'undefined' && BOSS.on && !BOSS.dead;
-    const sixteenth = 60 / (final ? 168 : boss ? 150 : menu ? 112 : 136) / 4;
+    const sixteenth = 60 / (titan ? 188 : last ? 176 : final ? 168 : boss ? 150 : menu ? 112 : 136) / 4;
     if (MUS.next < ac.currentTime) MUS.next = ac.currentTime + 0.02; // after a stall, start again from now
     while (MUS.next < ac.currentTime + 0.18) {
       const t = MUS.next, s = MUS.step % 16, bar = PROG[Math.floor(MUS.step / 16) % 4];
+      if (fury) { if (s % 8 === 0 || s % 8 === 2) musKick(t, s % 8 ? 0.45 : 0.7); if (s === 0) musVoice(t, midi(bar.root), sixteenth * 14, 'triangle', 0.3); MUS.next += sixteenth; MUS.step = (MUS.step + 1) % 64; continue; }   // only a heart
       if (BASS[s] && (!menu || s % 4 === 0)) musVoice(t, midi(bar.root + OCT[s]), sixteenth * (menu ? 3.5 : 1.6), 'triangle', 0.34);
       musVoice(t, midi(bar.chord[s % 4] + (final && s % 8 >= 4 ? 12 : 0)), sixteenth * (menu ? 1.6 : 0.9), menu ? 'triangle' : 'square', menu ? 0.07 : 0.045, menu);
-      if ((armed || boss) && s % 2 === 0) { const n = LEAD[(Math.floor(MUS.step / 2)) % LEAD.length]; if (n) musVoice(t, midi(n + (boss ? 12 : 0)), sixteenth * 1.8, 'square', boss ? 0.05 : 0.06, true); }
+      if ((armed || boss) && s % 2 === 0) { const n = LEAD[(Math.floor(MUS.step / 2)) % LEAD.length]; if (n) musVoice(t, midi(n + (boss || titan ? 12 : 0)), sixteenth * 1.8, 'square', boss ? 0.05 : 0.06, true); }
+      if (titan && s % 4 === 0) { musVoice(t, midi(bar.root - 12), sixteenth * 3.4, 'sawtooth', 0.16); musVoice(t, midi(bar.root + 7), sixteenth * 3, 'square', 0.05); }   // a giant's own weight under the tune
       if (!menu) {
         if (s % 8 === 0 || ((final || boss) && s % 4 === 0)) musKick(t, 0.5);
         if (s === 4 || s === 12) musNoise(t, 0.12, 0.22, 1200);

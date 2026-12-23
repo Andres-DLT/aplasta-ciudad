@@ -421,12 +421,14 @@ function updateWaves() {
     if (ARMY.helis.length < tune.heliMax + extra + (w.final ? 1 : 0)) { spawnHeli(); if (!w.heliSeen) { w.heliSeen = true; showBanner('¡HELICÓPTEROS! ¡SÓLO EL FUEGO LOS BAJA!', 3.2, '#ff5a4a'); } }
     w.heliNext = t + tune.heliEvery * fin;
   }
-  if (!w.final && !inCamp() && clockT() >= tune.finalWave) {   // the clock, not the round: the tutorial's minute (tutorial.js) does not count
-    w.final = true; showBanner('¡OLA FINAL!', 3, '#ff3a3a');
-    spawnSoldiers(Math.min(10, SMAX - ARMY.soldiers.length));
-    spawnTank(); spawnTank(); spawnHeli(); spawnHeli();
-    w.tankNext = t + 6; w.heliNext = t + 12; w.soldierNext = t + 8;
-  }
+  if (!w.final && !inCamp() && clockT() >= tune.finalWave) { showBanner('¡OLA FINAL!', 3, '#ff3a3a'); lastWave(); }   // the clock, not the round: the tutorial's minute (tutorial.js) does not count
+}
+function lastWave() { // everything at once, one time: late in the round, or when the last stretch begins (emocion.js)
+  const w = ARMY.w, t = state.t; if (w.final) return;
+  w.final = true;
+  spawnSoldiers(Math.min(10, SMAX - ARMY.soldiers.length));
+  spawnTank(); spawnHeli(); if (!inCamp()) { spawnTank(); spawnHeli(); }
+  w.tankNext = t + 6; w.heliNext = t + 12; w.soldierNext = t + 8;
 }
 
 function updateArmy(dt) {

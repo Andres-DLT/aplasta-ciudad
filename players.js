@@ -126,7 +126,7 @@ function worldStep2(dt) {
   if (PL.mode !== 'vs') { updateArmy(dt); updateChallenge(dt); }
   aimAt(PL.list[0]);
   updateStreet(dt); settleColumns();
-  scoring(dt);
+  scoring(dt); emoStep(dt);
   const glow = Math.min(1, burning.length / 45);
   applyTimeOfDay(nightStart ? 1 : Math.min(1, clockT() / tune.roundTime), glow);
   if (HX.blackT > 0) { HX.blackT -= dt; SHARED.uBlackAmt.value = Math.floor(HX.blackT * 12) % 2 ? 0.15 : 1; }
@@ -135,7 +135,7 @@ function worldStep2(dt) {
   if (PL.mode === 'vs') vsRoundTick(dt); else coopEnd(dt);
   st.city = Math.min(100, Math.round(G.destroyed / goalTotal() * 1000) / 10);
   st.hp = Math.round(PL.list[0].M.hp * 10) / 10; st.hp2 = Math.round(PL.list[1].M.hp * 10) / 10;
-  st.combo = HX.combo.n; st.mult = comboMult();
+  st.combo = Math.round(HX.combo.fill * 100); st.mult = comboMult();
   if (st.city > HX.lastCity + 0.4) HX.cityFlash = 0.35;
   HX.lastCity = st.city; HX.cityFlash = Math.max(0, HX.cityFlash - dt);
 }
@@ -403,6 +403,8 @@ function drawTogether(g, w) {
   bar5(g, w - 40, 13, 80, 5, st.city / 100, '#e0e0ff', '#222');
   if (inCamp()) { g.fillStyle = COL.yellow; g.fillRect(w - 40 + 1 + Math.round(78 * goalPct() / 100), 11, 1, 9); drawAlert(g, w, 22); }
   if (duel) drawBossBar(); else text5(g, String(st.score), w, RH - 24, COL.yellow, { align: 'center' });
+  if (HX.combo.lv > 1 || HX.titan > 0) { panel5(g, w - 50, RH - 40, 100, 12); drawCombo(g, w - 46, RH - 37, 92); }   // emocion.js: one combo for both
+  drawPeaks(g); drawHint(g, 154);
 }
 // the HUD for two: each half its own bars, the middle the clock and the city (together) or the rounds (VS)
 function drawHud2() {

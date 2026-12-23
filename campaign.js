@@ -94,7 +94,10 @@ const ALERT = { lvl: 1, flash: 0 };
 const ALERT_TEXT = ['', '', '¡ALERTA 2! MÁS TROPAS EN CAMINO', '¡ALERTA 3! LLEGAN LOS CAZAS', '¡ALERTA 4! EL EJÉRCITO VA CON TODO', '¡ALERTA MÁXIMA!'];
 function resetAlert() { ALERT.lvl = inCamp() ? LV().alert : 1; ALERT.flash = 0; }
 function armyPace() { return (inCamp() ? LV().pace : 1) * (1 + 0.1 * (ALERT.lvl - 1)); }   // how often the army comes
-function armyDmg() { return (inCamp() ? LV().dmg : 1) * (1 + 0.08 * (ALERT.lvl - 1)); }    // how hard it hits
+// How hard it hits: gentle at first, and near the end it can turn a round around. It goes with how much of the city is down, not
+// with the clock like the alert, so whoever goes slowly is not punished for it.
+const ARMY_HIT = [0, 0, 0.1, 0.4, 1, 2.2];
+function armyDmg() { return (inCamp() ? LV().dmg : 1) * (1 + tune.alertDmg * ARMY_HIT[Math.min(5, (inCamp() ? LV().alert : 1) + Math.floor(state.city / 20) + (HX.fin > 0 ? 1 : 0))]); }
 function updateAlert(dt) {
   ALERT.flash = Math.max(0, ALERT.flash - dt);
   const base = inCamp() ? LV().alert : 1;
@@ -303,7 +306,7 @@ function bossAim(b, dt) {
 function bossHit(dmg, how) { // the monster lands a blow on the boss
   const b = BOSS.b;
   if (!b || b.st === 'drop' || b.st === 'dying' || b.hp <= 0) return;
-  b.hp -= dmg; b.hurtT = 0.18;
+  b.hp -= dmg; b.hurtT = 0.18; furyGain(dmg / 9);   // emocion.js: the last fury, against a boss
   HX.bossHurt = 0.3;
   if (how !== 'fire') {
     fxSparks(b.x, 8 * b.K.scale, b.z, 10, 16);
@@ -311,7 +314,7 @@ function bossHit(dmg, how) { // the monster lands a blow on the boss
     G.freeze = Math.max(G.freeze, 2);
   } else if (vrng() < 0.2) fxSparks(b.x + vspread(2), 9, b.z + vspread(2), 2, 8);
   if (dmg >= 30) { b.stagger = 1.2; b.act = null; clearBossMarks(); }
-  state.score += Math.round(dmg * 6);
+  comboFeed(dmg * 0.35); state.score += Math.round(dmg * 6 * comboMult());   // the combo counts against it too
   if (b.hp <= 0) {
     b.hp = 0; b.st = 'dying'; b.deadT = 0; clearBossMarks();
     showBanner('¡' + b.K.name + ' CAE!', 2.4, '#ffd34a');

@@ -133,13 +133,21 @@ $$;
 -- A city has about 2,100 blocks; each is worth at most 20 points plus a 6-point building bonus, at a combo of up to x8
 -- (about 450,000 for the whole city). The army adds at most a few hundred points a second, and a campaign boss up to
 -- 100,000. Nobody can bring the city down in under a minute, and the points follow how much of it fell.
+-- The second table (the modes that end in 2) began when the combo changed: a block is worth up to 34 points plus 10, the
+-- best round measured made 6,900 points for each 1 % of a city, and a boss pays more with a high combo.
 create or replace function public.ac_max_score(p_mode text, p_secs real, p_level int, p_pct real) returns bigint
 language sql immutable set search_path = '' as $$
-  select least(
+  select case when p_mode like '%2' then
+    least(100000 + 20000 * greatest(p_secs, 0), 120000 + 9500 * greatest(least(p_pct, 100), 0))::bigint
+    + (1000 * greatest(p_secs, 0))::bigint
+    + case when p_mode = 'campaign2' then 2500 * 8 * (1 + coalesce(p_level, 1)) + 120000 else 0 end
+  else
+    least(
       least(475000, 60000 + 9000 * greatest(p_secs, 0)),
       90000 + 4800 * greatest(least(p_pct, 100), 0))::bigint
     + (600 * greatest(p_secs, 0))::bigint
     + case when p_mode = 'campaign' then 2500 * 8 * (1 + coalesce(p_level, 1)) + 60000 else 0 end
+  end
 $$;
 
 revoke all on function public.ac_clean_nick(text), public.ac_rude(text), public.ac_ip(), public.ac_hash(text),
@@ -180,23 +188,24 @@ begin
 end $$;
 
 -- a finished round. Keeps the player's best for that mode and monster (and that day, in the daily challenge) and says
--- where it puts them.
+-- where it puts them. 'time2', 'free2', 'daily2' and 'campaign2' are the same modes in the second table, the one since the
+-- combo changed; the rows of the first one stay as they are, and a game that was not updated yet still sends to it.
 create or replace function public.ac_submit(p_token text, p_mode text, p_monster text, p_score int, p_pct real, p_secs real,
   p_level int default null, p_city int default null, p_day int default 0) returns json
 language plpgsql volatile security definer set search_path = '' as $$
-declare pid bigint := public.ac_player_of(p_token); ip text := public.ac_ip(); d int := 0; old int; best int; place bigint; total bigint;
+declare pid bigint := public.ac_player_of(p_token); ip text := public.ac_ip(); base text := rtrim(coalesce(p_mode, ''), '2'); d int := 0; old int; best int; place bigint; total bigint;
   lo int := to_char((now() at time zone 'utc') - interval '14 hours', 'YYYYMMDD')::int;
   hi int := to_char((now() at time zone 'utc') + interval '14 hours', 'YYYYMMDD')::int;
 begin
   if pid is null then return json_build_object('ok', false, 'err', 'auth'); end if;
-  if p_mode not in ('campaign', 'time', 'free', 'daily') then return json_build_object('ok', false, 'err', 'mode'); end if;
+  if p_mode is null or p_mode not in ('campaign', 'time', 'free', 'daily', 'campaign2', 'time2', 'free2', 'daily2') then return json_build_object('ok', false, 'err', 'mode'); end if;
   if p_monster not in ('reptil', 'cangrejo', 'golem', 'pulpo', 'ala', 'escarabajo', 'gorila') then return json_build_object('ok', false, 'err', 'monster'); end if;
-  if p_secs is null or p_secs < 8 or p_secs > (case p_mode when 'free' then 7200 when 'campaign' then 1800 else 420 end) then
+  if p_secs is null or p_secs < 8 or p_secs > (case base when 'free' then 7200 when 'campaign' then 1800 else 420 end) then
     return json_build_object('ok', false, 'err', 'secs'); end if;
   if p_score is null or p_score < 1 or p_score > public.ac_max_score(p_mode, p_secs, p_level, p_pct) then return json_build_object('ok', false, 'err', 'score'); end if;
   if p_pct is null or p_pct < 0 or p_pct > 100 then return json_build_object('ok', false, 'err', 'pct'); end if;
-  if p_mode = 'campaign' and (p_level is null or p_level < 1 or p_level > 6) then return json_build_object('ok', false, 'err', 'level'); end if;
-  if p_mode = 'daily' then
+  if base = 'campaign' and (p_level is null or p_level < 1 or p_level > 6) then return json_build_object('ok', false, 'err', 'level'); end if;
+  if base = 'daily' then
     d := coalesce(p_day, 0);
     if d < lo or d > hi then return json_build_object('ok', false, 'err', 'day'); end if;
   end if;
@@ -214,7 +223,7 @@ begin
   select score into old from public.ac_scores where player_id = pid and mode = p_mode and monster = p_monster and day = d;
   if old is null or p_score > old then
     insert into public.ac_scores (player_id, mode, monster, day, score, pct, level, city, secs)
-      values (pid, p_mode, p_monster, d, p_score, p_pct, case when p_mode = 'campaign' then p_level end, p_city, p_secs)
+      values (pid, p_mode, p_monster, d, p_score, p_pct, case when base = 'campaign' then p_level end, p_city, p_secs)
       on conflict (player_id, mode, monster, day) do update set score = excluded.score, pct = excluded.pct, level = excluded.level,
         city = excluded.city, secs = excluded.secs, at = now();
   end if;
@@ -240,11 +249,11 @@ end $$;
 -- the caller stands when they send their token
 create or replace function public.ac_board(p_mode text, p_monster text default null, p_day int default 0, p_token text default null) returns json
 language plpgsql stable security definer set search_path = '' as $$
-declare d int := case when p_mode = 'daily' then coalesce(p_day, 0) else 0 end; mon text := nullif(p_monster, '');
+declare d int := case when p_mode in ('daily', 'daily2') then coalesce(p_day, 0) else 0 end; mon text := nullif(p_monster, '');
   pid bigint := case when coalesce(p_token, '') = '' then null else public.ac_player_of(p_token) end;
   top json; me json; total bigint; mynick text;
 begin
-  if p_mode not in ('campaign', 'time', 'free', 'daily') then return json_build_object('ok', false, 'err', 'mode'); end if;
+  if p_mode is null or p_mode not in ('campaign', 'time', 'free', 'daily', 'campaign2', 'time2', 'free2', 'daily2') then return json_build_object('ok', false, 'err', 'mode'); end if;
   with best as (
     select distinct on (s.player_id) s.player_id, s.score, s.monster, s.pct, s.level, s.at
     from public.ac_scores s where s.mode = p_mode and s.day = d and (mon is null or s.monster = mon)

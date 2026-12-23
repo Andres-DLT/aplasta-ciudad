@@ -13,8 +13,12 @@ const WR_CFG = { url: SERVER.url, key: SERVER.key };   // servidor.js; the table
   if (params.get('wrkey')) WR_CFG.key = params.get('wrkey');
 })();
 const WR_MODES = ['campaign', 'time', 'free', 'daily'];
+// The second table began when the combo changed (emocion.js): its points are not the ones from before. The first one stays as it
+// was, to look at, and a round that was waiting on this device since then still goes to it.
+const WR_NOW = 2;
+function wrMode(m, v) { return v === WR_NOW ? m + '2' : m; }   // how the server calls that table's modes
 const WR_KEY = 'aplasta-ciudad-mundial';
-const WR = { me: null, last: null, boards: {}, busy: false, flushT: 0, el: null, tab: 'time', mon: '', view: 'list', msg: '' };
+const WR = { me: null, last: null, boards: {}, old: false, busy: false, flushT: 0, el: null, tab: 'time', mon: '', view: 'list', msg: '' };
 function wrOn() { return !!(WR_CFG.url && WR_CFG.key) && !MANUAL; }
 function wrLoad() {
   try { const o = JSON.parse(localStorage.getItem(WR_KEY) || 'null'); if (o && typeof o === 'object') return { nick: o.nick || '', token: o.token || '', pend: Array.isArray(o.pend) ? o.pend.slice(0, 8) : [] }; } catch (e) { /* no storage */ }
@@ -41,7 +45,7 @@ async function wrCall(fn, body) {
 
 // ---- a finished round -----------------------------------------------------------------------------------------------
 function wrRound(st) {
-  return { mode, monster: monKind, score: Math.round(st.score), pct: Math.round(st.city * 10) / 10, secs: Math.round(st.t * 10) / 10,
+  return { v: WR_NOW, mode, monster: monKind, score: Math.round(st.score), pct: Math.round(st.city * 10) / 10, secs: Math.round(st.t * 10) / 10,
     level: mode === 'campaign' ? st.level : null, city: cityNum, day: mode === 'daily' ? today() : 0 };
 }
 function wrSendable(st) { return wrOn() && camp !== RETO.camp && PL.n === 1 && !NET.on && WR_MODES.includes(mode) && st.score > 0; }
@@ -55,14 +59,14 @@ function wrRoundEnd(st) { // game.js: a round of one player just ended (after th
   else WR.last = { r, s: 'none' };
 }
 function wrQueue(r) { // keep the best waiting round of each mode and monster (and day)
-  const k = x => x.mode + '|' + x.monster + '|' + x.day;
+  const k = x => (x.v || 1) + '|' + x.mode + '|' + x.monster + '|' + x.day;
   const i = WR.me.pend.findIndex(p => k(p) === k(r));
   if (i >= 0) { if (WR.me.pend[i].score >= r.score) return; WR.me.pend.splice(i, 1); }
   WR.me.pend.unshift(r); WR.me.pend = WR.me.pend.slice(0, 8); wrSave();
 }
 async function wrSend(r, mark) {
   try {
-    const j = await wrCall('ac_submit', { p_token: WR.me.token, p_mode: r.mode, p_monster: r.monster, p_score: r.score, p_pct: r.pct, p_secs: r.secs,
+    const j = await wrCall('ac_submit', { p_token: WR.me.token, p_mode: wrMode(r.mode, r.v || 1), p_monster: r.monster, p_score: r.score, p_pct: r.pct, p_secs: r.secs,
       p_level: r.level, p_city: r.city, p_day: r.day });
     if (j.ok) {
       WR.boards = {};   // the tables changed
@@ -71,6 +75,7 @@ async function wrSend(r, mark) {
     }
     if (j.err === 'auth') { WR.me.token = ''; wrSave(); wrQueue(r); if (mark) mark.s = 'need'; return false; }   // the table doesn't know this device any more: it waits for a name
     if (j.err === 'slow' || j.err === 'limit') { wrQueue(r); if (mark) mark.s = 'later'; return false; }
+    if (j.err === 'mode' && r.v === WR_NOW) { wrQueue(r); if (mark) mark.s = 'soon'; return false; }   // the server doesn't have this table yet: the round waits for it
     if (mark) mark.s = 'no';   // the server didn't take it (a score or a round it doesn't believe)
     return true;
   } catch (e) { wrQueue(r); if (mark) mark.s = 'later'; return false; }
@@ -93,14 +98,14 @@ setInterval(wrFlush, 120000);
 addEventListener('online', () => setTimeout(wrFlush, 1500));
 
 // ---- the boards, kept for half a minute ------------------------------------------------------------------------------
-function wrBoardKey(m, mon) { return m + '|' + (mon || '') + '|' + (m === 'daily' ? today() : 0); }
+function wrBoardKey(m, mon) { return wrMode(m, WR.old ? 1 : WR_NOW) + '|' + (mon || '') + '|' + (m === 'daily' ? today() : 0); }
 function wrBoard(m, mon, force) {
   const k = wrBoardKey(m, mon), b = WR.boards[k];
   if (b && !force && (b.loading || performance.now() - b.at < 30000)) return b;
   const nb = WR.boards[k] = { loading: true, at: performance.now(), data: b && b.data, err: false };
-  wrCall('ac_board', { p_mode: m, p_monster: mon || null, p_day: m === 'daily' ? today() : 0, p_token: WR.me.token || null })
-    .then(j => { nb.loading = false; nb.at = performance.now(); if (j.ok) { nb.data = j; nb.err = false; if (WR.me.token && !j.signed) { WR.me.token = ''; wrSave(); } } else nb.err = true; wrRender(); })
-    .catch(() => { nb.loading = false; nb.at = performance.now(); nb.err = true; wrRender(); });
+  wrCall('ac_board', { p_mode: wrMode(m, WR.old ? 1 : WR_NOW), p_monster: mon || null, p_day: m === 'daily' ? today() : 0, p_token: WR.me.token || null })
+    .then(j => { nb.loading = false; nb.at = performance.now(); if (j.ok) { nb.data = j; nb.err = false; if (WR.me.token && !j.signed) { WR.me.token = ''; wrSave(); } } else nb.err = j.err === 'mode' ? 'soon' : 'net'; wrRender(); })
+    .catch(() => { nb.loading = false; nb.at = performance.now(); nb.err = 'net'; wrRender(); });
   return nb;
 }
 
@@ -117,6 +122,7 @@ function wrEndLine() { // [text, colour] under the round's figures, or null
   }
   if (L.s === 'need') return [t('ESCRIBE TU NOMBRE Y ENTRA A LA TABLA MUNDIAL', 'WRITE YOUR NAME AND JOIN THE WORLD TABLE'), COL.yellow, true];
   if (L.s === 'later') return [t('SIN CONEXIÓN CON LA TABLA: LA ENVÍO DESPUÉS', 'NO CONNECTION TO THE TABLE: IT GOES LATER'), COL.gray];
+  if (L.s === 'soon') return [t('LA TABLA NUEVA ABRE PRONTO. TU PARTIDA YA ESTÁ GUARDADA', 'THE NEW TABLE OPENS SOON. YOUR ROUND IS SAVED'), COL.gray];
   if (L.s === 'no') return [t('ESTA PARTIDA NO ENTRÓ A LA TABLA MUNDIAL', "THIS ROUND DIDN'T MAKE THE WORLD TABLE"), COL.gray];
   return null;
 }
@@ -134,7 +140,7 @@ function wrDrawPanel(g, x, y, w, h) { // menu.js: the right panel while RÉCORDS
   const m = wrTab(), b = wrBoard(m, '');
   text5(g, t('TABLA MUNDIAL · ', 'WORLD TABLE · ') + (m === 'daily' ? t('RETO DE HOY', "TODAY'S CHALLENGE") : tr(MODE_NAME[m])), x + 6, y + 5, COL.orange);
   const d = b.data;
-  if (!d) { wrap5(b.err ? t('NO HAY CONEXIÓN CON LA TABLA AHORA. EL JUEGO SIGUE IGUAL.', "NO CONNECTION TO THE TABLE RIGHT NOW. THE GAME PLAYS THE SAME.") : t('CARGANDO…', 'LOADING…'), w - 12).forEach((s, i) => text5(g, s, x + 6, y + 22 + i * 9, COL.gray)); return; }
+  if (!d) { wrap5(b.err === 'soon' ? wrErr('soon').toUpperCase() : b.err ? t('NO HAY CONEXIÓN CON LA TABLA AHORA. EL JUEGO SIGUE IGUAL.', "NO CONNECTION TO THE TABLE RIGHT NOW. THE GAME PLAYS THE SAME.") : t('CARGANDO…', 'LOADING…'), w - 12).forEach((s, i) => text5(g, s, x + 6, y + 22 + i * 9, COL.gray)); return; }
   const top = d.top.slice(0, 7);
   if (!top.length) wrap5(t('NADIE HA ENTRADO A ESTA TABLA TODAVÍA. ¡SÉ EL PRIMERO!', 'NOBODY IS ON THIS TABLE YET. BE THE FIRST!'), w - 12).forEach((s, i) => text5(g, s, x + 6, y + 22 + i * 9, COL.white));
   top.forEach((r, i) => {
@@ -156,6 +162,7 @@ function wrErr(k) {
   return ({ nick: t('El nombre va de 3 a 12 letras o números, sin espacios.', 'The name is 3 to 12 letters or numbers, no spaces.'),
     rude: t('Ese nombre no se puede usar. Prueba otro.', "That name can't be used. Try another."),
     slow: t('Demasiados intentos desde aquí. Prueba en un rato.', 'Too many tries from here. Try again in a while.'),
+    soon: t('La tabla nueva abre pronto. Tus récords se guardan en este aparato y entran solos.', 'The new table opens soon. Your records are kept on this device and go in by themselves.'),
     net: t('No hay conexión con la tabla ahora. Tus récords se quedan en este aparato.', 'No connection to the table right now. Your records stay on this device.') })[k];
 }
 function wrBusy() { // the sheet is open: menu.js and ui.js leave the screen to it
@@ -190,20 +197,21 @@ function wrOpen(view) {
     el.addEventListener('click', e => { if (e.target === el) wrClose(); });
     down.clear(); hit.clear();
   }
-  WR.tab = wrTab(); WR.mon = ''; WR.msg = '';
+  WR.tab = wrTab(); WR.mon = ''; WR.msg = ''; WR.old = false;
   wrView(view || 'list');
 }
-function wrClose() { if (WR.el) { WR.el.remove(); WR.el = null; } down.clear(); hit.clear(); sfx('ui_back'); }
+function wrClose() { WR.old = false; if (WR.el) { WR.el.remove(); WR.el = null; } down.clear(); hit.clear(); sfx('ui_back'); }
 function wrView(v) { WR.view = v; WR.msg = ''; wrRender(true); }
 function wrRender(focus) {
   const el = WR.el; if (!el) return;
   const act = document.activeElement, keep = act && el.contains(act) ? act.dataset.k : null;
   let h = '<div class="card"><div class="top"><b>' + t('Récords mundiales', 'World records') + '</b><button class="x" data-k="x" aria-label="' + t('Cerrar', 'Close') + '">✕</button></div>';
   if (WR.view === 'list') {
-    h += '<div class="tabs">' + WR_MODES.map(m => '<button data-k="t-' + m + '" class="' + (m === WR.tab ? 'on' : '') + '">' + wrTabName(m) + '</button>').join('') + '</div>';
+    if (WR.old) h += '<p class="head">' + t('Tabla anterior, con el combo de antes', 'The table before the new combo') + '</p>';
+    h += '<div class="tabs">' + WR_MODES.filter(m => !WR.old || m !== 'daily').map(m => '<button data-k="t-' + m + '" class="' + (m === WR.tab ? 'on' : '') + '">' + wrTabName(m) + '</button>').join('') + '</div>';
     h += '<select data-k="mon" aria-label="' + t('Monstruo', 'Monster') + '"><option value="">' + t('Todos los monstruos', 'All monsters') + '</option>' + MON_ORDER.map(k => '<option value="' + k + '"' + (k === WR.mon ? ' selected' : '') + '>' + wrEsc(wrCap(tr(MON[k].tag))) + '</option>').join('') + '</select>';
     const b = wrBoard(WR.tab, WR.mon), d = b.data;
-    if (!d) h += '<p class="note">' + (b.err ? wrErr('net') : t('Cargando…', 'Loading…')) + '</p>';
+    if (!d) h += '<p class="note">' + (b.err ? wrErr(b.err) : t('Cargando…', 'Loading…')) + '</p>';
     else if (!d.top.length) h += '<p class="note">' + t('Nadie ha entrado a esta tabla todavía. ¡Sé el primero!', 'Nobody is on this table yet. Be the first!') + '</p>';
     else {
       h += '<ol>' + d.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span class="r">' + wrEsc(r.r) + '</span><span class="n">' + wrEsc(r.n) + '</span><span class="m">' +
@@ -215,7 +223,8 @@ function wrRender(focus) {
     else h += '<div class="foot"><button data-k="join" class="go">' + t('Guardar mi nombre', 'Save my name') + '</button></div>' +
       '<p class="sub">' + (WR.me.pend.length ? t('Tienes ', 'You have ') + WR.me.pend.length + (WR.me.pend.length === 1 ? t(' récord que espera tu nombre.', ' record waiting for your name.') : t(' récords que esperan tu nombre.', ' records waiting for your name.'))
         : t('Es opcional: si no, tus récords se quedan solo en este aparato.', "It's optional: otherwise your records stay on this device only.")) + '</p>';
-    if (scene === 'title') h += '<button data-k="local" class="link">' + t('Mis 5 mejores en este aparato', 'My top 5 on this device') + '</button>';
+    if (scene === 'title' && !WR.old) h += '<button data-k="local" class="link">' + t('Mis 5 mejores en este aparato', 'My top 5 on this device') + '</button>';
+    h += '<button data-k="old" class="link">' + (WR.old ? t('Ver la tabla de ahora', 'See the table of now') : t('Ver la tabla anterior', 'See the table from before')) + '</button>';
   } else if (WR.view === 'forget') {
     h += '<p class="head">' + t('¿Borrar tus datos de la tabla mundial?', 'Delete your data from the world table?') + '</p>' +
       '<p class="small">' + t('Se borran tu nombre y todos tus puntajes. No se pueden recuperar.', "Your name and all your scores are deleted. They can't be recovered.") + '</p>' +
@@ -246,6 +255,7 @@ function wrWire(el) {
     if (k === 'x') wrClose();
     else if (k.startsWith('t-')) { WR.tab = k.slice(2); sfx('ui_change'); wrRender(); }
     else if (k === 'join' || k === 'rename' || k === 'forget') { sfx('ui_open'); wrView(k); }
+    else if (k === 'old') { WR.old = !WR.old; if (WR.tab === 'daily') WR.tab = 'time'; sfx('ui_change'); wrRender(); }
     else if (k === 'erase') wrErase(b);
     else if (k === 'privacy') privacyOpen();
     else if (k === 'back') { sfx('ui_back'); wrView('list'); }
