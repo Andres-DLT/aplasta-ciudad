@@ -4,6 +4,10 @@
 name: App
 on:
   workflow_dispatch:
+    inputs:   # by hand, on any branch: one part alone, one check alone, and which Mac
+      solo: { description: 'salas, android, iphone, o vacío para todo', default: '' }
+      req: { description: 'un requisito, como APP-9 (se repite 3 veces)', default: '' }
+      mac: { description: 'xcode-27 o macos-26', default: 'xcode-27' }
   push:
     branches: [app-movil]
 permissions:
@@ -13,7 +17,7 @@ env:
   APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
 jobs:
   salas:   # the rooms, through the real servers
-    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]') }}
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]')) && (!inputs.solo || inputs.solo == 'salas') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -25,7 +29,7 @@ jobs:
           cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
           node salas.js
   android:
-    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]') }}
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]')) && (!inputs.solo || inputs.solo == 'android') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     steps:
@@ -60,8 +64,8 @@ jobs:
         run: |
           tail -30 "$RUNNER_TEMP/emu-android-36.log" || true; timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 2>/dev/null | grep -iE "fatal|crash|chromium|capacitor|ANR" | tail -40 || true
   iphone:
-    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo iphone]') }}
-    runs-on: xcode-27
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo iphone]')) && (!inputs.solo || inputs.solo == 'iphone') }}
+    runs-on: ${{ inputs.mac || 'xcode-27' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -79,9 +83,9 @@ jobs:
           cd ios/App && set -o pipefail && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: .*(App/App|nativa)|BUILD|Fetching|Resolved" | tail -40
           ls -d build/Build/Products/Debug-iphonesimulator/*.app
       - name: Probar en iPhone
-        env:   # "[solo iphone] [APP-9]" in the commit message: only that one, three times
-          SOLO: ${{ contains(github.event.head_commit.message, '[APP-9]') && 'APP-9' || '' }}
-          VECES: ${{ contains(github.event.head_commit.message, '[APP-9]') && '3' || '1' }}
+        env:
+          SOLO: ${{ inputs.req }}
+          VECES: ${{ inputs.req && '3' || '1' }}
         run: |
           ( while sleep 5; do echo "$(date -u +%T) $(sysctl -n vm.swapusage | cut -c1-60) · $(ps -Aro %cpu,comm | sed -n '2,6p' | awk '{n=split($0,a,"/"); printf "%s %s · ", $1, a[n]}')"; done ) > "$RUNNER_TEMP/carga.txt" 2>&1 &
           curl -fsSL -o "$RUNNER_TEMP/wda.zip" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@17.3.2/WebDriverAgentRunner-Build-Sim-arm64.zip' && unzip -q "$RUNNER_TEMP/wda.zip" -d "$RUNNER_TEMP/wda"
