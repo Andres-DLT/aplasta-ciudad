@@ -7,6 +7,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'fotos'), PORT = 8790;
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', ttf: 'font/ttf', webmanifest: 'application/manifest+json', json: 'application/json', svg: 'image/svg+xml' };
 const ALL = { gdl: 1542, london: 1859, rome: 753, cdmx: 1810, nyc: 1776, tokyo: 1964, paris: 1889, rio: 1565, cairo: 2560 };
+const MON = { gdl: ['GD_CATEDRAL', 30, -8], london: ['LO_BIGBEN', 26, -14], rome: ['RO_COLOSSEO', 36, -16], paris: ['PA_EIFFEL', 30, 0], cairo: ['CA_KHUFU', 40, 0] };   // [building, how far south, how far west]
 const pick = process.argv.slice(2).filter(a => ALL[a]);
 const CITIES = pick.length ? pick : Object.keys(ALL);
 const VIEWS = [
@@ -41,6 +42,10 @@ const server = http.createServer((q, r) => {
         await p.screenshot({ path: path.join(OUT, city + '-noche.jpg'), type: 'jpeg', quality: 82 });
         await p.evaluate(() => { nightStart = false; reset(); scene = 'title'; game.step(30, true); });
         await p.screenshot({ path: path.join(OUT, city + '-menu.jpg'), type: 'jpeg', quality: 82 });
+      }
+      if (V.name !== 'cel-vertical' && MON[city]) {   // its main monument, seen from in front, with the monster beside it and no HUD
+        await p.evaluate(([key, dz, dx]) => { const b = CITY.buildings.find(q => q.key === key); if (!b) return; M.x = b.cx + dx; M.z = b.cz + dz; M.px = M.x; M.pz = M.z; M.yaw = M.pyaw = dz > 0 ? Math.PI : 0; cam.yaw = M.yaw; params.set('poster', '1'); game.step(40, true); }, MON[city]);
+        await p.screenshot({ path: path.join(OUT, city + '-monumento-' + V.name + '.jpg'), type: 'jpeg', quality: 82 });
       }
       lines.push([city, V.name, 'bloques ' + info.blocks, 'peso ' + info.wtotal, 'meta ' + info.goal, perf.ms + ' ms', perf.tris + ' triángulos', perf.calls + ' llamadas', errs.length ? 'ERRORES: ' + errs.join(' | ') : 'sin errores'].join(' · '));
     } catch (e) { lines.push(city + ' · ' + V.name + ' · NO TERMINÓ: ' + String(e).split('\n')[0] + (errs.length ? ' · ' + errs.join(' | ') : '')); }

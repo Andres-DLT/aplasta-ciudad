@@ -80,7 +80,7 @@ function roItems() {
   // the ruins of the Forum below the Palatine: low walls and the stumps of temples, and the Palatine's palaces
   let k = 0;
   for (const [u0, u1, v0, v1] of [[-520, -470, 120, 160], [-470, -420, 180, 220], [-430, -380, 90, 130], [-540, -490, 230, 270], [-390, -350, 220, 260], [-600, -540, -250, -170], [-500, -400, -320, -240], [-380, -300, -200, -140], [-560, -470, -150, -90], [-420, -330, -400, -330]])
-    add(lotItem(F, 'RO_RUDERI' + (k++), u0, u1, v0, v1, 1, { mat: 2, name: 'unas ruinas', front: { ax: 'z', s: 1 }, shape: (ix, iy, iz) => (ix + iz) % 2 ? 2 : 0, paint: () => [0.92, 0.72, 0.56], weight: 0.6 }));
+    add(lotItem(F, 'RO_RUDERI' + k, u0, u1, v0, v1, 1, { mat: 2, name: 'unas ruinas', front: { ax: 'z', s: 1 }, shape: ((q) => (ix, iy, iz) => { const A = ARCH['RO_RUDERI' + q], edge = ix === 0 || iz === 0 || ix === A.nx - 1 || iz === A.nz - 1; return edge && mh(ix * 3 + q, iz * 5 + q) > 0.3 ? 2 : 0; })(k++), paint: () => [0.92, 0.72, 0.56], weight: 0.6 }));
   // the Ludus Magnus, the gladiators' school beside the Colosseum
   add(lotItem(F, 'RO_LUDUS', 132, 218, -58, -2, 1, { mat: 2, name: 'el Ludus Magnus', front: { ax: 'z', s: 1 }, shape: (ix, iy, iz) => { const A = ARCH.RO_LUDUS; return ix === 0 || iz === 0 || ix === A.nx - 1 || iz === A.nz - 1 ? 2 : 0; }, paint: () => [0.86, 0.6, 0.44], weight: 0.6 }));
   // the palazzi of Monti and the Celio: four to six floors in ochre, terracotta and cream
