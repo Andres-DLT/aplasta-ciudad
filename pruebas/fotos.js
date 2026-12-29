@@ -34,13 +34,13 @@ const server = http.createServer((q, r) => {
       // the menu first, with the mode's sheet open on the city's row, then a round: a walk into the city, and a look
       const info = await p.evaluate(() => { scene = 'play'; reset(); scene = 'play'; game.step(30, true); return { blocks: CITY.total, wtotal: Math.round(CITY.wtotal || 0), goal: CITY.T && CITY.T.goalBlocks, theme: CITY.T && CITY.T.key }; });
       await p.evaluate(() => { game.hold('KeyW', true); for (let k = 0; k < 6; k++) game.step(30, false); game.hold('KeyW', false); game.step(60, true); });
-      await p.screenshot({ path: path.join(OUT, city + '-' + V.name + '.png') });
+      await p.screenshot({ path: path.join(OUT, city + '-' + V.name + '.jpg'), type: 'jpeg', quality: 82 });
       const perf = await p.evaluate(() => { renderer.info.autoReset = false; renderer.info.reset(); const t0 = performance.now(); for (let k = 0; k < 6; k++) game.step(1, true); const ms = (performance.now() - t0) / 6; const i = renderer.info.render; return { ms: Math.round(ms), tris: Math.round(i.triangles / 6), calls: Math.round(i.calls / 6) }; });
       if (V.name === 'compu') {   // and the same city at night, and later in the round when the round's light has moved on
         await p.evaluate(() => { nightStart = true; reset(); scene = 'play'; game.hold('KeyW', true); for (let k = 0; k < 6; k++) game.step(30, false); game.hold('KeyW', false); game.step(30, true); });
-        await p.screenshot({ path: path.join(OUT, city + '-noche.png') });
+        await p.screenshot({ path: path.join(OUT, city + '-noche.jpg'), type: 'jpeg', quality: 82 });
         await p.evaluate(() => { nightStart = false; reset(); scene = 'title'; game.step(30, true); });
-        await p.screenshot({ path: path.join(OUT, city + '-menu.png') });
+        await p.screenshot({ path: path.join(OUT, city + '-menu.jpg'), type: 'jpeg', quality: 82 });
       }
       lines.push([city, V.name, 'bloques ' + info.blocks, 'peso ' + info.wtotal, 'meta ' + info.goal, perf.ms + ' ms', perf.tris + ' triángulos', perf.calls + ' llamadas', errs.length ? 'ERRORES: ' + errs.join(' | ') : 'sin errores'].join(' · '));
     } catch (e) { lines.push(city + ' · ' + V.name + ' · NO TERMINÓ: ' + String(e).split('\n')[0] + (errs.length ? ' · ' + errs.join(' | ') : '')); }
