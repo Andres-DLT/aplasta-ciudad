@@ -131,7 +131,7 @@ function buildCity(key) {
     for (let iy = 0; iy < a.ny; iy++) for (let iz = 0; iz < a.nz; iz++) for (let ix = 0; ix < a.nx; ix++) {
       const mat = a.shape ? a.shape(ix, iy, iz) : a.glassFrom !== undefined && iy >= a.glassFrom ? 3 : a.mat;
       if (!mat) continue;   // a shaped building: nothing here
-      const bl = { x: x0 + ix * BS + 1, y: iy * BS + 1, z: z0 + iz * BS + 1, mat, ix, iy, iz, b, hp: MAT_HP[mat], alive: 1, burn: 0, heat: 0, seed: 0, tr: 1, tg: 1, tb: 1, shade: 1, slot: 0, col: 0,
+      const bl = { x: x0 + ix * BS + 1, y: iy * BS + 1, z: z0 + iz * BS + 1, mat, ix, iy, iz, b, hp: MAT_HP[mat], alive: 1, lag: 0, burn: 0, heat: 0, seed: 0, tr: 1, tg: 1, tb: 1, shade: 1, slot: 0, col: 0,
         paint: a.paint ? a.paint(ix, iy, iz) : null };
       bl.col = colIndex(bl.x, bl.z);
       CITY.count[mat]++;
@@ -233,7 +233,7 @@ function resetCity() {
       const base = bl.mat === 1 ? WOOD_TINTS : bl.mat === 3 ? GLASS_TINTS : BRICK_TINTS;
       const t = bl.paint || (bl.mat === b.mat ? b.tint : base[0]);
       const sh = bl.paint ? 0.96 + 0.08 * rng() : 0.92 + 0.16 * rng();
-      bl.alive = 1; bl.hp = MAT_HP[bl.mat]; bl.burn = 0; bl.heat = 0; bl.shade = sh; bl.frozen = false;
+      bl.alive = 1; bl.lag = 0; bl.hp = MAT_HP[bl.mat]; bl.burn = 0; bl.heat = 0; bl.shade = sh; bl.frozen = false;
       bl.tr = t[0] * sh; bl.tg = t[1] * sh; bl.tb = t[2] * sh; bl.seed = rng();
       // below zero the shader paints the wall in its tint: down to -0.5 with windows, below that smooth stone
       if (bl.paint) bl.seed = bl.paint[3] ? -(0.05 + 0.4 * bl.seed) : -(0.55 + 0.4 * bl.seed);
@@ -328,7 +328,7 @@ function chWrite(ch, bl) {
 function writeBlock(bl) {
   const ch = bl.ch;
   if (!ch) return;
-  const want = bl.alive && !buried(bl), shown = bl.slot < ch.n;
+  const want = (bl.alive || bl.lag > 0) && !buried(bl), shown = bl.slot < ch.n;   // a block that lost its support stands drawn until its floor's turn (lagStep)
   if (want && !shown) {   // to the end of the drawn part
     const j = ch.n, other = ch.list[j];
     chPut(ch, other, bl.slot); chPut(ch, bl, j); ch.n++;
@@ -352,6 +352,8 @@ function killBlock(bl, cause, dx, dz, sp, hold) {
   const b = bl.b;
   b.alive--; b.lastCause = cause === 'fall' ? G.curCause : cause;
   CITY.colH[bl.col]--;
+  const sinks = cause === 'fall' || cause === 'crumble';   // it lost what held it: it comes down with its floor, not thrown
+  if (sinks) { bl.lag = Math.max(0.02, cause === 'crumble' ? 0.04 + floorLag(bl.iy) * 0.85 + floorJit(b, bl.iy) : hold || 0); bl.ldx = dx || 0; bl.ldz = dz || 0; LAGQ.push(bl); }
   touchBlock(bl);
   occFree(bl);
   G.destroyed += b.weight;   // terrain (a real map's hill) counts for less than a building
@@ -364,7 +366,7 @@ function killBlock(bl, cause, dx, dz, sp, hold) {
   G.accKilled++;
   G.accX += bl.x; G.accY += bl.y; G.accZ += bl.z;
   if (bl.mat === 3) G.accGlass++;
-  spawnDebris(bl, c, dx, dz, sp, hold || 0);
+  if (!sinks) spawnDebris(bl, c, dx, dz, sp, hold || 0);
   if (!G.noSettle) settleList.push(bl);
   if (b.power === 2) cutPower(b);
 }
@@ -384,12 +386,12 @@ function settleColumns() {
       const bl = b.grid[(iy * b.nz + k.iz) * b.nx + k.ix];
       if (!bl) break;   // the top of a shaped building's column
       if (!bl.alive) { if (gapY < 0) gapY = iy; }
-      else if (gapY >= 0) killBlock(bl, 'fall', 0, 0, 0, 0.10 + (iy - gapY) * 0.06 + vrng() * 0.12);
+      else if (gapY >= 0) killBlock(bl, 'fall', 0, 0, 0, floorLag(iy - gapY) + floorJit(b, iy));   // floor after floor, from the break up
     }
     if (b.hang.length && !b.hangFell) {   // an arch, a deck, the arms of a statue: down when half its legs are gone
       let up = 0;
       for (const bl of b.blocks) if (bl.alive && b.grid[bl.iz * b.nx + bl.ix]) up++;
-      if (up <= b.legs * 0.5) { b.hangFell = true; for (const bl of b.hang) if (bl.alive) killBlock(bl, 'fall', 0, 0, 0, 0.08 + bl.iy * 0.03 + vrng() * 0.15); }
+      if (up <= b.legs * 0.5) { b.hangFell = true; for (const bl of b.hang) if (bl.alive) killBlock(bl, 'fall', 0, 0, 0, 0.08 + floorLag(bl.iy) * 0.6 + floorJit(b, bl.iy) * 3); }
     }
   }
   G.noSettle = false;
@@ -480,6 +482,9 @@ function updateFire(dt) {
 }
 
 // ---- debris and rubble --------------------------------------------------------------------------------------
+// Pieces of anything that breaks: thrown, they fall, bounce and stay on the ground as rubble. A big piece that lands hard
+// breaks in two or three that bounce off; they pile up where they land (RUB), and roll off a pile that is already high.
+// None of it is part of the game's numbers, but its random numbers are vrng(): the same on both phones of a room.
 const DN = 3400;
 const DB = {
   x: new Float32Array(DN), y: new Float32Array(DN), z: new Float32Array(DN),
@@ -487,8 +492,15 @@ const DB = {
   rx: new Float32Array(DN), ry: new Float32Array(DN), rz: new Float32Array(DN),
   vrx: new Float32Array(DN), vry: new Float32Array(DN), vrz: new Float32Array(DN),
   sz: new Float32Array(DN), hold: new Float32Array(DN), bounce: new Uint8Array(DN), st: new Uint8Array(DN), flat: new Float32Array(DN),
-  next: 0, mesh: null, dirty: true,
+  pk: new Int32Array(DN), pa: new Float32Array(DN),   // the heap a settled piece added to, and how much
+  next: 0, mesh: null, dirty: true, moving: 0, thud: 0,
 };
+const RUB = new Float32Array(GRID * GRID);   // how high the rubble lies on each square of the block grid
+const RUB_MAX = 2.6, RUB_SLIDE = 1.5, SPLIT_MAX = 36, SPLIT_BUSY = 1100;
+function rubCell(x, z) {
+  const gx = Math.floor((x + GOFF) / BS), gz = Math.floor((z + GOFF) / BS);
+  return gx < 0 || gz < 0 || gx >= GRID || gz >= GRID ? -1 : gz * GRID + gx;
+}
 const _dm = new THREE.Object3D();
 function initDebris(scene) {
   const mat = ps1Mat({ mat: 13, base: [1, 1, 1], texel: 6, tintAttr: true });
@@ -497,14 +509,19 @@ function initDebris(scene) {
   scene.add(DB.mesh);
 }
 function clearDebris() {
-  DB.st.fill(0); DB.next = 0;
+  DB.st.fill(0); DB.next = 0; DB.pk.fill(-1); DB.moving = 0; DB.thud = 0; RUB.fill(0);
+  for (const bl of LAGQ) bl.lag = 0;
+  LAGQ.length = 0;
   const a = DB.mesh.instanceMatrix.array;
   for (let i = 0; i < DN; i++) { const o = i * 16; a.fill(0, o, o + 16); a[o + 15] = 1; }
   DB.mesh.instanceMatrix.needsUpdate = true; DB.dirty = true;
 }
 function debSlot() {
   for (let k = 0; k < DN; k++) { const i = (DB.next + k) % DN; if (DB.st[i] === 0) { DB.next = (i + 1) % DN; return i; } }
-  const i = DB.next; DB.next = (i + 1) % DN; return i; // everything is busy: the oldest goes
+  const i = DB.next; DB.next = (i + 1) % DN; // everything is busy: the oldest goes, and the heap it lay on with it
+  if (DB.st[i] === 3 && DB.pk[i] >= 0) RUB[DB.pk[i]] = Math.max(0, RUB[DB.pk[i]] - DB.pa[i]);
+  DB.pk[i] = -1;
+  return i;
 }
 // a piece of anything: position, throw, size, tint, how long it hangs
 function spawnPiece(x, y, z, vx, vy, vz, size, tr, tg, tb, hold) {
@@ -512,7 +529,7 @@ function spawnPiece(x, y, z, vx, vy, vz, size, tr, tg, tb, hold) {
   DB.x[i] = x; DB.y[i] = y; DB.z[i] = z; DB.vx[i] = vx; DB.vy[i] = vy; DB.vz[i] = vz;
   DB.rx[i] = vrng() * 6.28; DB.ry[i] = vrng() * 6.28; DB.rz[i] = vrng() * 6.28;
   DB.vrx[i] = vspread(6); DB.vry[i] = vspread(6); DB.vrz[i] = vspread(6);
-  DB.sz[i] = size; DB.hold[i] = hold; DB.bounce[i] = 0; DB.flat[i] = 1; DB.st[i] = hold > 0 ? 1 : 2;
+  DB.sz[i] = size; DB.hold[i] = hold; DB.bounce[i] = 0; DB.flat[i] = 1; DB.st[i] = hold > 0 ? 1 : 2; DB.pk[i] = -1;
   const t = DB.mesh.geometry.attributes.aTint.array, k = i * 4;
   t[k] = tr; t[k + 1] = tg; t[k + 2] = tb; t[k + 3] = vrng();
   DB.mesh.geometry.attributes.aTint.needsUpdate = true;
@@ -539,29 +556,89 @@ function spawnDebris(bl, c, dx, dz, sp, hold) {
     if (vrng() < 0.35) fx('chip', bl.x, bl.y, bl.z, vx * 0.8 + vspread(3), vy + 2, vz * 0.8 + vspread(3), 1.1, 0.35, 0.35, tr, tg, tb);
   } else if (vrng() < 0.15) puffDust(bl.x, bl.y, bl.z, 0.7);
 }
+
+// ---- floors that come down ----------------------------------------------------------------------------------------
+// What loses its support (settleColumns, a building that crumbles) is already gone for the game, but it is still drawn
+// standing (writeBlock) until its turn: the floor just above the break first, then the next one, and so on, quicker the
+// taller the tower. Each block of a floor waits the same, so the floor comes down whole, spills a little out of its
+// building, the higher the further, and leans as it falls; on the ground it breaks (updateDebris).
+const LAGQ = [];
+function floorLag(k) { return 0.08 + k * 0.1 / (1 + k * 0.09); }   // the k-th floor above the break: 0.17 s, 0.43 s at 5, 0.61 s at 10, under 1 s at 50
+function floorJit(b, iy) { return (((Math.imul(b.id + 1, 73856093) ^ Math.imul(iy + 1, 19349663)) >>> 0) % 1000) * 0.00004; }   // 0..0.04, the same for a whole floor
+function lagStep(dt) {
+  let j = 0;
+  for (let k = 0; k < LAGQ.length; k++) {
+    const bl = LAGQ[k];
+    if (bl.alive) { bl.lag = 0; continue; }   // a new round stood it up again
+    bl.lag -= dt;
+    if (bl.lag > 0) { LAGQ[j++] = bl; continue; }
+    bl.lag = 0; touchBlock(bl); dropBlock(bl);
+  }
+  LAGQ.length = j;
+}
+function dropBlock(bl) {
+  const b = bl.b, ox = bl.x - b.cx, oz = bl.z - b.cz, d = Math.sqrt(ox * ox + oz * oz) || 1, ux = ox / d, uz = oz / d;
+  const out = 0.4 + bl.iy * 0.07, lean = 0.5 + floorJit(b, bl.iy) * 25;   // the whole floor leans the same, away from the middle
+  let tr = bl.tr * 0.95, tg = bl.tg * 0.95, tb = bl.tb * 0.95;
+  if (bl.mat === 3) { tr = 0.42; tg = 0.58; tb = 0.76; }   // dark like the standing glass; its broken bits are pale (splitPiece)
+  const i = spawnPiece(bl.x, bl.y, bl.z, ux * out + bl.ldx * 1.4, -1.5, uz * out + bl.ldz * 1.4, 1.94, tr, tg, tb, 0);
+  DB.rx[i] = 0; DB.ry[i] = 0; DB.rz[i] = 0;   // it starts as it stood
+  DB.vrx[i] = uz * lean + vspread(0.25); DB.vry[i] = vspread(0.3); DB.vrz[i] = -ux * lean + vspread(0.25);
+  if (bl.mat === 3 && vrng() < 0.35) fx('glint', bl.x, bl.y, bl.z, vspread(5), vrand(2, 7), vspread(5), vrand(0.6, 1.0), 0.42, 0.25);
+}
+// a piece that lands hard breaks: it keeps most of itself and throws two or three smaller ones that bounce off
+function splitPiece(i, base, vy) {
+  const s = DB.sz[i], t = DB.mesh.geometry.attributes.aTint.array, k = i * 4, glass = t[k + 2] > t[k] * 1.5;
+  const tr = glass ? 0.62 : t[k] * 0.92, tg = glass ? 0.85 : t[k + 1] * 0.92, tb = glass ? 0.98 : t[k + 2] * 0.92;
+  const n = s > 2.1 ? 3 : 2, up = -vy;
+  for (let m = 0; m < n; m++) {
+    const c = spawnPiece(DB.x[i] + vspread(s * 0.3), base + s * 0.4, DB.z[i] + vspread(s * 0.3), DB.vx[i] * 0.5 + vspread(6.5), up * vrand(0.25, 0.45), DB.vz[i] * 0.5 + vspread(6.5), s * vrand(0.28, 0.42), tr, tg, tb, 0);
+    DB.bounce[c] = 1;
+  }
+  DB.sz[i] = s * 0.72; DB.vy[i] = up * 0.22; DB.vx[i] *= 0.5; DB.vz[i] *= 0.5; DB.bounce[i] = 1;
+  DB.vrx[i] = vspread(4); DB.vry[i] = vspread(3); DB.vrz[i] = vspread(4);
+  if (vrng() < 0.5) puffDust(DB.x[i], base + 0.6, DB.z[i], 0.8 + s * 0.2);
+  if (DB.thud <= 0 && s > 1.6) { DB.thud = 0.16; sfxAt('crash', Math.min(0.55, 0.2 + s * 0.12), DB.x[i], DB.z[i]); }   // a floor hits the ground
+}
+function settlePiece(i, cell, base) {
+  DB.st[i] = 3; DB.flat[i] = 0.6; DB.rx[i] = Math.round(DB.rx[i] / 1.5708) * 1.5708; DB.rz[i] = Math.round(DB.rz[i] / 1.5708) * 1.5708;
+  DB.y[i] = base + DB.sz[i] * 0.3;
+  DB.pk[i] = -1;
+  if (cell >= 0) {
+    const s = DB.sz[i], a = Math.min(RUB_MAX - RUB[cell], s * s * s * 0.11);
+    if (a > 0) { RUB[cell] += a; DB.pk[i] = cell; DB.pa[i] = a; }
+  }
+  writeDebris(i);
+}
 function updateDebris(dt) {
+  lagStep(dt);
   const GR = 30 * gravK();   // reglas.js
+  const busy = DB.moving > SPLIT_BUSY;
+  let splits = 0, moving = 0;
+  DB.thud -= dt;
   for (let i = 0; i < DN; i++) {
     const s = DB.st[i];
     if (s === 0 || s === 3) continue;
     if (s === 1) { DB.hold[i] -= dt; if (DB.hold[i] <= 0) DB.st[i] = 2; continue; }
+    moving++;
     DB.vy[i] -= GR * dt;
     DB.x[i] += DB.vx[i] * dt; DB.y[i] += DB.vy[i] * dt; DB.z[i] += DB.vz[i] * dt;
     DB.rx[i] += DB.vrx[i] * dt; DB.ry[i] += DB.vry[i] * dt; DB.rz[i] += DB.vrz[i] * dt;
-    const floor = DB.sz[i] * 0.34;
-    if (DB.y[i] < floor) {
-      DB.y[i] = floor;
-      if (DB.z[i] > 80) { DB.st[i] = 0; hideDebris(i); continue; } // fell in the sea
-      if (DB.vy[i] < -7 && DB.bounce[i] < 2) {
-        DB.vy[i] = -DB.vy[i] * 0.28; DB.vx[i] *= 0.55; DB.vz[i] *= 0.55; DB.vrx[i] *= 0.5; DB.vry[i] *= 0.5; DB.vrz[i] *= 0.5; DB.bounce[i]++;
-        if (vrng() < 0.4) puffDust(DB.x[i], 0.5, DB.z[i], 0.9);
-      } else {
-        DB.st[i] = 3; DB.flat[i] = 0.6; DB.rx[i] = Math.round(DB.rx[i] / 1.5708) * 1.5708; DB.rz[i] = Math.round(DB.rz[i] / 1.5708) * 1.5708;
-        DB.y[i] = DB.sz[i] * 0.3;
-        writeDebris(i);
-      }
-    }
+    const cell = rubCell(DB.x[i], DB.z[i]), base = cell >= 0 ? RUB[cell] : 0, floor = base + DB.sz[i] * 0.34;
+    if (DB.y[i] >= floor) continue;
+    DB.y[i] = floor;
+    if (DB.z[i] > 80) { DB.st[i] = 0; hideDebris(i); continue; } // fell in the sea
+    const vy = DB.vy[i];
+    if (vy < -6 && DB.sz[i] >= 1.15 && DB.bounce[i] === 0 && !busy && splits < SPLIT_MAX) { splitPiece(i, base, vy); splits++; }
+    else if (vy < -4.5 && DB.bounce[i] < 3) {
+      DB.vy[i] = -vy * (DB.sz[i] < 1 ? 0.42 : 0.3); DB.vx[i] *= 0.62; DB.vz[i] *= 0.62; DB.bounce[i]++;
+      DB.vrx[i] = DB.vrx[i] * 0.5 + vspread(2); DB.vrz[i] = DB.vrz[i] * 0.5 + vspread(2);
+      if (vrng() < 0.3) puffDust(DB.x[i], base + 0.5, DB.z[i], 0.7);
+    } else if (base > RUB_SLIDE && DB.bounce[i] < 6) {   // the heap is high here: it rolls off
+      DB.vx[i] = vspread(3.5); DB.vz[i] = vspread(3.5); DB.vy[i] = 2.2; DB.bounce[i]++;
+    } else settlePiece(i, cell, base);
   }
+  DB.moving = moving;
   DB.dirty = true;
 }
 function hideDebris(i) { const a = DB.mesh.instanceMatrix.array, o = i * 16; a.fill(0, o, o + 16); a[o + 15] = 1; }
