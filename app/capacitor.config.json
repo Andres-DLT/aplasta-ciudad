@@ -1,0 +1,10 @@
+{
+  "appId": "com.andresdlt.aplastaciudad",
+  "appName": "Aplasta Ciudad",
+  "webDir": "www",
+  "backgroundColor": "#12060f",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "plugins": {
+    "SystemBars": { "hidden": true, "initialViewportFitValueHint": "cover" }
+  }
+}
