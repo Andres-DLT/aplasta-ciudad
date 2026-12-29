@@ -153,7 +153,9 @@ function makePeer() {
   };
   const hook = dc => {
     dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === NET.peerId) { NET.dirT = netNow(); if (!seenBefore(o)) netRecv(o, 'p2p'); } } catch (er) { /* not ours */ } };
-    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.openT = NET.dirT = netNow(); NET.link = 'p2p'; NET.tries = 0; if (NET.state === 'linking') linkReady(); } };
+    // the first channel of a link counts at once; one that J1 offers again later, when ours went quiet (netPump), only once
+    // something comes on it (linkNow): opening says nothing, and a channel that opens and carries nothing must not take the round
+    dc.onopen = () => { if (dcOpen(NET.dcR) && NET.state === 'linking') { NET.openT = NET.dirT = netNow(); NET.link = 'p2p'; NET.tries = 0; linkReady(); } };
     dc.onclose = () => { if (NET.pc === pc && !dcOpen(NET.dcR)) NET.link = NET.peerId ? 'relay' : ''; };
   };
   pc.ondatachannel = e => { if (e.channel.label === 'r') NET.dcR = e.channel; else NET.dcU = e.channel; hook(e.channel); };
@@ -267,7 +269,7 @@ function netPump() {
   }
   if (NET.peerId) {
     if (NET.state === 'linking' && t - NET.linkT > (NET_P2P ? 8 : 0.5)) { NET.link = dcOpen(NET.dcR) ? 'p2p' : 'relay'; linkReady(); }
-    if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; tuneDelay(); } }
+    if (NET.state === 'ready') { const l = linkNow(); if (l !== NET.link) { NET.link = l; tuneDelay(); } if (l === 'p2p') NET.tries = 0; }   // only a channel that carries ends J1's offers again
     if (t - NET.pingT > (NET.lock && NET.link !== 'p2p' ? 2.5 : 1)) { NET.pingT = t; netSend({ t: 'ping', ts: t, r: NET.lock && NET.L ? NET.L.g : 0, p: scene === 'pause' ? 1 : 0 }, 'ctl'); }
     if (NET.state === 'ready' && !NET.lock && t - NET.lobbyT > 3) sendLobby();
     if (NET.lock && NET.L.start && NET.L.have < NET.L.D0 && t - NET.L.startT > 1) { NET.L.startT = t; netSend(Object.assign({}, NET.L.start), 'ctl'); }
