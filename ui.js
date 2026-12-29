@@ -189,6 +189,7 @@ function duiScreen() {
     if (UI.scr === 'postales' && typeof postHtml === 'function') return 'post';   // postales.js
     if (UI.scr === 'install' && typeof instHtml === 'function') return 'inst';   // instalar.js
     if (UI.scr === 'mods') return 'mods';   // mods.js
+    if (UI.scr === 'evo' && typeof evoHtml === 'function') return 'evo';   // evolucion.js
     return null;
   }
   if (scene === 'pause' && !NET.lock) return 'pause';
@@ -219,6 +220,7 @@ function homeHtml(sheet) {
   h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
   h += '<div class="side">';
   h += '<div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + nivText(monKind) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + (K.parody ? ' · ' + t('Parodia', 'Parody') : '') + '</small>' + nivBar(monKind) + '</div>';   // nivel.js
+  if (!twoP() && !RETO.on && !sheet && typeof evoCanBuy === 'function' && evoCanBuy(monKind)) h += evoChip(monKind);   // evolucion.js: only when there is something to get
   h += btn('pb main play', RETO.on ? t('ACEPTAR RETO', 'TAKE IT ON') : t('JUGAR', 'PLAY'), startPlay, ' data-lr="mon" data-first="1"');
   if (RETO.on && !sheet) h += '<div class="hint inst reto"><b>' + dEsc(retoHome()) + '</b><br>' + dEsc(desc(MODE_NAME[md]) + ' · ' + shareCity()) + btn('', t('Quitar', 'Remove'), retoOff) + '</div>';   // reto.js: a friend's challenge
   else if (!DUI.hintOff && !sheet) h += '<div class="hint">' + t('Toca <b>JUGAR</b> para empezar.', 'Tap <b>PLAY</b> to start.') + btn('', t('Entendido', 'Got it'), () => { DUI.hintOff = true; try { localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); } catch (e) { /* no storage */ } }) + '</div>';
@@ -261,6 +263,7 @@ function monHtml() {
   h += '<div class="side mon"><div class="mname"><b>' + dEsc(descName(K.name)) + '</b><small>' + nivText(k) + ' · ' + t('Especial: ', 'Special: ') + dEsc(desc(K.spName)) + '</small>' + nivBar(k) + '</div>';
   const open = i >= 0 || monOpen(k);   // ganar.js
   h += '<div class="dim" style="font-size:16px;max-width:320px">' + dEsc(desc(K.line)) + '</div>' + bars(K);
+  if (open && typeof evoChip === 'function') h += evoChip(k);   // evolucion.js
   if (K.parody) h += '<div class="dim" style="font-size:14px;max-width:320px">' + PARODY_NOTE() + '</div>';   // mods.js
   h += '<div class="dots">' + MON_ORDER.map((x, j) => '<i class="' + (i >= 0 || monOpen(x) ? '' : 'lk ') + (j === DUI.monI ? 'on' : '') + '"></i>').join('') + '</div>';
   if (!open) h += '<div class="lockd">' + dico('lock') + ownHow(k) + '</div>' + btn('pb main', t('Ir a la campaña', 'Go to the campaign'), () => { setMode('campaign'); DUI.monI = -1; goBack(); UI.want = 'play'; }, ' data-first="1" data-lr="pick" style="font-size:22px;padding:6px 26px"') + '</div>';
@@ -451,7 +454,7 @@ function duiSync() {
 function duiRender(force) {
   DUI.acts = [];
   const s = DUI.scr;
-  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'mods' ? modsHtml() : s === 'post' ? postHtml() : s === 'inst' ? instHtml() : s === 'pause' ? pauseHtml() : endHtml();
+  const inner = s === 'home' ? homeHtml(false) : s === 'mode' ? homeHtml(true) : s === 'mon' ? monHtml() : s === 'set' ? setHtml() : s === 'mods' ? modsHtml() : s === 'evo' ? evoHtml() : s === 'post' ? postHtml() : s === 'inst' ? instHtml() : s === 'pause' ? pauseHtml() : endHtml();
   const html = '<div class="box ' + s + (duiTall() ? ' tall' : ' wide') + '">' + (s === 'home' || s === 'mode' || s === 'mon' ? (duiTall() ? '' : '<div class="paper"></div>') : '') + inner + '</div>';
   // the same screen keeps its elements (and the focus): only redraw when what it says has changed; a number that
   // counts (data-live) changes in place, so the buttons under a finger stay the same buttons

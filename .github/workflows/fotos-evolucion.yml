@@ -1,0 +1,22 @@
+# Temporal: capturas de la rama evolucion-y-records, a la rama fotos-evolucion. Se quita antes de publicar.
+name: Fotos evolución
+on:
+  push:
+    branches: [evolucion-y-records]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fotos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
+      - run: cd pruebas && node fotos-evolucion.js /tmp/fotos
+      - name: Subir las fotos a su rama
+        run: |
+          cd /tmp/fotos && git init -q -b fotos-evolucion && git config user.name "fotos" && git config user.email "fotos@users.noreply.github.com"
+          git add -A && git commit -qm "Fotos de ${GITHUB_SHA::7}" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" fotos-evolucion
