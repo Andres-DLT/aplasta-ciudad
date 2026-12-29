@@ -55,8 +55,8 @@ async function req(id, text, fn) {
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
 const HUELLA = '8:18dhjef.1n0wex7.ac2jf';   // LIN-8: la versión de la sala, la huella de sus dos partidas y la de las misiones y sorpresas
-const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];
-const CIUDADES = [1810, 1776, 1964, 1889, 1565, 2560];   // un número de cada una
+const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo', 'gdl', 'london', 'rome'];
+const CIUDADES = [1810, 1776, 1964, 1889, 1565, 2560, 1542, 1859, 753];   // un número de cada una
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
 
 async function main() {

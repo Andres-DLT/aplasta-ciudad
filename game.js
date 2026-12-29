@@ -1247,7 +1247,7 @@ function drawFigures() {
   R.arms.forEach(a => { a.sh.rotation.x = 0.1; a.el.rotation.x = -0.45; });
   fig.he.rotor.rotation.y = state.t * 20; fig.he.tilt.rotation.x = 0.05;
   SHARED.uTime.value = uiT;
-  applyTimeOfDay(0.0, 0);
+  applyTimeOfDay(0.0, 0, true);
   figCam.position.set(0, 9.5, 64); figCam.lookAt(0, 5.2, 0); figCam.updateMatrixWorld(true);
   if (renderer) renderer.render(figScene, figCam);
   hud.fillStyle = 'rgba(8,4,16,0.0)';

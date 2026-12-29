@@ -91,6 +91,7 @@ function titleItems() {
     y = soundRows(L, y);
     y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
     y = row(L, y, 'slow', 'CÁMARA LENTA', SLOW.on ? 'SÍ' : 'NO', () => setSlowOn(!SLOW.on), () => setSlowOn(!SLOW.on));
+    y = row(L, y, 'clima', 'CLIMA', CLIMA_SET.on ? 'SÍ' : 'NO', climaToggle, climaToggle);   // clima.js
     y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
     y = row(L, y, 'mods', 'MODS', MODS.on ? 'PARODIA: SÍ' : 'PARODIA: NO', () => setMods(!MODS.on), () => setMods(!MODS.on));   // mods.js
@@ -121,7 +122,7 @@ function titleItems() {
   y = row(L, y, 'mode', 'MODO', MODE_NAME[mode], () => openScr('pick', { what: 'mode' }), d => cycleMode(d));
   if (twoP()) for (const i of [0, 1]) y = row(L, y, 'p' + i, 'JUGADOR ' + (i + 1), MON[PL.kinds[i]].tag, () => openScr('pick', { what: 'p' + i }), d => cyclePlayer(i, d), { pcol: PCOL[i] });
   else y = row(L, y, 'mon', 'MONSTRUO', MK().tag, () => openScr('pick', { what: 'mon' }), d => cycleMonster(d));
-  if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'ATARDECER', toggleNight, toggleNight);
+  if (!inCamp()) y = row(L, y, 'sky', 'CIELO', nightStart ? 'NOCHE' : 'EL SUYO', toggleNight, toggleNight);
   if (!inCamp() && mode !== 'daily') y = row(L, y, 'city', 'CIUDAD', cityShort(cityNum), () => cycleCity(1), cycleCity);   // cities.js
   y = row(L, y, 'friends', 'CON AMIGOS', '', () => openScr('friends'), null, { more: true });
   if (typeof wrOn === 'function' && wrOn()) y = row(L, y, 'world', 'RÉCORDS MUNDIALES', '', () => wrOpen('list'), null, { more: true });   // records.js
