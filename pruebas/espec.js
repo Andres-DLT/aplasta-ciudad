@@ -325,7 +325,7 @@ async function main() {
       for (const m of ['daily', 'coop', 'vs']) { mode = m; reset(); if (PERK.punch !== 1 || PERK.hp !== 1 || PERK.cost !== 1) o.push(m + ': cuenta y no debe'); }
       mode = 'time'; reset(); NIV.pts.reptil = 99999; for (let i = 0; i < 9; i++) evoBuyUp('reptil', 1); if (evoRank('reptil', 1) !== 3) o.push('el especial llega a ' + evoRank('reptil', 1)); reset(); if (!(PERK.cost < 0.77 && PERK.rage > 1.17)) o.push('el especial no gasta menos: ' + PERK.cost + ' ' + PERK.rage);
       return o; });
-    const a = await p.evaluate(() => EVO_UPS.map((u, i) => evoRank('reptil', i)).join() + ' ' + evoAdn('reptil')); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); const b = await p.evaluate(() => EVO_UPS.map((u, i) => evoRank('reptil', i)).join() + ' ' + evoAdn('reptil')); if (a !== b) bad.push('al volver a abrir: ' + a + ' → ' + b);
+    const a = await p.evaluate(() => EVO_UPS.map((u, i) => evoRank('reptil', i)).join() + ' ' + evoSpent('reptil')); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); const b = await p.evaluate(() => EVO_UPS.map((u, i) => evoRank('reptil', i)).join() + ' ' + evoSpent('reptil')); if (a !== b) bad.push('al volver a abrir: ' + a + ' → ' + b);
     await p.evaluate(() => localStorage.setItem('aplasta-ciudad-evolucion', '{"sp":{"reptil":"x","golem":-3},"up":{"reptil":[9,"a",-1],"__proto__":[3,3,3],"constructor":[3,3,3]},"own":{"pulpo":["oro","sombra"]},"sk":{"reptil":"sombra","pulpo":"sombra"}}')); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game);
     const c = await p.evaluate(() => [EVO_UPS.map((u, i) => evoRank('reptil', i)).join('-'), evoSpent('reptil'), evoSpent('golem'), evoSkin('reptil'), evoSkin('pulpo'), (EVO.own.pulpo || []).join('-'), evoRank('constructor', 0)].join()); if (c !== '3-0-0,0,0,orig,sombra,sombra,0') bad.push('con datos dañados: ' + c);
     bad.push(...p.errs); await p.shut(); return none(bad);
@@ -334,10 +334,10 @@ async function main() {
     const p = await hand('mode=time&evento=no'); const bad = await p.evaluate(() => { const o = [];
       const firma = R => { const L = []; R.root.traverse(n => { if (n.isMesh && !(R.nivG || []).includes(n) && n.material.uniforms && n.material.uniforms.uBase) L.push(n.material.uniforms.uBase.value.toArray().map(x => x.toFixed(3)).join(' ')); }); return L; };
       for (const k of ['reptil', 'cangrejo', 'golem', 'pulpo', 'ala', 'escarabajo', 'gorila']) {
-        NIV.pts[k] = 6000; monKind = k; reset(); scene = 'play'; game.step(3, true); const R = monster, n0 = firma(R), m0 = R.root.children.length, prev = new Set();
+        NIV.pts[k] = 6000; monKind = k; reset(); scene = 'play'; game.step(3, true); const R = monster, n0 = firma(R), m0 = R.root.children.length, prev = new Set(), mats = () => { const L = []; R.root.traverse(n => { if (n.isMesh) L.push(n.material.uuid); }); return L.join(); }, own = mats();
         for (const s of EVO_SKINS.slice(1)) { if (!evoBuySkin(k, s.id)) { o.push(k + ' no compra ' + s.id); continue; } game.step(2, true); const n = firma(R); if (n.length !== n0.length) o.push(k + ' ' + s.id + ': cambian las piezas'); const dif = n.filter((x, i) => x !== n0[i]).length; if (dif < n.length * 0.5) o.push(k + ' ' + s.id + ': cambia poco (' + dif + ' de ' + n.length + ')'); const f = n.join('|'); if (prev.has(f)) o.push(k + ' ' + s.id + ': igual a otro'); prev.add(f); if (R.root.children.length !== m0) o.push(k + ' ' + s.id + ': más dibujos'); }
         M.hurtT = 0.25; game.step(1, true); game.step(1, true); M.hurtT = 0; game.step(2, true);
-        evoBuySkin(k, 'orig'); game.step(2, true); if (firma(R).join('|') !== n0.join('|')) o.push(k + ' no vuelve al original'); if (evoAdn(k) !== 600 - EVO_SKINS.reduce((a, s) => a + s.cost, 0)) o.push(k + ' gastó ' + evoSpent(k));
+        evoBuySkin(k, 'orig'); game.step(2, true); if (mats() !== own) o.push(k + ' no vuelve al original'); if (evoAdn(k) !== 600 - EVO_SKINS.reduce((a, s) => a + s.cost, 0)) o.push(k + ' gastó ' + evoSpent(k));
         evoBuySkin(k, 'magma'); if (evoAdn(k) !== 600 - EVO_SKINS.reduce((a, s) => a + s.cost, 0)) o.push(k + ' volvió a cobrar'); evoBuySkin(k, 'orig');
       }
       const par = Object.keys(MON).filter(k => MON[k].parody); if (!par.length) o.push('sin parodia'); for (const k of par) { NIV.pts[k] = 6000; if (evoBuySkin(k, 'sombra') || evoSkin(k) !== 'orig' || evoSpent(k)) o.push(k + ': la parodia cambia de color'); }
@@ -347,14 +347,14 @@ async function main() {
     const bad = []; for (const [w, h] of [[390, 844], [844, 390], [667, 280], [1024, 768]]) for (const L of ['es', 'en']) {
       const p = await open('render=cheap&mode=time&lang=' + L, { vp: { width: w, height: h }, touch: w < 1000, init: () => { if (localStorage.getItem('ya')) return; localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-tutorial', '1'); localStorage.setItem('aplasta-ciudad-partidas', '9'); localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); localStorage.setItem('aplasta-ciudad-monstruo', 'reptil'); localStorage.setItem('aplasta-ciudad-niveles', '{"reptil":2000}'); } }); await slow(p);
       const n = w + 'x' + h + ' ' + L + ': ', sale = () => p.evaluate(() => [...document.querySelectorAll('#dui button, #dui .row, #dui h3, #dui .adn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 2 || r.right > innerWidth + 1 || r.left < -1); }).map(e => e.textContent.trim().slice(0, 24)));
-      if (!(await p.locator('#dui .chip.evo.can').first().isVisible().catch(() => false))) bad.push(n + 'la portada no lo ofrece'); bad.push(...(await sale()).map(x => n + 'portada: ' + x));
-      await goto(p, 'mon'); await wait(300); const ch = p.locator('#dui .chip.evo'); if (!(await ch.count())) { bad.push(n + 'el monstruo no lo ofrece'); await p.shut(); continue; }
-      await ch.first().click(); await p.waitForSelector('#dui .evo', { timeout: 8000 }).catch(() => bad.push(n + 'no abre'));
-      const a = await p.evaluate(() => document.querySelector('#dui .evo .adn b').textContent); if (a !== '200') bad.push(n + 'ADN ' + a);
+      if (!(await p.locator('#dui .chip.evochip.can').first().isVisible().catch(() => false))) bad.push(n + 'la portada no lo ofrece'); bad.push(...(await sale()).map(x => n + 'portada: ' + x));
+      await goto(p, 'mon'); await wait(300); const ch = p.locator('#dui .chip.evochip'); if (!(await ch.count())) { bad.push(n + 'el monstruo no lo ofrece'); await p.shut(); continue; }
+      await ch.first().click(); await p.waitForSelector('#dui .page.evo .adn b', { timeout: 8000 }).catch(() => bad.push(n + 'no abre'));
+      const a = await p.evaluate(() => (document.querySelector('#dui .page.evo .adn b') || {}).textContent); if (a !== '200') bad.push(n + 'ADN ' + a);
       bad.push(...(await sale()).map(x => n + 'evolución: ' + x));
-      await p.locator('#dui .evo .row').first().click(); await p.waitForFunction(() => evoRank('reptil', 0) === 1, null, { timeout: 5000 }).catch(() => bad.push(n + 'no compró'));
-      await p.locator('#dui .evo .row', { hasText: L === 'es' ? 'Sombra' : 'Shadow' }).click(); await p.waitForFunction(() => evoSkin('reptil') === 'sombra', null, { timeout: 5000 }).catch(() => bad.push(n + 'no se puso la sombra'));
-      const t = await p.evaluate(() => document.querySelector('#dui .evo').innerText); if (!(L === 'es' ? /Poderes[\s\S]*Aspecto/.test(t) && /165/.test(t) : /Powers[\s\S]*Look/.test(t) && /DNA/.test(t) && !/Poderes|Aspecto/.test(t))) bad.push(n + 'dice: ' + t.slice(0, 80).replace(/\s+/g, ' '));
+      await p.locator('#dui .page.evo .row').first().click(); await p.waitForFunction(() => evoRank('reptil', 0) === 1, null, { timeout: 5000 }).catch(() => bad.push(n + 'no compró'));
+      await p.locator('#dui .page.evo .row', { hasText: L === 'es' ? 'Sombra' : 'Shadow' }).click(); await p.waitForFunction(() => evoSkin('reptil') === 'sombra', null, { timeout: 5000 }).catch(() => bad.push(n + 'no se puso la sombra'));
+      const t = await p.evaluate(() => document.querySelector('#dui .page.evo').innerText); if (!(L === 'es' ? /Poderes[\s\S]*Aspecto/.test(t) && /165/.test(t) : /Powers[\s\S]*Look/.test(t) && /DNA/.test(t) && !/Poderes|Aspecto/.test(t))) bad.push(n + 'dice: ' + t.slice(0, 80).replace(/\s+/g, ' '));
       await p.evaluate(() => goBack()); await wait(250); if (await p.evaluate(() => UI.scr) !== 'pick') bad.push(n + 'Atrás no regresa al monstruo');
       bad.push(...p.errs.map(e => n + e)); await p.shut(); } return none(bad);
   });

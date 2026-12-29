@@ -149,7 +149,7 @@ DICO.dna = '<path d="M7 3c0 6 10 6 10 12s-10 3-10 6M17 3c0 6-10 6-10 12M17 21c0-
 function evoOpen(k) { EVO.k = MON[k] ? k : monKind; openScr('evo'); }
 function evoChip(k) { // ui.js: the way in, under a monster's name
   const n = evoAdn(k), can = evoCanBuy(k);
-  return btn('chip evo' + (can ? ' can' : ''), dico('dna') + ' ' + t('Evolucionar', 'Evolve') + ' · <b>' + n + ' ADN</b>' + (can ? '<em class="dot"></em>' : ''), () => evoOpen(k));
+  return btn('chip evochip' + (can ? ' can' : ''), dico('dna') + ' ' + t('Evolucionar', 'Evolve') + ' · <b>' + n + ' ADN</b>' + (can ? '<em class="dot"></em>' : ''), () => evoOpen(k));
 }
 function evoHtml() {
   const k = MON[EVO.k] ? EVO.k : monKind, K = MON[k], n = evoAdn(k), counts = evoCounts();
@@ -177,7 +177,7 @@ function evoSwatch(k, s) { // two colours: its body and what glows, in this look
 }
 
 const EVO_CSS = `
-#dui .chip.evo { position: relative; } #dui .chip.evo b { font-weight: 400; color: var(--gold); } #dui .chip.evo .dot { position: absolute; top: -3px; right: -3px; }
+#dui .chip.evochip { position: relative; } #dui .chip.evochip b { font-weight: 400; color: var(--gold); } #dui .chip.evochip .dot { position: absolute; top: -3px; right: -3px; }
 #dui .evo .adn { display: flex; align-items: center; gap: 8px; margin: 2px 2px 4px; font-size: 18px; } #dui .evo .adn .ico { width: 30px; height: 30px; color: var(--gold); }
 #dui .evo .adn b { font: 30px/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--gold); }
 #dui .evo .row.off { opacity: 0.55; } #dui .evo .row .end { white-space: nowrap; }

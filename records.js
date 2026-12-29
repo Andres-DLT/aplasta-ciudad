@@ -116,7 +116,7 @@ function wrBoard(m, mon, force, pl, wk) { // pl, wk: one city's table and this w
   const nb = WR.boards[k] = { loading: true, at: performance.now(), data: b && b.data, err: false };
   (byPlace ? wrCall('ac_board_place', { p_mode: wrMode(m, WR_NOW), p_place: pl || '', p_week: wk ? 1 : 0, p_token: WR.me.token || null })
     : wrCall('ac_board', { p_mode: wrMode(m, WR.old ? 1 : WR_NOW), p_monster: mon || null, p_day: m === 'daily' ? today() : 0, p_token: WR.me.token || null }))
-    .then(j => { nb.loading = false; nb.at = performance.now(); if (j.ok) { nb.data = j; nb.err = false; if (WR.me.token && !j.signed) { WR.me.token = ''; wrSave(); } } else nb.err = j.err === 'mode' || j.err === 'place' ? 'soon' : 'net'; wrRender(); })
+    .then(j => { nb.loading = false; nb.at = performance.now(); if (j.ok && Array.isArray(j.top)) { nb.data = j; nb.err = false; if (WR.me.token && !j.signed) { WR.me.token = ''; wrSave(); } } else nb.err = j.err === 'mode' || j.err === 'place' ? 'soon' : 'net'; wrRender(); })   // an answer with no table counts as none
     .catch(e => { nb.loading = false; nb.at = performance.now(); nb.err = byPlace && /http 404/.test(String(e)) ? 'soon' : 'net'; wrRender(); });   // 404: the server doesn't have these tables yet
   return nb;
 }
@@ -215,8 +215,7 @@ function wrOpen(view) {
     el.addEventListener('click', e => { if (e.target === el) wrClose(); });
     down.clear(); hit.clear();
   }
-  WR.tab = wrTab(); WR.mon = ''; WR.msg = ''; WR.old = false; WR.week = false;
-  WR.place = WR_PLACE_MODES.includes(WR.tab) && (scene === 'over' || scene === 'results') && typeof themeOf === 'function' ? themeOf(cityNum) || '' : '';   // after a round: its city's table first
+  WR.tab = wrTab(); WR.mon = ''; WR.msg = ''; WR.old = false; WR.week = false; WR.place = '';
   wrView(view || 'list');
 }
 function wrClose() { WR.old = false; if (WR.el) { WR.el.remove(); WR.el = null; } down.clear(); hit.clear(); sfx('ui_back'); }
