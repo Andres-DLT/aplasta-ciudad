@@ -1,0 +1,110 @@
+# The iPhone and Android app, on GitHub's own machines: builds both, runs them in simulators with real touches
+# (pruebas/app-*.js) and keeps the Android file to install straight on a phone. It carries no keys (a debug build signs
+# itself) and never touches the published game.
+name: App
+on:
+  workflow_dispatch:
+    inputs:   # by hand, on any branch: one part alone, one check alone, and which Mac
+      solo: { description: 'salas, android, iphone, sonda (el servidor del juego), servidor (sondas y salas a la vez), o vacío para todo', default: '' }
+      req: { description: 'un requisito, como APP-9 (se repite 3 veces)', default: '' }
+      mac: { description: 'xcode-27 o macos-26', default: 'xcode-27' }
+  push:
+    branches: [app-movil]
+permissions:
+  contents: read
+concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }   # a newer change replaces the run of the one before
+env:
+  APP_PRUEBA: '1'   # copiar.js: the copy under test keeps a list of its own errors
+jobs:
+  sonda:   # by hand only: how the game's server passes messages, second by second
+    if: ${{ inputs.solo == 'sonda' || inputs.solo == 'servidor' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy: { matrix: { sonda: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: cd pruebas && npm install --no-save --no-audit --no-fund --loglevel=error ws@8.18.0 > /dev/null && JUNTOS=1 node sonda.js 230 500
+  salas:   # the rooms, through the real servers
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo salas]')) && (!inputs.solo || inputs.solo == 'salas' || inputs.solo == 'servidor') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Probar las salas
+        env: { SOLO: '${{ inputs.req }}', JUNTOS: "${{ inputs.solo == 'servidor' && '1' || '' }}", MOTORES: "${{ inputs.req && 'chromium' || 'chromium webkit' }}" }
+        run: |
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps $MOTORES > /dev/null 2>&1   # webkit: Safari's engine, the iPhone's
+          MINUTOS=6 node salas.js
+  android:
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]')) && (!inputs.solo || inputs.solo == 'android') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: 'app/android/**/*.gradle' }
+      - name: Armar la app
+        run: |
+          armar() { for i in 1 2 3; do ./gradlew assembleDebug --no-daemon -q && return 0; echo "otra vez"; sleep $((i * 60)); done; return 1; }   # the libraries' server sometimes says "too many requests"
+          cd app && npm ci --no-audit --no-fund && APP_PRUEBA= npm run sync:android
+          cd android && armar && cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/aplasta-ciudad.apk"
+          cd .. && npm run sync:android > /dev/null && cd android && armar
+      - uses: actions/upload-artifact@v5
+        with:
+          name: aplasta-ciudad-android
+          path: ${{ runner.temp }}/aplasta-ciudad.apk
+          retention-days: 30
+      - uses: actions/cache@v4
+        with: { path: ~/webview, key: webview-android-37.2 }
+      - name: Encender el simulador
+        run: bash pruebas/emulador.sh "$HOME/webview"
+      - name: Probar en Android
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error
+          npx playwright install chromium > /dev/null 2>&1
+          MINUTOS=5 node app-android.js ../app/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Si algo falló, lo que dijo el simulador
+        if: failure() || cancelled()
+        run: |
+          tail -30 "$RUNNER_TEMP/emu-android-36.log" || true; timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 2>/dev/null | grep -iE "fatal|crash|chromium|capacitor|ANR" | tail -40 || true
+  iphone:
+    if: ${{ (!contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo iphone]')) && (!inputs.solo || inputs.solo == 'iphone') }}
+    runs-on: ${{ inputs.mac || 'xcode-27' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Lo que trae esta máquina
+        run: |
+          xcodebuild -version; sw_vers
+          sudo mdutil -a -i off > /dev/null 2>&1 || true   # Spotlight, off: these machines are small
+          node pruebas/app-iphone.js encender &
+          sleep 5; xcrun simctl list runtimes | grep iOS
+      - name: Armar la app
+        run: |
+          cd app && npm ci --no-audit --no-fund && npm run sync > /dev/null
+          cd ios/App && set -o pipefail && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: .*(App/App|nativa)|BUILD|Fetching|Resolved" | tail -40
+          ls -d build/Build/Products/Debug-iphonesimulator/*.app
+      - name: Probar en iPhone
+        env:
+          SOLO: ${{ inputs.req }}
+          VECES: ${{ inputs.req && '3' || '1' }}
+        run: |
+          ( while sleep 5; do echo "$(date -u +%T) $(sysctl -n vm.swapusage | cut -c1-60) · $(ps -Aro %cpu,comm | sed -n '2,6p' | awk '{n=split($0,a,"/"); printf "%s %s · ", $1, a[n]}')"; done ) > "$RUNNER_TEMP/carga.txt" 2>&1 &
+          curl -fsSL -o "$RUNNER_TEMP/wda.zip" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@17.3.2/WebDriverAgentRunner-Build-Sim-arm64.zip' && unzip -q "$RUNNER_TEMP/wda.zip" -d "$RUNNER_TEMP/wda"
+          cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install chromium > /dev/null 2>&1
+          MINUTOS=6 TOPE=62 node app-iphone.js "$GITHUB_WORKSPACE/app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app" "$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name '*.app' | head -1)"
+      - name: Lo que hacía la máquina
+        if: always()
+        run: |
+          tail -150 "$RUNNER_TEMP/carga.txt" || true
+          ls -lt /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports 2>/dev/null | head -30
+          for f in $(ls -t /Library/Logs/DiagnosticReports/*resource* ~/Library/Logs/DiagnosticReports/*resource* 2>/dev/null | head -5); do echo "== $f"; sudo head -32 "$f"; done
