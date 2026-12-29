@@ -14,8 +14,9 @@ const BOARD = () => { window.fetch = async (u, o) => { const f = u.split('/').po
     : { ok: true, signed: true, nick: 'ANDRES', total: names.length + 30, top: names.map((n, i) => ({ r: i + 1, n, s: 260000 - i * 21000, m: ['reptil', 'golem', 'pulpo', 'gorila', 'ala', 'cangrejo'][i], me: n === 'ANDRES' })), me: { r: 3, s: 218000, m: 'pulpo' }, ends: wk ? '2027-01-04T00:00:00Z' : null } }; }; };
 async function main() {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage'] });
-  const shot = async (name, vp, q, steps, o = {}) => {
-    const ctx = await browser.newContext({ viewport: vp, isMobile: !!o.touch, hasTouch: !!o.touch, deviceScaleFactor: o.touch ? 2 : 1, serviceWorkers: 'block', locale: o.lang === 'en' ? 'en-US' : 'es-MX' });
+  const shot = (name, vp, q, steps, o = {}) => shot0(name, vp, q, steps, o).catch(e => console.log(name, 'FALLÓ: ' + String(e).split('\n')[0]));
+  const shot0 = async (name, vp, q, steps, o = {}) => {
+    const ctx = await browser.newContext({ viewport: vp, isMobile: !!o.touch, hasTouch: !!o.touch, deviceScaleFactor: 1, serviceWorkers: 'block', locale: o.lang === 'en' ? 'en-US' : 'es-MX' });
     await ctx.addInitScript(o => { if (localStorage.getItem('ya')) return; localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-tutorial', '1'); localStorage.setItem('aplasta-ciudad-partidas', '9'); localStorage.setItem('aplasta-ciudad-pista-jugar', '1');
       localStorage.setItem('aplasta-ciudad-monstruo', o.mon || 'reptil'); localStorage.setItem('aplasta-ciudad-niveles', JSON.stringify({ reptil: 2400, golem: 1500, pulpo: 3100, gorila: 900 }));
       if (o.evo) localStorage.setItem('aplasta-ciudad-evolucion', JSON.stringify(o.evo)); localStorage.setItem('aplasta-ciudad-mundial', '{"nick":"ANDRES","token":"t","pend":[]}'); }, o);
@@ -23,8 +24,9 @@ async function main() {
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto('http://localhost:' + PORT + '/index.html?' + (q || 'mode=time') + '&wrurl=' + encodeURIComponent('http://localhost:' + PORT) + '&wrkey=x' + (o.lang ? '&lang=' + o.lang : ''), { waitUntil: 'load', timeout: 120000 });
     await p.waitForFunction(() => window.game && !document.body.classList.contains('booting'), null, { timeout: 120000 }); await wait(1500);
+    await p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 4 === 0) d(); }; });   // sin tarjeta gráfica: menos cuadros
     if (steps) await steps(p); await wait(o.wait || 1200);
-    await p.screenshot({ path: path.join(OUT, name + '.png') }); console.log(name, errs.length ? 'ERRORES: ' + errs.join(' | ') : 'ok'); await ctx.close();
+    await p.screenshot({ path: path.join(OUT, name + '.png'), timeout: 120000 }).catch(e => errs.push('captura: ' + String(e).split('\n')[0])); console.log(name, errs.length ? 'ERRORES: ' + errs.join(' | ') : 'ok'); await ctx.close();
   };
   const PH = { width: 390, height: 844 }, LS = { width: 844, height: 390 }, PC = { width: 1280, height: 800 };
   const evo = { sp: { reptil: 95 }, up: { reptil: [2, 1, 0] }, own: { reptil: ['sombra', 'magma'] }, sk: { reptil: 'magma' } };
@@ -36,7 +38,7 @@ async function main() {
   await shot('6-evolucion-computadora', PC, '', p => p.evaluate(() => evoOpen('reptil')), { evo });
   await shot('7-evolution-english', PH, '', p => p.evaluate(() => evoOpen('reptil')), { touch: true, evo, lang: 'en' });
   for (const [i, k, sk] of [[8, 'golem', 'glaciar'], [9, 'pulpo', 'espectro'], [10, 'gorila', 'sombra']]) await shot(i + '-jugando-' + k + '-' + sk, LS, 'mode=time', p => p.evaluate(() => { startPlay(); }), { touch: true, mon: k, evo: { own: { [k]: [sk] }, sk: { [k]: sk } }, wait: 4500 });
-  await shot('11-aspectos-reptil', PC, '', async p => { for (const s of ['orig', 'sombra', 'arrecife', 'glaciar', 'magma', 'espectro']) { await p.evaluate(s => { NIV.pts.reptil = 9000; evoBuySkin('reptil', s); }, s); await wait(500); await p.screenshot({ path: path.join(OUT, '11-aspecto-reptil-' + s + '.png') }); } });
+  await shot('11-aspectos-reptil', PC, '', async p => { for (const s of ['orig', 'sombra', 'arrecife', 'glaciar', 'magma', 'espectro']) { await p.evaluate(s => { NIV.pts.reptil = 9000; evoBuySkin('reptil', s); }, s); await wait(500); await p.screenshot({ path: path.join(OUT, '11-aspecto-reptil-' + s + '.png'), timeout: 120000 }); } });
   await shot('12-fin-de-partida-celular-horizontal', LS, 'mode=time', p => p.evaluate(() => { startPlay(); setTimeout(() => { G.destroyed = goalTotal() * 0.55; HX.fury = { t: 0 }; M.hp = 0; state.score = 182300; }, 2500); }), { touch: true, board: true, wait: 9000 });
   await shot('13-fin-de-partida-celular-vertical', PH, 'mode=time', p => p.evaluate(() => { startPlay(); setTimeout(() => { G.destroyed = goalTotal() * 0.55; HX.fury = { t: 0 }; M.hp = 0; state.score = 182300; }, 2500); }), { touch: true, board: true, wait: 9000 });
   await shot('14-records-semana-celular', PH, '', async p => { await p.evaluate(() => wrOpen('list')); await wait(400); await p.click('#wr [data-k="w-1"]'); }, { touch: true, board: true });
