@@ -44,7 +44,7 @@ const server = http.createServer((q, r) => {
         await p.screenshot({ path: path.join(OUT, city + '-menu.jpg'), type: 'jpeg', quality: 82 });
       }
       if (V.name !== 'cel-vertical' && MON[city]) {   // its main monument, seen from in front, with the monster beside it and no HUD
-        await p.evaluate(([key, dz, dx]) => { const b = CITY.buildings.find(q => q.key === key); if (!b) return; M.x = b.cx + dx; M.z = b.cz + dz; M.px = M.x; M.pz = M.z; M.yaw = M.pyaw = dz > 0 ? Math.PI : 0; cam.yaw = M.yaw; params.set('poster', '1'); game.step(40, true); }, MON[city]);
+        await p.evaluate(([key, dz, dx]) => { const b = CITY.buildings.find(q => q.key === key); if (!b) return; M.x = b.cx + dx; M.z = b.cz + dz; M.px = M.x; M.pz = M.z; M.yaw = M.pyaw = dz > 0 ? Math.PI : 0; M.y = 0; cam.yaw = M.yaw; cam.pitch = tune.camPitch; cam.tx = M.x + Math.sin(cam.yaw) * 9; cam.ty = 9; cam.tz = M.z + Math.cos(cam.yaw) * 9; computeCamera(); cam.prev = cam.pos.slice(); cam.lprev = cam.look.slice(); params.set('poster', '1'); for (let k = 0; k < 4; k++) { M.x = b.cx + dx; M.z = b.cz + dz; M.y = 0; game.step(1, true); } }, MON[city]);
         await p.screenshot({ path: path.join(OUT, city + '-monumento-' + V.name + '.jpg'), type: 'jpeg', quality: 82 });
       }
       lines.push([city, V.name, 'bloques ' + info.blocks, 'peso ' + info.wtotal, 'meta ' + info.goal, perf.ms + ' ms', perf.tris + ' triángulos', perf.calls + ' llamadas', errs.length ? 'ERRORES: ' + errs.join(' | ') : 'sin errores'].join(' · '));
