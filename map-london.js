@@ -49,7 +49,7 @@ function loItems() {
   const F = LO, out = [];
   const add = it => { if (it) out.push(it); };
   // the Elizabeth Tower (1859): its shaft, the belfry with the four clock faces, the gilded spire
-  add(siteItem(F, 'LO_BIGBEN', 0, 0, 2, 2, 8, { mat: 2, name: 'el Big Ben', mon: true, front: { ax: 'x', s: 1 }, paint: (ix, iy) => iy >= 6 ? [1.06, 0.92, 0.66] : [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2], 1] }));
+  add(siteItem(F, 'LO_BIGBEN', 0, 0, 2, 2, 8, { mat: 2, name: 'el Big Ben', mon: true, front: { ax: 'x', s: 1 }, paint: (ix, iy) => iy >= 6 ? [1.06, 0.92, 0.66] : [LO_GOTH[0] * 1.04, LO_GOTH[1] * 1.04, LO_GOTH[2] * 1.04] }));   // smooth stone: its tracery is in the deco
   // the Palace of Westminster (1840-1870): the long river front with its corner pavilions, the courts within
   // in two parts, north and south of the Central Tower
   for (const [key, v0, v1] of [['LO_PALACE', -104, -16], ['LO_PALACE_S', -250, -132]]) add(lotItem(F, key, -30, 40, v0, v1, 3, { mat: 2, name: 'el Palacio de Westminster', mon: key === 'LO_PALACE', front: { ax: 'x', s: 1 },
@@ -61,8 +61,8 @@ function loItems() {
     paint: () => [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2], 1] }));
   add(lotItem(F, 'LO_LORDS', -66, -30, -244, -120, 2, { mat: 2, name: 'el Palacio de Westminster', front: { ax: 'x', s: -1 }, paint: () => [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2], 1] }));
   // the Central Tower over the lobby, and the Victoria Tower at the south-west corner
-  add(siteItem(F, 'LO_CENTRAL', -12, -118, 2, 2, 6, { mat: 2, name: 'la Torre Central', mon: true, front: { ax: 'x', s: -1 }, paint: () => [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2], 1] }));
-  add(siteItem(F, 'LO_VICTORIA', -45, -250, 2, 2, 9, { mat: 2, name: 'la Torre Victoria', mon: true, front: { ax: 'x', s: -1 }, paint: () => [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2], 1] }));
+  add(siteItem(F, 'LO_CENTRAL', -12, -118, 2, 2, 6, { mat: 2, name: 'la Torre Central', mon: true, front: { ax: 'x', s: -1 }, paint: () => [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2]] }));
+  add(siteItem(F, 'LO_VICTORIA', -45, -250, 2, 2, 9, { mat: 2, name: 'la Torre Victoria', mon: true, front: { ax: 'x', s: -1 }, paint: () => [LO_GOTH[0], LO_GOTH[1], LO_GOTH[2]] }));
   // Westminster Hall (1097), its great roof of oak over the oldest walls of the Palace
   add(lotItem(F, 'LO_HALL', -66, -38, -110, -36, 2, { mat: 2, name: 'el Westminster Hall', front: { ax: 'x', s: -1 }, paint: () => [0.92, 0.84, 0.68] }));
   // Westminster Abbey: the nave and its aisles, the two west towers, the transepts, the Lady Chapel at the east end
@@ -202,6 +202,11 @@ function loDeco(b, d) {
       pp('box', top(5), b.cx + ox * 1.04, y + 1.0, b.cz + oz * 1.04, ax === 'x' ? 0.05 : 0.2, 1.1, ax === 'z' ? 0.05 : 0.2, [0.08, 0.08, 0.08]);
       pp('box', top(5), b.cx + ox * 1.04 + (ax === 'z' ? 0.4 : 0), y + 1.3, b.cz + oz * 1.04 + (ax === 'x' ? 0.4 : 0), ax === 'x' ? 0.05 : 0.8, 0.14, ax === 'z' ? 0.05 : 0.8, [0.08, 0.08, 0.08]);
     }
+    // the shaft's long panels of tracery, two to a face, up to the clock
+    for (let iy = 0; iy < 5; iy++) for (const [ax, s] of [['x', 1], ['x', -1], ['z', 1], ['z', -1]]) for (const o of [-0.9, 0.9]) {
+      const ox = ax === 'x' ? s * (half + 0.06) : o, oz = ax === 'z' ? s * (half + 0.06) : o;
+      pp('box', top(iy), b.cx + ox, iy * BS + 0.3, b.cz + oz, ax === 'x' ? 0.08 : 0.5, BS - 0.6, ax === 'z' ? 0.08 : 0.5, [0.8, 0.68, 0.48]);
+    }
     // the belfry's openings, the iron spire with its gilded trim, the cross and orb at the top
     for (const s of [-1, 1]) pp('box', top(7), b.cx + s * (half + 0.1), 7 * BS + 0.4, b.cz, 0.1, 1.2, 2.2, DARK);
     pp('box', top(7), b.cx, d.top, b.cz, 3.6, 0.6, 3.6, [1.1, 0.96, 0.66]);
@@ -248,7 +253,7 @@ function loDeco(b, d) {
   }
   if (b.key === 'LO_COUNTY') { pp('roof', d.all, b.cx, d.top, b.cz, b.nx * BS - 0.6, 1.8, b.nz * BS - 0.6, [0.62, 0.36, 0.3]); return true; }
   if (b.key.startsWith('LO_')) return false;
-  if (A && A.lon && !A.glass) {
+  if (A && A.lon) {
     // the chimney stacks of London on the party walls, their pots, and now and then a slate roof
     if (d.h1 < 0.6) for (const ix of [0, b.nx - 1]) { pp('box', [d.corner(ix, 0)], d.bx(ix), d.top, d.bz(0) + 0.4, 0.6, 1.0, 1.4, [b.tint[0] * 0.9, b.tint[1] * 0.9, b.tint[2] * 0.9]); pp('box', [d.corner(ix, 0)], d.bx(ix), d.top + 1.0, d.bz(0) + 0.4, 0.25, 0.4, 1.2, [0.7, 0.45, 0.35]); }
     if (d.h2 < 0.35) pp('roof', d.all, b.cx, d.top, b.cz, b.nx * BS - 0.4, 1.4, b.nz * BS - 0.4, [0.3, 0.32, 0.36]);

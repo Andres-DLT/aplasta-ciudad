@@ -18,6 +18,10 @@ jobs:
         with: { node-version: 24 }
       - name: Preparar el navegador
         run: cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
+      - name: Diagnóstico VIV-1
+        run: |
+          cd pruebas && (node diag-viv.js tokyo > diag.txt 2>&1 || true)
+          msg=$(cut -c1-700 diag.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g'); echo "::warning title=diag::$msg"
       - name: Fotos
         run: cd pruebas && node fotos.js
       - name: Guardar en la rama fotos-ciudades

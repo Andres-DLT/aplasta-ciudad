@@ -12,24 +12,26 @@
 
 const GD = realFrame(0.13, -48, -16);
 const GD_CALZ = 677;   // the calzada Independencia, under the Plaza Tapatía
+// The great avenues (Alcalde, Juárez, the calzada, Hidalgo, Reforma) are drawn a little wider than they are, so a monster
+// and the surprises have room to come down them (sorpresas.js sorPath needs three blocks of open street)
 // the squares and the places that hold no ordinary building: u0, u1, v0, v1
 const GD_SITES = {
   cat: [-50, 50, -40, 40], guad: [-175, -50, -50, 50], armas: [-55, 50, -168, -70], palacio: [50, 158, -172, -68],
   rot: [-55, 50, 68, 160], lib: [50, 272, -50, 50], degollado: [272, 356, -52, 52], tapatia: [356, 945, -48, 48],
-  hospicio: [945, 1115, -80, 80], mercado: [700, 875, -322, -155], municipal: [-170, -66, 68, 154],
+  hospicio: [945, 1115, -80, 80], mercado: [700, 875, -322, -155], municipal: [-160, -66, 78, 154],
 };
 const GD_ST = [
-  { pts: [[-400, 60], [1130, 60]], half: 12 },                // avenida Hidalgo, north of the Cathedral
-  { pts: [[-400, -60], [1130, -60]], half: 9 },               // avenida Morelos, south of it
+  { pts: [[-400, 60], [1130, 60]], half: 18 },                // avenida Hidalgo, north of the Cathedral
+  { pts: [[-400, -60], [1130, -60]], half: 14 },              // avenida Morelos, south of it
   { pts: [[-400, -180], [690, -180]], half: 7 },              // Pedro Moreno
-  { pts: [[-400, -335], [1130, -335]], half: 15 },            // avenida Juárez, Javier Mina east of the calzada
+  { pts: [[-400, -335], [1130, -335]], half: 25 },            // avenida Juárez, Javier Mina east of the calzada
   { pts: [[-400, -450], [1130, -450]], half: 7 }, { pts: [[-400, -560], [1130, -560]], half: 7 },
   { pts: [[-400, 170], [1130, 170]], half: 7 },               // Independencia
-  { pts: [[-400, 280], [1130, 280]], half: 9 },               // Reforma
+  { pts: [[-400, 280], [1130, 280]], half: 20 },              // avenida Reforma
   { pts: [[-400, 390], [1130, 390]], half: 7 }, { pts: [[-400, 500], [1130, 500]], half: 8 },
-  { pts: [[-185, -620], [-185, 620]], half: 14 },             // avenida Alcalde and 16 de Septiembre
+  { pts: [[-185, -620], [-185, 620]], half: 25 },             // avenida Alcalde and 16 de Septiembre
   { pts: [[-290, -620], [-290, 620]], half: 7 }, { pts: [[-385, -620], [-385, 620]], half: 7 },
-  { pts: [[GD_CALZ, -620], [GD_CALZ, -52]], half: 18 }, { pts: [[GD_CALZ, 52], [GD_CALZ, 620]], half: 18 },   // the calzada Independencia, the Macrobús in the middle
+  { pts: [[GD_CALZ, -620], [GD_CALZ, -52]], half: 27 }, { pts: [[GD_CALZ, 52], [GD_CALZ, 620]], half: 27 },   // the calzada Independencia, the Macrobús in the middle
   ...[55, 195, 365, 480, 585, 800, 915, 1125].flatMap(u => [{ pts: [[u, 64], [u, 620]], half: 6 }, { pts: [[u, -64], [u, -620]], half: 6 }]),
 ];
 const GD_COL = [[1.1, 0.94, 0.82], [1.06, 0.84, 0.52], [0.92, 0.54, 0.4], [1.16, 1.12, 1.04], [1.12, 0.98, 0.62], [0.6, 0.7, 0.9], [0.72, 0.86, 0.66], [0.98, 0.7, 0.62]];
@@ -68,9 +70,9 @@ function gdItems() {
   add(lotItem(F, 'GD_MERCADO', 705, 870, -318, -160, 2, { mat: 2, name: 'el Mercado San Juan de Dios', mon: true, front: { ax: 'x', s: -1 },
     shape: (ix, iy, iz) => iy === 0 || (ix + iz) % 3 !== 0 ? 2 : 0, paint: (ix, iy) => iy ? [0.96, 0.94, 0.9] : [0.88, 0.78, 0.66, 1] }));
   // the Palacio Municipal across avenida Hidalgo, and the old houses of the Centro, their walls of cantera or painted
-  add(lotItem(F, 'GD_MUNICIPAL', -168, -70, 72, 150, 1, { mat: 2, name: 'el Palacio Municipal', front: { ax: 'z', s: -1 }, paint: () => [1.08, 0.92, 0.76, 1] }));
+  add(lotItem(F, 'GD_MUNICIPAL', -158, -70, 82, 150, 1, { mat: 2, name: 'el Palacio Municipal', front: { ax: 'z', s: -1 }, paint: () => [1.08, 0.92, 0.76, 1] }));
   let k = 0;
-  fillLots(F, add, () => 'GDL' + (k++), { u0: -400, u1: 1130, v0: -620, v1: 620, streets: GD_ST, reserved: gdReserved, maxA: 2, maxB: 3, gap: 4,
+  fillLots(F, add, () => 'GDL' + (k++), { u0: -400, u1: 1130, v0: -620, v1: 620, streets: GD_ST, reserved: gdReserved, maxA: 3, maxB: 3, gap: 4,
     zone: (u, v, h) => {
       const near = Math.hypot(u / 1.6, v) < 420;   // the Centro keeps its low houses; around it, a few floors more
       const floors = near ? (h < 0.72 ? 1 : 2) : (h < 0.4 ? 1 : h < 0.85 ? 2 : 3);
@@ -135,7 +137,7 @@ function gdStreet(H) {
     addItem('tree', q[0], q[1], r() * 6.28, 1.2, [part(false, 0, 0, 0, 0.35, h, 0.35, [0.42, 0.32, 0.26]), part(false, 0, h - 0.3, 0, 2.6, 1.3, 2.4, c), part(false, 0.3, h + 0.7, -0.2, 1.8, 0.8, 1.7, c)]);
   };
   for (let u = 376; u < 930; u += 26) for (const v of [-35, 35]) if (Math.abs(u - GD_CALZ) > 30 && r() < 0.85) jac(u, v);
-  for (let v = -600; v < 600; v += 24) for (const u of [-202, -168, GD_CALZ - 24, GD_CALZ + 24]) if (r() < 0.6) jac(u, v);
+  for (let v = -600; v < 600; v += 24) for (const u of [-206, -164, GD_CALZ - 30, GD_CALZ + 30]) if (r() < 0.6) jac(u, v);
   for (const k of ['guad', 'armas', 'rot', 'lib']) { const s = GD_SITES[k]; for (let i = 0; i < 6; i++) jac(s[0] + 8 + r() * (s[1] - s[0] - 16), s[2] + 8 + r() * (s[3] - s[2] - 16)); }
   for (let u = 70; u < 260; u += 30) for (const v of [-30, 30]) { const q = at(u, v); if (free(q[0], q[1], 1)) bench(q[0], q[1], 0); }
   // the calandrias, the horse carriages that wait by the Cathedral and the Plaza Guadalajara
@@ -174,9 +176,9 @@ function gdStreet(H) {
 }
 function gdLamps() {
   const F = GD, out = [];
-  for (let v = -600; v < 600; v += 40) for (const u of [-200, -170]) out.push([F.x(u), F.z(v)]);
+  for (let v = -600; v < 600; v += 40) for (const u of [-206, -164]) out.push([F.x(u), F.z(v)]);
   for (let u = 60; u < 940; u += 44) for (const v of [-44, 44]) out.push([F.x(u), F.z(v)]);
-  for (let u = -390; u < 1120; u += 46) out.push([F.x(u), F.z(-320)]);
+  for (let u = -390; u < 1120; u += 46) out.push([F.x(u), F.z(-312)]);
   return out.filter(p => p[0] > -99 && p[0] < 99 && p[1] > -99 && p[1] < 66);
 }
 
@@ -224,12 +226,10 @@ function gdDeco(b, d) {
     return true;
   }
   if (b.key.startsWith('GD_')) return false;
-  if (A && A.house) {   // the flat roof of a colonial house, its parapet and now and then a water tank
-    pp('box', d.all, b.cx, d.top, b.cz, b.nx * BS - 0.1, 0.35, b.nz * BS - 0.1, [b.tint[0] * 0.86, b.tint[1] * 0.86, b.tint[2] * 0.86]);
-    if (d.h2 < 0.3) pp('tank', [d.corner(0, 0)], d.bx(0), d.top + 0.35, d.bz(0), 0.9, 1.0, 0.9, C_TINACO);
-    return true;
-  }
-  return false;
+  // the flat roofs of the Centro: a parapet round each, and on a few of the taller ones a black water tank
+  pp('box', d.all, b.cx, d.top, b.cz, b.nx * BS - 0.1, 0.35, b.nz * BS - 0.1, [b.tint[0] * 0.86, b.tint[1] * 0.86, b.tint[2] * 0.86]);
+  if (!(A && A.house) && d.h2 < 0.2) pp('tank', [d.corner(0, 0)], d.bx(0), d.top + 0.35, d.bz(0), 0.8, 0.9, 0.8, C_TINACO);
+  return true;
 }
 
 cityWords('Guadalajara', 'Guadalajara'); cityWords('la Catedral de Guadalajara', 'Guadalajara Cathedral'); cityWords('el Palacio de Gobierno', 'the Government Palace');
@@ -238,7 +238,7 @@ cityWords('el Palacio Municipal', 'the City Hall'); cityWords('el kiosco de la P
 cityWords('la Rotonda de los Jaliscienses Ilustres', 'the Rotunda of Illustrious Jaliscans'); cityWords('la Inmolación de Quetzalcóatl', 'the Immolation of Quetzalcóatl');
 THEMES.gdl = {
   key: 'gdl', name: 'GUADALAJARA', short: 'GDL', label: ['Guadalajara', 'Guadalajara'], line: ['La Catedral y la Plaza Tapatía hasta el Hospicio Cabañas', 'The Cathedral and the Plaza Tapatía to the Hospicio Cabañas'],
-  goalBlocks: 3000,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
+  goalBlocks: 2800,   // the blocks that count as 100%: set so every city takes about the same time (city.js goalTotal)
   items: gdItems, paint: gdPaint, street: gdStreet, lamps: gdLamps, deco: gdDeco,
   itemK: { car: 0.38, tree: 0.62, bench: 0.48, light: 0.48, hydrant: 0.48, stop: 0.5, stat: 0.76, lamp: 0.44 },
   fuel: [[-330, -500], [-310, -500], [-330, -520], [-310, -520]].map(p => [GD.x(p[0]), GD.z(p[1])]),
@@ -246,6 +246,7 @@ THEMES.gdl = {
   cars: [[1.2, 1.2, 1.22], [0.14, 0.14, 0.16], [0.75, 0.2, 0.18], [0.3, 0.4, 0.6], [0.62, 0.64, 0.68], [0.95, 0.85, 0.3]],
   skyHide: () => true,
   bounds: [-96, 96, -94, 62],
+  start: [GD.x(560), GD.z(0)],   // the Plaza Tapatía: the Centro's streets are too narrow to come up in (game.js toOpenSpot)
   tint(b) {
     const A = ARCH[b.key];
     if (A && A.paintAll) return { c: A.paintAll };
