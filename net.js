@@ -152,8 +152,11 @@ function makePeer() {
     if (pc.connectionState === 'failed' || pc.connectionState === 'closed') { NET.link = 'relay'; }
   };
   const hook = dc => {
-    dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === NET.peerId) { NET.dirT = netNow(); if (!seenBefore(o)) netRecv(o, 'p2p'); } } catch (er) { /* not ours */ } };
-    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.openT = NET.dirT = netNow(); NET.link = 'p2p'; NET.tries = 0; if (NET.state === 'linking') linkReady(); } };
+    // a message that says over this very channel that the other side can't hear us on it: we go on by the server too
+    dc.onmessage = e => { try { const o = JSON.parse(e.data); if (o && o.f === NET.peerId) { NET.dirT = netNow(); if (o.deaf) NET.deafT = NET.dirT; if (!seenBefore(o)) netRecv(o, 'p2p'); } } catch (er) { /* not ours */ } };
+    // only the first link trusts a channel the moment it opens; one opened again in the room waits until something comes
+    // through it, so a channel that opens but carries nothing doesn't take the round off the server for a few seconds
+    dc.onopen = () => { if (dcOpen(NET.dcR)) { NET.openT = netNow(); NET.tries = 0; if (NET.state === 'linking') { NET.dirT = NET.openT; NET.link = 'p2p'; linkReady(); } } };
     dc.onclose = () => { if (NET.pc === pc && !dcOpen(NET.dcR)) NET.link = NET.peerId ? 'relay' : ''; };
   };
   pc.ondatachannel = e => { if (e.channel.label === 'r') NET.dcR = e.channel; else NET.dcU = e.channel; hook(e.channel); };
