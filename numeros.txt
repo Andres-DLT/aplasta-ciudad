@@ -1,0 +1,27 @@
+gdl · compu · bloques 7303 · peso 7303 · meta 2800 · 7 ms · 461838 triángulos · 339 llamadas · sin errores
+gdl · cel-horizontal · NO TERMINÓ: TimeoutError: page.screenshot: Timeout 30000ms exceeded.
+gdl · cel-vertical · bloques 7303 · peso 7303 · meta 2800 · 7 ms · 456888 triángulos · 339 llamadas · sin errores
+london · compu · bloques 8230 · peso 8230 · meta 3300 · 6 ms · 458224 triángulos · 322 llamadas · sin errores
+london · cel-horizontal · NO TERMINÓ: TimeoutError: page.screenshot: Timeout 30000ms exceeded.
+london · cel-vertical · bloques 8230 · peso 8230 · meta 3300 · 7 ms · 453456 triángulos · 322 llamadas · sin errores
+rome · compu · bloques 7081 · peso 7053 · meta 2650 · 7 ms · 423300 triángulos · 341 llamadas · sin errores
+rome · cel-horizontal · NO TERMINÓ: TimeoutError: page.screenshot: Timeout 30000ms exceeded.
+rome · cel-vertical · bloques 7081 · peso 7053 · meta 2650 · 7 ms · 418290 triángulos · 341 llamadas · sin errores
+cdmx · compu · bloques 5245 · peso 5245 · meta 2450 · 8 ms · 353466 triángulos · 386 llamadas · sin errores
+cdmx · cel-horizontal · bloques 5245 · peso 5245 · meta 2450 · 7 ms · 350566 triángulos · 390 llamadas · sin errores
+cdmx · cel-vertical · bloques 5245 · peso 5245 · meta 2450 · 7 ms · 348634 triángulos · 386 llamadas · sin errores
+nyc · compu · bloques 11501 · peso 11501 · meta 4100 · 7 ms · 495708 triángulos · 416 llamadas · sin errores
+nyc · cel-horizontal · bloques 11501 · peso 11501 · meta 4100 · 10 ms · 495693 triángulos · 423 llamadas · sin errores
+nyc · cel-vertical · bloques 11501 · peso 11501 · meta 4100 · 8 ms · 490689 triángulos · 416 llamadas · sin errores
+tokyo · compu · bloques 11776 · peso 11776 · meta 4300 · 8 ms · 485975 triángulos · 344 llamadas · sin errores
+tokyo · cel-horizontal · bloques 11776 · peso 11776 · meta 4300 · 11 ms · 484824 triángulos · 347 llamadas · sin errores
+tokyo · cel-vertical · bloques 11776 · peso 11776 · meta 4300 · 10 ms · 481056 triángulos · 344 llamadas · sin errores
+paris · compu · bloques 5503 · peso 5503 · meta 1950 · 7 ms · 431476 triángulos · 303 llamadas · sin errores
+paris · cel-horizontal · NO TERMINÓ: TimeoutError: page.screenshot: Timeout 30000ms exceeded.
+paris · cel-vertical · bloques 5503 · peso 5503 · meta 1950 · 8 ms · 426528 triángulos · 303 llamadas · sin errores
+rio · compu · bloques 9867 · peso 6764 · meta 3700 · 8 ms · 410055 triángulos · 275 llamadas · sin errores
+rio · cel-horizontal · bloques 9867 · peso 6764 · meta 3700 · 10 ms · 407624 triángulos · 280 llamadas · sin errores
+rio · cel-vertical · bloques 9867 · peso 6764 · meta 3700 · 7 ms · 405648 triángulos · 275 llamadas · sin errores
+cairo · compu · bloques 3482 · peso 2488 · meta 1900 · 8 ms · 300862 triángulos · 266 llamadas · sin errores
+cairo · cel-horizontal · NO TERMINÓ: TimeoutError: page.screenshot: Timeout 30000ms exceeded.
+cairo · cel-vertical · bloques 3482 · peso 2488 · meta 1900 · 6 ms · 296218 triángulos · 266 llamadas · sin errores
