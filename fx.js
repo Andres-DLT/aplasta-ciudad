@@ -343,7 +343,7 @@ function uploadLights(given) {
       const c = arr[i], fl = 0.8 + 0.2 * Math.sin(t * 13 + c.k * 0.7) + 0.1 * Math.sin(t * 29 + c.k), x = c.x / c.n, z = c.z / c.n;
       const a = Math.min(0.9, 0.25 + 0.05 * c.n) * night * fl * tune.fireLight;
       fxNow('spot', x, 0.17, z, Math.min(14, 4 + 1.6 * Math.sqrt(c.n)), 1.0, 0.5, 0.16, 1, a, 0);                        // the bright pool at its foot
-      fxNow('spot', x, 0.15, z, Math.min(30, 10 + 3.2 * Math.sqrt(c.n)), 1.0, 0.42, 0.12, 1, a * 0.45, 0);               // and a wide warm wash on the street round it
+      fxNow('spot', x, 0.15, z, Math.min(32, 11 + 3.4 * Math.sqrt(c.n)), 1.0, 0.42, 0.12, 1, a * 0.6, 0);               // and a wide warm wash on the street round it
       if (i < 8) fxNow('glow', x, c.y / c.n + 5, z, Math.min(16, 5 + 1.4 * Math.sqrt(c.n)), 1.0, 0.45, 0.14, 1, a * 0.35, 0);   // the smoke above lit from below
     }
   }
