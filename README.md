@@ -1,6 +1,6 @@
 # Aplasta Ciudad
 
-**[Jugar en el navegador](https://andres-dlt.github.io/aplasta-ciudad/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=aplasta-ciudad)
+**[Jugar en el navegador](https://andres-dlt.github.io/aplasta-ciudad/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=aplasta-ciudad) · [English guide](README.en.md)
 
 Elige un monstruo y golpea la base de un edificio. Fíjate en qué pisos caen al perder apoyo. La ciudad se construye por piezas para que el daño dependa de dónde atacas y puedas planear el siguiente golpe.
 
