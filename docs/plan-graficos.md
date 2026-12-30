@@ -32,15 +32,15 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [ ] (Aparte) Puerto de shaders a TSL
 
 ## 3. Postproceso de cine (en `POST_FRAG`, solo estilos con pasada final)
-- [ ] Brillo (bloom) solo en lo que arde: fuego, explosiones, rayo; cálido y suave para la acuarela
-- [ ] Sombras suaves en esquinas (oclusión ambiental barata con la profundidad)
-- [ ] Desenfoque de fondo en el modo foto (enfoque en el monstruo; ajustable)
-- [ ] Color propio de cada ciudad (tono, saturación, luz y sombra) en `clima.js`
+- [x] Brillo (bloom) solo en lo que arde: fuego, explosiones, rayo; cálido y suave para la acuarela
+- [x] Sombras suaves en esquinas (oclusión ambiental barata con la profundidad)
+- [x] Desenfoque de fondo en el modo foto (enfoque en el monstruo; ajustable)
+- [x] Color propio de cada ciudad (tono, saturación, luz y sombra): `GRADE` en `style.js`
 
 ## 4. Destrucción con física real ligera (`fisica.js`, solo visual)
-- [ ] Pedazos con cuerpo: caen, chocan entre sí, se apilan y ruedan (cajas como esferas con fricción)
-- [ ] Chocan con el suelo, los edificios en pie y los coches (abollan y se aplastan)
-- [ ] Presupuesto por nivel de calidad; nada toca la simulación (en línea sigue igual)
+- [x] Pedazos con cuerpo: caen, chocan entre sí, se apilan y ruedan (cajas como esferas con fricción)
+- [x] Chocan con el suelo, los edificios en pie y los coches (abollan y se aplastan)
+- [x] Presupuesto por nivel de calidad; nada toca la simulación (en línea sigue igual)
 
 ## 5. Texturas y cielos por ciudad
 - [ ] Cielos pintados por ciudad: nubes, bruma y color propios (procedural, en el shader del cielo)
@@ -53,6 +53,8 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [ ] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar
 
 ## Notas
+- La física cambia el orden del azar visual de los escombros, que entra en la huella del modo en línea: `NET_V` sube
+  (11 en esta rama) y `HUELLA` cambia. Al integrar con `main`, `NET_V` = el de `main` + 1 y `HUELLA` según LIN-8.
 - La rama lleva aplicados los dos commits de `fuego-y-sombras` (aún sin publicar) para construir encima; si el fuego
   llega a `main`, al integrar se quedan los de `main` y este trabajo encima.
 - El fuego con luz y sombras (rama `fuego-y-sombras`) trae Ajustes › Gráficos altos/ligeros (`GFX` en style.js).
