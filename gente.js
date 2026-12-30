@@ -233,7 +233,8 @@ function geFlock(F, T, dt) {
 const GE_SAY = [['¡CORRAN!', 'RUN!'], ['¡AHÍ VIENE!', "IT'S COMING!"], ['¡AUXILIO!', 'HELP!'], ['¡MI COCHE!', 'MY CAR!'], ['¡ES ENORME!', "IT'S HUGE!"], ['¡MAMÁ!', 'MOMMY!'], ['¡NO PUEDE SER!', 'NO WAY!'], ['¡POR AQUÍ!', 'THIS WAY!'],
   ['¡VIENE ENOJADO!', "IT'S ANGRY!"], ['¡ESTÁS GRABANDO!', 'ARE YOU FILMING?'], ['¡NO TENGO SEGURO!', "I'M NOT INSURED!"], ['¡HOY NO TRABAJO!', 'NO WORK TODAY!']];
 const GE_SAY_CITY = { cdmx: [['¡AGUAS!', 'WATCH OUT!'], ['¡NO MANCHES!', 'NO WAY!'], ['¡CÓRRELE!', 'RUN FOR IT!'], ['¡MIS TACOS!', 'MY TACOS!']], nyc: [['¡TAXI! ¡TAXI!', 'TAXI! TAXI!'], ['¡MI PIZZA!', 'MY PIZZA!']],
-  tokyo: [['¡KAIJU!', 'KAIJU!'], ['¡EL TREN, RÁPIDO!', 'THE TRAIN, QUICK!']], paris: [['¡MON DIEU!', 'MON DIEU!'], ['¡MI BAGUETTE!', 'MY BAGUETTE!']], rio: [['¡A LA PLAYA!', 'TO THE BEACH!'], ['¡MEU DEUS!', 'MEU DEUS!']], cairo: [['¡YALLA, YALLA!', 'YALLA, YALLA!'], ['¡MI CAMELLO!', 'MY CAMEL!']] };
+  tokyo: [['¡KAIJU!', 'KAIJU!'], ['¡EL TREN, RÁPIDO!', 'THE TRAIN, QUICK!']], paris: [['¡MON DIEU!', 'MON DIEU!'], ['¡MI BAGUETTE!', 'MY BAGUETTE!']], rio: [['¡A LA PLAYA!', 'TO THE BEACH!'], ['¡MEU DEUS!', 'MEU DEUS!']], cairo: [['¡YALLA, YALLA!', 'YALLA, YALLA!'], ['¡MI CAMELLO!', 'MY CAMEL!']],
+  gdl: [['¡ÁNDALE, CÓRRELE!', 'COME ON, RUN!'], ['¡MI TORTA AHOGADA!', 'MY TORTA AHOGADA!']], london: [['¡MI TÉ!', 'MY TEA!'], ['¡CUIDADO CON EL HUECO!', 'MIND THE GAP!']], rome: [['¡MAMMA MIA!', 'MAMMA MIA!'], ['¡MI VESPA!', 'MY VESPA!']] };
 function geWords() { return GE_SAY.concat(GE_SAY_CITY[CITY.theme] || [], GE_SAY_CITY[CITY.theme] || []); }
 function geSay(p) {
   if (PL.n > 1 && !NET.on) return;   // a split screen has no room for it

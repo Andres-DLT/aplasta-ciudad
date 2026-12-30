@@ -1,16 +1,19 @@
 'use strict';
-// The challenge and the progression: the army's alert level, the fighter jets, the campaign's six levels,
+// The challenge and the progression: the army's alert level, the fighter jets, the campaign's nine levels,
 // the boss at the end of each one, and the powers you pick between levels. One player, or two together ('camp2').
 // Everything here runs on the fixed step and draws from rng() like the rest of the game, so a city with the
 // same inputs plays out the same way.
 
-// ---- the campaign: six real cities, each harder, each ending with a boss ---------------------------------------------
+// ---- the campaign: nine real cities, each harder, each ending with a boss ---------------------------------------------
 // goal: % of the city to bring down before the boss comes · pace, dmg: how fast the army comes and how hard it hits
 // alert: the alert level the army starts at · boss: which machine waits at the end (see BOSS_KINDS)
 const CAMP_LEVELS = [   // each level is one of the real cities (cities.js), on its own number
   { name: 'COPACABANA', city: 1565, goal: 60, pace: 0.85, dmg: 0.85, alert: 1, night: false, boss: 0 },
+  { name: 'GUADALAJARA', city: 1542, goal: 62, pace: 0.9, dmg: 0.9, alert: 1, night: false, boss: 0 },
   { name: 'LA TORRE EIFFEL', city: 1889, goal: 65, pace: 0.95, dmg: 0.95, alert: 1, night: false, boss: 1 },
+  { name: 'EL COLISEO', city: 753, goal: 67, pace: 1.0, dmg: 1.0, alert: 1, night: false, boss: 1 },
   { name: 'LAS PIRÁMIDES', city: 2560, goal: 70, pace: 1.05, dmg: 1.05, alert: 1, night: false, boss: 1 },
+  { name: 'EL BIG BEN', city: 1859, goal: 72, pace: 1.08, dmg: 1.07, alert: 2, night: false, boss: 2 },
   { name: 'TOKIO DE NOCHE', city: 1964, goal: 75, pace: 1.12, dmg: 1.1, alert: 2, night: true, boss: 2 },
   { name: 'NUEVA YORK', city: 1776, goal: 80, pace: 1.25, dmg: 1.2, alert: 2, night: false, boss: 3 },
   { name: 'LA CAPITAL', city: 1810, goal: 85, pace: 1.4, dmg: 1.3, alert: 3, night: true, boss: 4 },
@@ -45,10 +48,12 @@ const PERK0 = { hp: 1, punch: 1, stomp: 1, stompCd: 1, ray: 1, rage: 1, rageFull
 function loadCamp(key) {
   try {
     const c = JSON.parse(localStorage.getItem(key) || 'null'), ids = a => a.filter(p => PERKS.some(q => q.id === p));
-    if (c && typeof c.lvl === 'number' && Array.isArray(c.perks)) return { lvl: Math.max(0, Math.min(CAMP_LEVELS.length - 1, c.lvl | 0)), perks: ids(c.perks), offer: Array.isArray(c.offer) ? ids(c.offer).slice(0, 3) : [], total: c.total | 0, wins: c.wins | 0, best: c.best | 0 };
+    if (c && typeof c.lvl === 'number' && !c.n) { const was = CAMP_OLD6[c.lvl | 0]; c.lvl = was ? Math.max(0, CAMP_LEVELS.findIndex(L => L.city === was)) : 0; }   // a save from the six levels: the same city in the nine
+    if (c && typeof c.lvl === 'number' && Array.isArray(c.perks)) return { n: CAMP_LEVELS.length, lvl: Math.max(0, Math.min(CAMP_LEVELS.length - 1, c.lvl | 0)), perks: ids(c.perks), offer: Array.isArray(c.offer) ? ids(c.offer).slice(0, 3) : [], total: c.total | 0, wins: c.wins | 0, best: c.best | 0 };
   } catch (e) { /* no storage */ }
-  return { lvl: 0, perks: [], offer: [], total: 0, wins: 0, best: 0 };
+  return { n: CAMP_LEVELS.length, lvl: 0, perks: [], offer: [], total: 0, wins: 0, best: 0 };
 }
+const CAMP_OLD6 = [1565, 1889, 2560, 1964, 1776, 1810];   // the cities of the campaign when it had six levels
 // the campaign being played: this player's own, the one played by two (each phone keeps a copy), or a friend's challenge (reto.js)
 const CAMPS = { one: loadCamp(CAMP_KEY), two: loadCamp(CAMP2_KEY) };
 function campNow() { return mode === 'camp2' ? CAMPS.two : mode === 'campaign' && RETO.on && RETO.camp ? RETO.camp : CAMPS.one; }

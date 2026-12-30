@@ -169,6 +169,7 @@ const DICO = {
   lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M13 9h5M13 12h5M13 15h3"/><rect x="5.5" y="8" width="5" height="6" rx=".5"/>',
   slow: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
+  rain: '<path d="M7 15a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.4A3.5 3.5 0 1 1 17 15H7M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
   home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
   lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
   flame: '<path d="M12 3c.6 3.4 5.2 5.3 5.2 10.2A5.2 5.2 0 0 1 12 18.500a5.200 5.200 0 0 1-5.200-5.300c0-2.200 1.200-3.500 2.200-4.600.2 1.700.8 2.700 1.700 3.100C10.400 8.600 10.700 5.700 12 3z"/><path d="M8.500 21h7"/>',
@@ -242,9 +243,10 @@ function homeHtml(sheet) {
         h += '<div class="sub">' + t('Ciudad', 'City') + '</div><div class="twin" style="flex-wrap:wrap">';
         for (const c of REAL_CITIES) { const L = THEMES[c.key].label; h += btn('opt' + (themeOf(cityNum) === c.key ? ' on' : ''), dEsc(t(L[0], L[1])), () => pickCity(c.key), ' style="flex:1 1 40%"'); }
         h += btn('opt', t('Al azar', 'Random') + ' ↻', otherCity, ' style="flex:1 1 100%"') + '</div>';
+        if (climaOf(themeOf(cityNum))) h += '<div class="dim" style="font-size:14px;margin:-4px 0 8px">' + dEsc(climaLine(themeOf(cityNum))) + '</div>';   // clima.js: its weather and hour
       }
       h += '<div class="sub">' + t('Cielo', 'Sky') + '</div><div class="twin">' +
-        btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('Atardecer', 'Sunset'), () => { if (nightStart) toggleNight(); }) +
+        btn('opt' + (nightStart ? '' : ' on'), dico('sun') + ' ' + t('El suyo', 'Its own'), () => { if (nightStart) toggleNight(); }) +
         btn('opt' + (nightStart ? ' on' : ''), dico('moon') + ' ' + t('Noche', 'Night'), () => { if (!nightStart) toggleNight(); }) + '</div>';
     }
     h += '</div></div>';   // the list, then the sheet
@@ -284,6 +286,7 @@ function setHtml() {
   h += '<div class="sub">' + t('Juego', 'Game') + '</div>';
   h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Menos temblor', 'Less shake') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
   h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('En derrumbes grandes', 'On big collapses') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
+  h += btn('row', dico('rain') + '<div><b>' + t('Clima', 'Weather') + '</b><small>' + t('Lluvia, nieve, arena y flores', 'Rain, snow, sand and blossom') + '</small></div><span class="end">' + tog(CLIMA_SET.on) + '</span>', climaToggle);   // clima.js
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
   h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
   if (typeof isStandalone === 'function' && !isStandalone()) {

@@ -13,7 +13,7 @@
 const SECRET_CITIES = { 1810: 'cdmx' };
 // every other number is one of these, picked by a hash of the number; city 1, the made-up bay of the first
 // version, is kept for the automated tests (?manual=1) and for whoever types 1
-const PUBLIC_CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo'];   // every number but 1 is one of the real cities (map-*.js)
+const PUBLIC_CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo', 'gdl', 'london', 'rome'];   // every number but 1 is one of the real cities (map-*.js)
 function secretCity(n) { return !!SECRET_CITIES[n]; }
 // the cities of the selector in MODO, in their order: each opens on its own number (the CDMX on 1810)
 const REAL_CITIES = [{ key: 'cdmx', num: 1810 }];

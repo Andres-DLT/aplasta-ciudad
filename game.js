@@ -74,11 +74,14 @@ function roomAt(x, z, r) { // how many of the eight ways out are clear for 14 un
 }
 function toOpenSpot(m, r) {
   const B = CITY.T && CITY.T.bounds; if (!B) return;   // the first city starts in the sea, always clear
-  const x0 = clamp(m.x, B[0], B[1]), z0 = clamp(m.z, B[2], B[3]);
-  for (let R = 0; R <= 60; R += 2) for (let k = 0; k < (R ? 16 : 1); k++) {
-    const x = x0 + Math.sin(k * Math.PI / 8) * R, z = z0 - Math.cos(k * Math.PI / 8) * R;
-    if (x < B[0] || x > B[1] || z < B[2] || z > B[3] || roomAt(x, z, r) < 2) continue;
-    m.x = x; m.z = z; return;
+  const S = CITY.T.start;   // a city too built up near the usual place says where its open ground is (map-gdl.js)
+  for (const [ax, az] of [[m.x, m.z]].concat(S ? [S] : [])) {
+    const x0 = clamp(ax, B[0], B[1]), z0 = clamp(az, B[2], B[3]);
+    for (let R = 0; R <= 60; R += 2) for (let k = 0; k < (R ? 16 : 1); k++) {
+      const x = x0 + Math.sin(k * Math.PI / 8) * R, z = z0 - Math.cos(k * Math.PI / 8) * R;
+      if (x < B[0] || x > B[1] || z < B[2] || z > B[3] || roomAt(x, z, r) < 2) continue;
+      m.x = x; m.z = z; return;
+    }
   }
 }
 const ARENA = { key: '', a: null, b: null };
@@ -1247,7 +1250,7 @@ function drawFigures() {
   R.arms.forEach(a => { a.sh.rotation.x = 0.1; a.el.rotation.x = -0.45; });
   fig.he.rotor.rotation.y = state.t * 20; fig.he.tilt.rotation.x = 0.05;
   SHARED.uTime.value = uiT;
-  applyTimeOfDay(0.0, 0);
+  applyTimeOfDay(0.0, 0, true);
   figCam.position.set(0, 9.5, 64); figCam.lookAt(0, 5.2, 0); figCam.updateMatrixWorld(true);
   if (renderer) renderer.render(figScene, figCam);
   hud.fillStyle = 'rgba(8,4,16,0.0)';

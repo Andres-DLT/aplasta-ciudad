@@ -170,6 +170,74 @@ void main() {
   gl_FragColor = vec4(c * smoothstep(uThr, uThr + 0.25, l), 1.0);
 }
 `;
+// ---- the weather over the picture (clima.js): uWx is rain, snow, sand and petals, each 0 to 1 -----------------------
+// wxOver gives what lies over the picture, premultiplied: rgb already times its alpha. far: 0 near, 1 the sky
+const WX_GLSL = `
+uniform vec4 uWx;
+uniform vec3 uWxTint;
+float wxH(vec2 p) { p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
+vec4 wxPut(vec4 o, vec3 col, float a) { a = clamp(a, 0.0, 1.0); return vec4(col * a, a) + o * (1.0 - a); }
+vec4 wxOver(vec2 uv, vec2 texel, float t, float far) {
+  vec2 P = uv / texel * (720.0 * texel.y);   // the same weather at any picture size, in pixels of a 720-high picture
+  vec4 o = vec4(0.0);
+  if (uWx.z > 0.0) {
+    // sand: a warm haze, thicker in the distance, and streaks blown across from the desert
+    o = wxPut(o, uWxTint, uWx.z * (0.16 + 0.5 * far) * (0.9 + 0.1 * sin(P.y * 0.01 + t * 0.7)));
+    for (int k = 0; k < 2; k++) {
+      float fk = float(k), row = floor(P.y / (3.0 + fk * 2.0)), r = wxH(vec2(row, 3.0 + fk));
+      float x = fract(P.x / (260.0 + r * 220.0) + t * (1.4 + r * 1.2 + fk) + r * 7.0);
+      float s = smoothstep(0.0, 0.04, x) * (1.0 - smoothstep(0.04, 0.32, x)) * step(0.8, r);
+      o = wxPut(o, uWxTint * 1.1, s * 0.35 * uWx.z);
+    }
+  }
+  if (uWx.x > 0.0) {
+    // rain: two sheets of slanted streaks, the near one longer and faster
+    for (int k = 0; k < 2; k++) {
+      float fk = float(k);
+      vec2 p = P / (1.0 + fk * 0.8);
+      p.x += p.y * 0.16;
+      float col = floor(p.x / 4.0), r = wxH(vec2(col, 7.0 + fk));
+      float fy = fract(p.y / (140.0 - fk * 40.0) + t * (2.6 + fk * 1.1 + r) + r * 10.0);
+      float s = smoothstep(0.0, 0.02, fy) * (1.0 - smoothstep(0.02, 0.22, fy));
+      s *= step(1.0 - 0.5 * uWx.x, r) * (1.0 - smoothstep(0.0, 1.0, abs(fract(p.x / 4.0) - 0.5) * 4.0));
+      o = wxPut(o, vec3(0.78, 0.84, 0.94), s * (0.5 - fk * 0.18));
+    }
+    o = wxPut(o, vec3(0.62, 0.66, 0.72), uWx.x * 0.12 * far);   // and the grey of the rain in the distance
+  }
+  if (uWx.y > 0.0) {
+    // snow: three layers of flakes drifting down, the near ones bigger
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k), sc = 22.0 + fk * 16.0;
+      vec2 q = P / sc; q.y += t * (0.5 + fk * 0.28); q.x += sin(t * 0.6 + q.y * 0.5 + fk * 2.0) * 0.3;
+      vec2 c = floor(q), f = fract(q) - 0.5, d0 = vec2(wxH(c + 3.1 + fk), wxH(c + 7.7 - fk)) - 0.5;
+      float on = step(1.0 - 0.6 * uWx.y, wxH(c + fk * 17.0)), d = length(f - d0 * 0.6), sz = 0.07 + fk * 0.025;
+      o = wxPut(o, vec3(1.0, 1.0, 1.02), on * (1.0 - smoothstep(sz * 0.5, sz, d)) * (0.75 + 0.1 * fk));
+    }
+  }
+  if (uWx.w > 0.0) {
+    // petals: the jacarandas' violet flowers, turning as they float down on the breeze
+    for (int k = 0; k < 2; k++) {
+      float fk = float(k), sc = 46.0 + fk * 34.0;
+      vec2 q = P / sc; q.y += t * (0.16 + fk * 0.1); q.x -= t * (0.12 + fk * 0.06);
+      vec2 c = floor(q), f = fract(q) - 0.5, d0 = vec2(wxH(c + 1.3), wxH(c + 5.9)) - 0.5;
+      float r = wxH(c + 11.0 + fk), a = t * (1.2 + r * 2.0) + r * 6.28;
+      vec2 e = f - d0 * 0.5; e = vec2(e.x * cos(a) - e.y * sin(a), e.x * sin(a) + e.y * cos(a));
+      float d = length(e * vec2(1.0, 2.1 + 1.2 * sin(a * 0.7))), sz = 0.07 + fk * 0.03;
+      vec3 pc = mix(vec3(0.56, 0.4, 0.84), vec3(0.74, 0.58, 0.94), r);
+      o = wxPut(o, pc, step(1.0 - 0.45 * uWx.w, r) * (1.0 - smoothstep(sz * 0.55, sz, d)) * 0.92);
+    }
+  }
+  return o;
+}
+`;
+// the PS1 style has no last pass: its weather goes over the picture as a quad of its own (clima.js climaOverlay)
+const WX_OVERLAY_FRAG = `
+uniform float uTime;
+uniform vec2 uTexel;
+varying vec2 vUv;
+` + WX_GLSL + `
+void main() { vec4 o = wxOver(vUv, uTexel, uTime, 0.35 + 0.55 * smoothstep(0.3, 0.9, vUv.y)); gl_FragColor = vec4(o.rgb / max(o.a, 0.0001), o.a); }
+`;
 const POST_FRAG = `
 uniform sampler2D uTex;
 uniform sampler2D uDepth;
@@ -203,6 +271,7 @@ uniform float uMottle;
 uniform float uPencil;
 uniform float uPosterMix;
 varying vec2 vUv;
+` + WX_GLSL + `
 float lin(float d) { return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) {
@@ -291,6 +360,7 @@ void main() {
       c += vec3(0.60, 0.68, 0.82) * s * (0.22 - fk * 0.08) * uRain;
     }
   }
+  if (uWx.x + uWx.y + uWx.z + uWx.w > 0.0) { vec4 wo = wxOver(vUv, uTexel, uTime, smoothstep(14.0, 150.0, lin(texture2D(uDepth, vUv).r))); c = c * (1.0 - wo.a) + wo.rgb; }   // clima.js
   if (uPoster > 0.0) c = mix(c, floor(c * uPoster + 0.5) / uPoster, uPosterMix);
   if (uPaper > 0.0) {    // paper: a warm tint and a soft grain in the light parts
     float pg = vn(vUv / uTexel * 0.35) * 0.6 + vn(vUv / uTexel * 0.06) * 0.4;
@@ -342,6 +412,7 @@ function postSetup(w, h) {
         uOutlineA: { value: P.outlineA === undefined ? 0.9 : P.outlineA }, uTilt: { value: P.tilt || 0 }, uWobble: { value: P.wobble || 0 },
         uBleed: { value: P.bleed || 0 }, uPaper: { value: P.paper || 0 }, uPoster: { value: P.poster || 0 }, uFilm: { value: P.film || 0 },
         uPool: { value: P.pool || 0 }, uMottle: { value: P.mottle || 0 }, uPencil: { value: P.pencil || 0 }, uPosterMix: { value: P.posterMix === undefined ? 1 : P.posterMix },
+        uWx: { value: new THREE.Vector4() }, uWxTint: { value: new THREE.Vector3(0.86, 0.68, 0.44) },
       },
       vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false });
     POST.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.final);
@@ -420,7 +491,9 @@ function watchFrames() {
   if (q !== QUALITY) { QUALITY = q; PERF.slow = 0; VW = 0; styleResize(lastCss[0], lastCss[1]); PERF.skip = 20; }
 }
 function styleEnd(cam) {
-  if (!HIRES || !renderer) return;
+  if (!HIRES) { if (typeof climaOverlay === 'function') climaOverlay(); return; }
+  if (!renderer) return;
+  if (typeof climaWx === 'function') POST.final.uniforms.uWx.value.copy(climaWx());
   if (!MANUAL) watchFrames();
   const P = STYLE.post;
   if (cam) { POST.final.uniforms.uNear.value = cam.near; POST.final.uniforms.uFar.value = cam.far; }
