@@ -196,7 +196,8 @@ const hud = hudCanvas.getContext('2d');
 hud.imageSmoothingEnabled = false;
 let renderer = null;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  // a computer's own graphics card where it has one (calidad.js decides how much to draw with it); LIGEROS keeps to the saving one
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: CAL.mode === 'ligeros' ? 'low-power' : 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.setSize(RW, RH, false);
   renderer.setClearColor(0x000000, 1);

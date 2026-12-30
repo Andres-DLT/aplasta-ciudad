@@ -16,10 +16,10 @@ nombre del GPU, si hay WebGPU) y luego mide los cuadros por segundo: baja un niv
 uno si va sobrado un buen rato. Cada nivel fija un presupuesto: tamaño y suavidad del mapa de sombras, cada cuántos
 cuadros se redibuja, partículas, humo, pedazos con física y qué efectos de postproceso corren. La resolución sigue
 con su propio ajuste fino (`QUALITY` en `style.js`).
-- [ ] Niveles y presupuestos; estimación inicial; `?calidad=` para forzarlo
-- [ ] Medición de FPS que sube y baja el nivel (sin saltos: espera entre cambios)
-- [ ] Ajustes › Gráficos: AUTOMÁTICO (nuevo, el de inicio), ALTOS, LIGEROS (si la tarea del fuego ya trajo el ajuste)
-- [ ] `?perf=1` muestra el nivel
+- [x] Niveles y presupuestos; estimación inicial; `?calidad=` para forzarlo
+- [x] Medición de FPS que sube y baja el nivel (sin saltos: espera entre cambios)
+- [x] Ajustes › Gráficos: AUTOMÁTICO (nuevo, el de inicio), ALTOS, LIGEROS
+- [x] `?perf=1` muestra el nivel
 - [ ] Pruebas GFX-*
 
 ## 2. WebGPU con respaldo a WebGL
@@ -27,8 +27,8 @@ Todo el dibujo usa `ShaderMaterial` con GLSL (ps1.js, style.js, clima.js, evoluc
 three.js no acepta GLSL: pasar el dibujo a WebGPU es reescribir cada shader en TSL. Paso 1 (este trabajo): detectar
 WebGPU y usarlo como pista para el nivel inicial de calidad, y pedir el GPU de alto rendimiento en computadora.
 Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `three.webgpu.js` donde exista.
-- [ ] Detección de WebGPU y pista para el nivel inicial
-- [ ] `powerPreference` según el aparato
+- [x] Detección de WebGPU y pista para el nivel inicial
+- [x] `powerPreference` según el aparato
 - [ ] (Aparte) Puerto de shaders a TSL
 
 ## 3. Postproceso de cine (en `POST_FRAG`, solo estilos con pasada final)
@@ -53,5 +53,7 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [ ] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar
 
 ## Notas
+- La rama lleva aplicados los dos commits de `fuego-y-sombras` (aún sin publicar) para construir encima; si el fuego
+  llega a `main`, al integrar se quedan los de `main` y este trabajo encima.
 - El fuego con luz y sombras (rama `fuego-y-sombras`) trae Ajustes › Gráficos altos/ligeros (`GFX` en style.js).
   Si llega a `main` antes, este trabajo lo convierte en AUTOMÁTICO / ALTOS / LIGEROS.
