@@ -212,6 +212,11 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `tutorial.js` | el primer minuto guiado |
 | `postales.js` | las postales de los monumentos y sus logros |
 | `foto.js` | el modo foto: la cámara libre en la pausa, los filtros y la foto que se guarda |
+| `calidad.js` | la calidad gráfica de cada aparato: cuatro niveles que siguen los cuadros por segundo, y Ajustes › Gráficos |
+| `fisica.js` | la física ligera de los pedazos: chocan, se apilan, rebotan en las paredes y aplastan coches (solo se ve) |
+| `texturas.js` | el cielo y las fachadas propias de cada ciudad, y las imágenes opcionales de `tex/` |
+| `herramientas/texturas-ia/` | genera con IA, en tu computadora, un cielo y una fachada en acuarela para cada ciudad |
+| `CLAUDE.md`, `docs/plan-graficos.md` | la guía para trabajar el repo con Claude Code y el plan de las mejoras gráficas |
 | `vendor/three.js` | three.js 0.186.1, empaquetado en un solo script |
 | `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT), para el código QR de la tele |
 

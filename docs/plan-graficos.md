@@ -43,9 +43,9 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [x] Presupuesto por nivel de calidad; nada toca la simulación (en línea sigue igual)
 
 ## 5. Texturas y cielos por ciudad
-- [ ] Cielos pintados por ciudad: nubes, bruma y color propios (procedural, en el shader del cielo)
-- [ ] Fachadas y letreros con variaciones por ciudad (procedural)
-- [ ] `herramientas/texturas-ia/`: prompts y script para generarlas con IA en la RTX 5090; el juego las usa si están en `tex/`
+- [x] Cielos pintados por ciudad: nubes, bruma y color propios (procedural, en el shader del cielo)
+- [x] Fachadas y letreros con variaciones por ciudad (procedural)
+- [x] `herramientas/texturas-ia/`: prompts y script para generarlas con IA en la RTX 5090; el juego las usa si están en `tex/`
 
 ## 6. Cerrar
 - [ ] Pruebas completas en local y CI verde
