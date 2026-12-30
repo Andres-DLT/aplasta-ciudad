@@ -219,6 +219,7 @@ function resetCity() {
   chunkBlocks();
   if (typeof cityGround === 'function') cityGround();   // cities.js: the real map's streets on the ground
   CITY.colH.fill(0);
+  _powerClock = 0;   // the power's clock starts with the round: online, two phones count it from the same step (at night it draws numbers)
   burning.length = 0; settleList.length = 0;
   G.destroyed = 0; G.accBlocks = G.accPts = G.accFeed = G.accRage = G.accKilled = G.accGlass = G.accBuildings = 0;
   G.accX = G.accY = G.accZ = 0; G.fireClock = 0; G.shake = 0; G.freeze = 0; G.noSettle = false;

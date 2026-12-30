@@ -933,8 +933,9 @@ function makeInstanced(geo, mat, count, opts) {
 // ---- time of day: sunset at 0, night lit by fires at 1 ---------------------------------------------------
 const TOD_A = (STYLE.tod && STYLE.tod.A) || { sun: [1.0, 0.62, 0.36], amb: [0.46, 0.38, 0.52], hor: [0.88, 0.42, 0.26], mid: [0.62, 0.27, 0.40], top: [0.30, 0.17, 0.50], dir: [0.55, 0.38, 0.50], near: 80, far: 260 };
 const TOD_B = (STYLE.tod && STYLE.tod.B) || { sun: [0.30, 0.37, 0.68], amb: [0.15, 0.17, 0.33], hor: [0.20, 0.09, 0.20], mid: [0.07, 0.07, 0.20], top: [0.02, 0.03, 0.10], dir: [-0.40, 0.62, -0.30], near: 60, far: 220 };
-function applyTimeOfDay(tod, fireGlow) {
-  const t = Math.min(1, Math.max(0, tod));
+function applyTimeOfDay(tod, fireGlow, noCity) {   // noCity: a picture that is not of the city (the figures of the title)
+  const city = !noCity && typeof climaTod === 'function';
+  const t = Math.min(1, Math.max(0, city ? climaTod(tod) : tod));
   const s = t * t * (3 - 2 * t);
   const mx = (a, b) => a + (b - a) * s;
   const set3 = (v, A, B) => v.set(mx(A[0], B[0]), mx(A[1], B[1]), mx(A[2], B[2]));
@@ -950,5 +951,6 @@ function applyTimeOfDay(tod, fireGlow) {
   SHARED.uFogColor.value.copy(SKY_U.uHorizon.value);
   SHARED.uFogNear.value = mx(TOD_A.near, TOD_B.near);
   SHARED.uFogFar.value = mx(TOD_A.far, TOD_B.far);
+  if (city) climaSky(s);   // clima.js: the city's own light and fog
   SHARED.uNight.value = STYLE.night ? Math.max(0.85, s) : s;
 }
