@@ -54,7 +54,7 @@ async function req(id, text, fn) {
 }
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
-const HUELLA = '9:18dhjef.t3smzg.1prxv6y';   // LIN-8: la versión de la sala, la huella de sus dos partidas y la de las misiones y sorpresas
+const HUELLA = '10:18dhjef.t3smzg.tp4cki';   // LIN-8: la versión de la sala, la huella de sus dos partidas y la de las misiones y sorpresas
 const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo', 'gdl', 'london', 'rome'];
 const CIUDADES = [1810, 1776, 1964, 1889, 1565, 2560, 1542, 1859, 753];   // un número de cada una
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
@@ -487,6 +487,37 @@ async function main() {
     const bad = await p.evaluate(async () => { const out = []; if (VO.b.order) out.push('hay órdenes habladas'); if (MO.crowd[0].gain.value > 0.001) out.push('en el menú se oye la multitud'); if (/voThroat|voSing/.test(String(voCrowd).split('} else {')[0])) out.push('la calle en calma lleva voces');
       const viejo = audio, db = {}; for (const n of ['punchHit', 'cry_hi', 'cry_lo', 'combo', 'premio', 'mision', 'ready', 'ui_ok']) { audio = null; window.GAME_AUDIO = new OfflineAudioContext(2, 88200, 44100); SND.last = {}; SND.recent = []; startAudio(); sfx(n, 1); const d = (await audio.ac.startRendering()).getChannelData(0); let best = 0; for (let i = 0; i + 17640 < d.length; i += 4410) { let e = 0; for (let j = i; j < i + 17640; j++) e += d[j] * d[j]; best = Math.max(best, e / 17640); } db[n] = Math.round(10 * Math.log10(best + 1e-9)); } audio = viejo; window.GAME_AUDIO = null;
       for (const n of ['cry_hi', 'cry_lo']) if (db[n] > db.punchHit - 3) out.push(n + ' suena a ' + db[n] + ' dB y el golpe a ' + db.punchHit); for (const n of ['combo', 'premio', 'mision', 'ready']) if (db[n] < -33) out.push(n + ' casi no se oye: ' + db[n]); if (db.ui_ok < -42) out.push('los botones casi no se oyen: ' + db.ui_ok); if (SND.errors) out.push(SND.lastError); return out; }); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+
+  await req('VIV-6', 'El fuego salta de un edificio en llamas a los de al lado, la lluvia lo frena, y arde igual en dos corridas', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(CITIES => { const out = [], corre = (c, salto) => { CONFIG.jumpHeat.value = salto; cityNum = REAL_CITIES.find(x => x.key === c).num; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; game.step(60, false); ARMY.w.soldierNext = ARMY.w.tankNext = ARMY.w.heliNext = 1e9; JETS.next = 1e9;
+      let b = null, n = -1; for (const q of CITY.buildings) if (!q.mon && q.weight >= 1 && q.total >= 12 && Math.hypot(q.cx - M.x, q.cz - M.z) < 90) { const v = q.near.reduce((a, o) => a + Math.min(o.total, 60), 0); if (v > n) { n = v; b = q; } } if (!b) return null;
+      for (const bl of b.blocks) if (bl.iy < 3) ignite(bl, true); const ardio = new Set([b.id]); for (let f = 0; f < 1800; f++) { M.hp = maxHp(); game.step(1, false); if (f % 30 === 0) for (const bl of burning) ardio.add(bl.b.id); } return [ardio.size, G.destroyed, state.score, seed].join(); };
+      const def = CONFIG.jumpHeat.value; let mas = 0;
+      for (const c of CITIES) { const sin = corre(c, 0), con = corre(c, def), otra = corre(c, def); if (!sin) { out.push(c + ': sin edificio para prender'); continue; } if (con !== otra) out.push(c + ': arde distinto en dos corridas'); if (+con.split(',')[0] > +sin.split(',')[0]) mas++; }
+      CONFIG.jumpHeat.value = def; if (mas < 6) out.push('el fuego solo saltó en ' + mas + ' de 9 ciudades');
+      const d = k => { cityNum = REAL_CITIES.find(x => x.key === k).num; reset(); return fireDamp(); }; if (!(d('london') < d('rome') && d('cdmx') < d('rome') && d('cairo') > d('rome'))) out.push('la lluvia no lo frena o el viento no lo aviva');
+      HX.rule = 'rayos'; const tormenta = fireDamp(); HX.rule = ''; if (tormenta > 0.5) out.push('la tormenta no lo apaga'); return out; }, CITIES); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('VIV-7', 'El sol y la luna están donde los pone la hora de cada ciudad: las sombras se alargan, se apagan al anochecer y vuelven suaves con la luna', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(CITIES => { const out = [];
+      for (const c of CITIES) { cityNum = REAL_CITIES.find(x => x.key === c).num; reset(); const v = [], st = (CLIMA[c].start || 0), a = Math.max(0, (0.5 - st) / (1 - st)); for (const t of a > 0 ? [0, a / 2, a, (a + 1) / 2, 1] : [0, 0.25, 0.5, 0.75, 1]) { applyTimeOfDay(t, 0); const L = SHARED.uLightDir.value; v.push({ h: CLIMA_NOW.hour, sol: CLIMA_NOW.sunEl, luna: CLIMA_NOW.moonEl, k: SHARED.uShadowK.value, L: [L.x, L.y, L.z], ok: [L.x, L.y, L.z].every(Number.isFinite) && L.y > 0.05 }); }
+        if (v.some(x => !x.ok)) out.push(c + ': la luz apunta mal');
+        if (c !== 'tokyo') { if (!(v[0].sol > v[1].sol && v[1].sol > 0)) out.push(c + ': el sol no baja'); if (Math.abs(v[2].sol) > 2.5) out.push(c + ': no se pone a media partida (' + v[2].sol.toFixed(1) + '°)'); if (v[2].k > 0.12) out.push(c + ': sombras al anochecer'); if (v[0].k < 0.3 * (1 - CLIMA_SOL[c].over)) out.push(c + ': sin sombras de día'); }
+        if (!(v[4].luna > 10 && v[4].k > 0.05 && v[4].k <= 0.56)) out.push(c + ': la luna no da sombras suaves'); if (v.some((x, i) => i && x.h <= v[i - 1].h)) out.push(c + ': la hora no avanza');
+        const lo = CLIMA_SOL[c]; if (lo.ax === 90 && lo.az === 180 && v[0].sol > 10 && v[0].L[0] >= 0) out.push(c + ': el sol de la tarde no está al poniente'); }
+      cityNum = 1565; reset(); applyTimeOfDay(0, 0); if (CLIMA_NOW.sunEl < 80) out.push('Río a mediodía: el sol no está casi encima (' + CLIMA_NOW.sunEl.toFixed(0) + '°)');
+      cityNum = 1859; reset(); applyTimeOfDay(0, 0); const nub = SHARED.uShadowK.value; cityNum = 753; reset(); applyTimeOfDay(0, 0); if (!(nub < SHARED.uShadowK.value * 0.5)) out.push('las nubes de Londres no suavizan las sombras');
+      if (SKY_U.uSunSky.value.distanceTo(SHARED.uLightDir.value) > 0.2) out.push('el sol del cielo no está donde la luz');
+      return out; }, CITIES); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('VIV-8', 'Con gráficos ligeros no hay sombras y hay menos humo, y la partida es la misma', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(() => { const out = [], corre = alto => { GFX.hi = alto; cityNum = 753; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; game.step(30, false); let b = null, n = -1; for (const q of CITY.buildings) if (!q.mon && q.weight >= 1 && q.total >= 12 && Math.hypot(q.cx - M.x, q.cz - M.z) < 90 && q.total > n) { n = q.total; b = q; }
+      for (const bl of b.blocks) ignite(bl, true); let humo = 0; for (let f = 0; f < 600; f++) { M.hp = maxHp(); game.step(1, f % 60 === 0); if (f % 20 === 0) { const P = FXP.pools[0]; for (let i = 0; i < FXN; i++) if (P.alive[i] && P.k[i] === FXK.plume.id) humo++; } } return { h: [M.x, M.z, state.score, G.destroyed, seed, vseed].join(), humo, sombra: SHARED.uShadowOn.value }; };
+      const a = corre(true), b = corre(false); GFX.hi = true; if (a.h !== b.h) out.push('la partida cambia con los gráficos'); if (!(b.humo < a.humo * 0.7 && a.humo > 20)) out.push('humo: altos ' + a.humo + ', ligeros ' + b.humo); if (b.sombra !== 0) out.push('ligeros y con sombras'); return out; });
+    bad.push(...p.errs); await p.shut();
+    const q = await open('render=cheap&lang=es'), bad2 = []; await q.evaluate(() => openScr('set')); await wait(300); const fila = q.locator('#dui .row', { hasText: 'Gráficos' }); if (!await fila.count()) bad2.push('no está en Ajustes'); else { await fila.click(); await wait(200); if (await q.evaluate(() => GFX.hi || localStorage.getItem('aplasta-ciudad-graficos') !== 'ligeros')) bad2.push('no se guarda'); await q.reload({ waitUntil: 'load' }); await q.waitForFunction(() => window.game); if (await q.evaluate(() => GFX.hi)) bad2.push('no se recuerda'); }
+    bad2.push(...q.errs); await q.shut(); return none(bad.concat(bad2));
   });
 
   // ---- MED: lo que se cuenta
