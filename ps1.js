@@ -38,6 +38,7 @@ const SHARED = {
   uShadowK: { value: 1 },                           // how dark the shadows fall: 0 at dusk, softer under the moon and the clouds (clima.js)
   uShadowTexel: { value: 1 / 2048 },
   uSoft: { value: STYLE.shadowSoft || 0 },
+  uShadowQ: { value: 1 },                           // calidad.js: 0 one hard tap, 1 a 3 x 3 grid, 2 a turned disc of 16 (the softest edge)
   uPxK: { value: 1 },                               // picture pixels per 720p pixel, for patterns drawn on screen
   // up to eight point lights (fires, the breath, explosions), lighting each vertex: x, y, z, radius
   uPL: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 1)) },
@@ -205,15 +206,26 @@ uniform float uShadowOn;
 uniform float uShadowK;
 uniform float uShadowTexel;
 uniform float uSoft;
+uniform float uShadowQ;
 float shadowAt(vec3 wp, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
   vec4 sp = uShadowMat * vec4(wp + n * 0.12, 1.0);
   vec3 s = sp.xyz / sp.w * 0.5 + 0.5;
   if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
   float b = 0.0009;
-  if (uSoft < 0.5) return mix(1.0, step(s.z - b, texture2D(uShadowMap, s.xy).r), uShadowK);
+  if (uSoft < 0.5 || uShadowQ < 0.5) return mix(1.0, step(s.z - b, texture2D(uShadowMap, s.xy).r), uShadowK);
   float r = uSoft * uShadowTexel;
   float a = 0.0;
+  if (uShadowQ > 1.5) {
+    // a disc of 16 taps, turned a different way at each pixel: the edge is a soft gradient, never a staircase
+    float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832, ca = cos(ang), sa = sin(ang);
+    mat2 rot = mat2(ca, sa, -sa, ca);
+    for (int i = 0; i < 16; i++) {
+      float fi = float(i), d = sqrt((fi + 0.5) / 16.0) * 1.7, t = fi * 2.39996;
+      a += step(s.z - b, texture2D(uShadowMap, s.xy + rot * vec2(cos(t), sin(t)) * d * r).r);
+    }
+    return mix(1.0, a / 16.0, uShadowK);
+  }
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a += step(s.z - b, texture2D(uShadowMap, s.xy + vec2(float(i), float(j)) * r).r);
   return mix(1.0, a / 9.0, uShadowK);
 }

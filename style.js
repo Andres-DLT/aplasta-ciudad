@@ -100,13 +100,9 @@ const STYLES = {
 const STYLE = STYLES[window.FORCE_STYLE] || STYLES[new URLSearchParams(location.search).get('style')] || STYLES.paint;   // FORCE_STYLE: a page that sets its own
 const HIRES = !!STYLE.hiRes;
 
-// ---- AJUSTES › Gráficos: high draws the shadows and every plume of smoke; light leaves the shadows out and thins the
-// smoke, for a phone that runs hot or slow. Looks only: the round plays out the same either way (online too).
-const GFX = { key: 'aplasta-ciudad-graficos', hi: true };
-try { GFX.hi = localStorage.getItem(GFX.key) !== 'ligeros'; } catch (e) { /* no storage */ }
-function gfxToggle() { GFX.hi = !GFX.hi; try { localStorage.setItem(GFX.key, GFX.hi ? 'altos' : 'ligeros'); } catch (e) { /* no storage */ } if (typeof sfx === 'function') sfx('ui_change'); }
-// how much smoke to draw: less when the device already struggles (QUALITY), or with light graphics
-function gfxSmoke() { return (GFX.hi ? 1 : 0.35) * (typeof QUALITY === 'number' && QUALITY < 0.75 ? 0.6 : 1); }
+// ---- AJUSTES › Gráficos (calidad.js): AUTOMÁTICO, ALTOS or LIGEROS. GFX.hi stays for what only asks "high or not".
+const GFX = { get hi() { return cal().shadow > 0; } };
+function gfxToggle() { calCycle(); }
 
 // ---- shadows: the scene's depth seen from the sun, read back by the world shader -------------------------
 const SHADOW = { size: 2048, rt: null, cam: null, mat: null, radius: 95 };
@@ -122,12 +118,13 @@ function shadowSetup() {
 const _shHide = [];
 function renderShadows(scene, focus) {
   if (!STYLE.shadow || !renderer) return;
-  if (!GFX.hi) { SHARED.uShadowOn.value = 0; return; }   // light graphics: no shadow map at all
+  const B = cal();
+  if (!B.shadow) { SHARED.uShadowOn.value = 0; return; }   // light graphics: no shadow map at all
   shadowSetup();
-  // a device that can't keep up (the picture already shrank) redraws the sun's map every other frame: the city's
-  // shadows barely move, and the monster's lags a thirtieth of a second
+  // a lower level, or a device that can't keep up (the picture already shrank), redraws the sun's map every other
+  // frame: the city's shadows barely move, and the monster's lags a thirtieth of a second
   SHADOW.tick = (SHADOW.tick || 0) + 1;
-  if (QUALITY < 0.9 && SHADOW.tick % 2 && SHARED.uShadowOn.value) return;
+  if ((B.shadowEvery > 1 || QUALITY < 0.9) && SHADOW.tick % 2 && SHARED.uShadowOn.value) return;
   const c = SHADOW.cam, R = SHADOW.radius, L = SHARED.uLightDir.value;
   // the camera stands up the light from the middle of the view; it snaps to whole texels so the edges don't crawl
   const texel = (2 * R) / SHADOW.size;
@@ -448,7 +445,8 @@ function postSetup(w, h) {
 // screen shows (capped, so a phone stays fast), and the HUD canvas keeps its own size on top.
 let VW = 384, VH = 216, VK = 1, HK = 1;   // the 3D picture in pixels; VK: its pixels per unit; HK: the HUD's pixels per unit
 let QUALITY = 1, lastCss = [384, 216];   // QUALITY drops on its own when frames come slowly, and comes back (watchFrames)
-const MAX_PIX = 3.2e6;   // the most pixels the picture draws: a phone's whole screen at its own sharpness (an iPhone at 3x is 3 million)
+// the most pixels the picture draws, by level (calidad.js): at the top, a phone's whole screen at its own sharpness (an iPhone
+// Pro Max at 3x is 3.6 million)
 function styleResize(cssW, cssH) {
   if (!renderer || !HIRES) return;
   lastCss = [cssW, cssH];
@@ -457,9 +455,9 @@ function styleResize(cssW, cssH) {
   const hh = Math.round(cssH * dev), hw = Math.round(hh * VIEWW / RH);
   if (hudCanvas.width !== hw || hudCanvas.height !== hh) { hudCanvas.width = hw; hudCanvas.height = hh; hud.imageSmoothingEnabled = true; }
   HK = hh / RH;
-  // the picture: the screen's own pixels too, fewer only when the device can't keep up (QUALITY) or past MAX_PIX
+  // the picture: the screen's own pixels too, fewer only when the device can't keep up (QUALITY) or past the level's top (calidad.js)
   let h = cssH * dev * QUALITY, w = h * VIEWW / RH;
-  const cap = Math.min(1, Math.sqrt(MAX_PIX / (w * h)));
+  const cap = Math.min(1, Math.sqrt(cal().maxPix / (w * h)));
   h = Math.max(RH, Math.round(h * cap)); w = Math.round(h * VIEWW / RH);
   PERF.skip = 90;   // the frames right after a resize say nothing about speed
   if (w === VW && h === VH) return;
@@ -482,13 +480,14 @@ const PERF = { last: 0, avg: 16, n: 0, slow: 0, skip: 90, cap: 9, capT: 0, fails
 function watchFrames() {
   const now = performance.now(), dt = now - PERF.last;
   PERF.last = now;
+  if (calWatch(now)) { PERF.skip = 120; return; }   // calidad.js: the level moves first; the picture's size waits to see
   if (dt > 200 || document.hidden) { PERF.skip = 60; return; }   // a pause or a hidden tab says nothing about speed
   if (PERF.skip > 0) { PERF.skip--; PERF.n = 0; PERF.avg = 16; return; }   // nor a resize or a scene being built
   PERF.avg += (dt - PERF.avg) * 0.05;
   PERF.n++;
   PERF.slow = PERF.avg > 26 ? PERF.slow + 1 : 0;   // slow frames in a row: a moment's hitch is not enough
   let q = QUALITY;
-  if (PERF.n > 90 && PERF.slow > 50 && QUALITY > 0.5) {
+  if (PERF.n > 90 && PERF.slow > 50 && QUALITY > 0.5 && (calLevel() <= 1 || CAL.forced >= 0 || CAL.mode === 'ligeros' || PERF.avg > 40)) {   // the level (calidad.js) gives way first
     if (PERF.cap > 1.5 || QUALITY >= PERF.cap - 0.01) PERF.fails++;
     PERF.cap = QUALITY; PERF.capT = now;
     q = Math.max(0.5, QUALITY * (PERF.avg > 40 ? 0.7 : 0.85));
