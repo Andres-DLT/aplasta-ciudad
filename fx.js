@@ -395,10 +395,11 @@ function fxSplash(x, z, n) {
   for (let k = 0; k < 4; k++) fx('steam', x + vspread(3), 1, z + vspread(3), vspread(1), vrand(1, 3), vspread(1), 1.4, 1.5, 4.2);
 }
 // a foot coming down: dust and a ring on land, a ripple and drops in the water
-function fxStep(x, z, wet) {
-  if (wet) {
-    fx('ripple', x, -0.94, z, 0, 0, 0, 1.0, 1.2, 4.8);
-    for (let k = 0; k < 5; k++) { const a = vrng() * 6.283, sp = vrand(2, 6); fx('drop', x, -0.5, z, Math.cos(a) * sp, vrand(5, 10), Math.sin(a) * sp, 0.7, 0.35, 0.3); }
+function fxStep(x, z, wet, flood) {
+  if (wet || flood > 0.25) {   // the sea, or a flooded street (agua.js): at the water's surface
+    const y = wet ? -0.94 : flood + 0.08;
+    fx('ripple', x, y, z, 0, 0, 0, 1.0, 1.2, 4.8);
+    for (let k = 0; k < 5; k++) { const a = vrng() * 6.283, sp = vrand(2, 6); fx('drop', x, y + 0.44, z, Math.cos(a) * sp, vrand(5, 10), Math.sin(a) * sp, 0.7, 0.35, 0.3); }
     return;
   }
   fx('ring', x, 0.1, z, 0, 0, 0, 0.45, 1.0, 3.6);

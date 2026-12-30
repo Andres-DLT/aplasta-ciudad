@@ -72,7 +72,7 @@ const G = {            // numbers of the run that are not part of the state test
 };
 const burning = [];
 const settleList = [];
-const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1, steam: 1, lava: 1, drag: 1, charge: 1, shock: 1, ice: 1 };
+const PLAYER_CAUSES = { punch: 1, stomp: 1, fire: 1, boom: 1, crumble: 1, ray: 1, steam: 1, lava: 1, drag: 1, charge: 1, shock: 1, ice: 1, wave: 1 };
 
 // ---- building the city -------------------------------------------------------------------------------------
 // Every city number belongs to a city (cities.js): its own buildings and monuments on the same plots and roads.
@@ -544,6 +544,7 @@ function spawnDebris(bl, c, dx, dz, sp, hold) {
   else if (c === 'stomp') { vx = dx * sp * 0.9; vz = dz * sp * 0.9; vy = 6 + r * 8; }
   else if (c === 'boom' || c === 'shell') { vx = dx * sp * 1.3; vz = dz * sp * 1.3; vy = 9 + r * 10; }
   else if (c === 'drag') { vx = dx * sp; vz = dz * sp; vy = 5 + r * 6; }
+  else if (c === 'wave') { vx = dx * sp + vspread(1.5); vz = dz * sp + vspread(1.5); vy = 1.5 + r * 2.5; }   // agua.js: the water knocks it inward, low
   else if (c === 'steam' || c === 'lava') { vx = dx * sp * 0.6 + vspread(2); vz = dz * sp * 0.6 + vspread(2); vy = 2 + r * 4; }
   else { vx = vspread(1.5); vz = vspread(1.5); vy = r * 2; }
   let tr = bl.tr * 0.85, tg = bl.tg * 0.85, tb = bl.tb * 0.85;
@@ -619,7 +620,7 @@ function updateDebris(dt) {
   DB.thud -= dt;
   for (let i = 0; i < DN; i++) {
     const s = DB.st[i];
-    if (s === 0 || s === 3) continue;
+    if (s === 0 || s >= 3) continue;   // 4: afloat (agua.js moves it)
     if (s === 1) { DB.hold[i] -= dt; if (DB.hold[i] <= 0) DB.st[i] = 2; continue; }
     moving++;
     DB.vy[i] -= GR * dt;
