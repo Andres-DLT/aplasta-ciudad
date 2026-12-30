@@ -560,6 +560,102 @@ async function main() {
     bad.push(...p.errs); await p.shut(); return none(bad);
   });
 
+  // ---- GPU: dibujar con WebGPU (webgpu.js, webgpu-glsl.js), con WebGL de respaldo
+  // Un navegador aparte, con el WebGPU de software (SwiftShader), dibuja lo mismo que WebGL y se comparan los pixeles.
+  let gpuB = null;
+  const gpuBrowser = async () => gpuB || (gpuB = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] }));
+  const sharp = require('sharp');
+  // una imagen del juego dibujado a mano: q la página, js lo que pasa antes (determinista), gpu '1' WebGPU o '0' WebGL
+  const gpuShot = async (q, js, gpu) => {
+    const b = await gpuBrowser(), ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' }), p = await ctx.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
+    try {
+      await p.goto(URL0 + 'index.html?manual=1&lang=es&webgpu=' + gpu + '&' + q, { waitUntil: 'load', timeout: 120000 });
+      await p.waitForFunction(() => window.game && (!renderer.isWebGPU || renderer.ready || window.GPU_ERR), null, { timeout: 120000 });
+      const r = await p.evaluate(async js => {
+        if (window.GPU_ERR) return { err: window.GPU_ERR };
+        await new Promise(r => setTimeout(r, 300));   // calidad.js ya miró el GPU; el nivel queda el que pide la prueba en los dos
+        let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        CAL.top = 3; if (CAL.forced >= 0) calSet(CAL.forced);
+        if (js) (0, eval)(js); else { game.step(0, true); game.step(0, true); }
+        await new Promise(r => setTimeout(r, 50));
+        if (window.GPU_ERR) return { err: window.GPU_ERR };
+        if (renderer.present) renderer.present();
+        const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
+        return { url: c.toDataURL('image/png'), calls: renderer.info.render.calls, gpu: !!renderer.isWebGPU };
+      }, js || '');
+      return Object.assign(r, { errs });
+    } finally { await ctx.close(); }
+  };
+  // lo que cambia entre WebGL y WebGPU: la parte de los pixeles con más de 24 de diferencia en algún color
+  const gpuDiff = async (q, js) => {
+    const a = await gpuShot(q, js, '0'), b = await gpuShot(q, js, '1');
+    if (a.err || b.err || !a.url || !b.url) return { err: a.err || b.err || 'sin imagen' };
+    if (!b.gpu) return { err: 'no dibujó con WebGPU' };
+    if (a.errs.length || b.errs.length) return { err: (a.errs[0] || b.errs[0]) };
+    const ra = await sharp(Buffer.from(a.url.split(',')[1], 'base64')).raw().toBuffer({ resolveWithObject: true }), rb = await sharp(Buffer.from(b.url.split(',')[1], 'base64')).raw().toBuffer({ resolveWithObject: true });
+    if (ra.info.width !== rb.info.width || ra.info.height !== rb.info.height) return { err: 'otro tamaño' };
+    const n = ra.info.width * ra.info.height, ch = ra.info.channels; let big = 0;
+    for (let i = 0; i < n; i++) { let m = 0; for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(ra.data[i * ch + k] - rb.data[i * ch + k])); if (m > 24) big++; }
+    return { pct: 100 * big / n, calls: [a.calls, b.calls] };
+  };
+  const GPU_STYLES = ['paint', 'ps1', 'toon', 'voxel', 'lowpoly', 'cine', 'toy', 'comic', 'synth', 'film', 'pastel'];
+  await req('GPU-1', 'Los shaders de los 11 estilos se traducen a WebGPU sin errores, con o sin derivadas', async () => {
+    const b = await gpuBrowser(), ctx = await b.newContext(), p = await ctx.newPage();
+    await p.goto(URL0 + 'index.html?manual=1&webgpu=0&render=cheap', { waitUntil: 'load' }); await p.waitForFunction(() => window.game);
+    const bad = await p.evaluate(async () => {
+      const dev = await (await navigator.gpu.requestAdapter()).requestDevice(), out = [], jobs = [];
+      for (let S = 0; S <= 10; S++) {
+        for (const d of [{}, { USE_TINT_ATTR: '', USE_BURN_ATTR: '', CUTAWAY: '' }, { USE_FLOOD: '' }]) for (const inst of [false, true]) jobs.push(['mundo ' + S, VERT_STD, FRAG_STD, Object.assign({ STYLE: S }, d), inst, { uShadowMap: false }]);
+        jobs.push(['cielo ' + S, SKY_VERT, SKY_FRAG, { STYLE: S }, false, {}], ['chispas ' + S, SPR_VERT, SPR_FRAG, { STYLE: S }, false, {}], ['haz ' + S, BEAM_VERT, BEAM_FRAG, { STYLE: S }, false, {}]);
+      }
+      jobs.push(['pasada final', POST_VERT, POST_FRAG, {}, false, { uDepth: true }], ['brillo', POST_VERT, BRIGHT_FRAG, {}, false, {}], ['lo que arde', POST_VERT, HOT_FRAG, {}, false, {}], ['clima PS1', POST_VERT, WX_OVERLAY_FRAG, {}, false, {}]);
+      for (const der of [true, false]) for (const [name, v, f, defines, instancing, depth] of jobs) {
+        let t; try { t = glslToWgsl({ vertex: v, fragment: f, defines, instancing, depth, derivatives: der }); } catch (e) { out.push(name + ': ' + e.message); continue; }
+        const info = await dev.createShaderModule({ code: t.code }).getCompilationInfo(), e = info.messages.find(m => m.type === 'error');
+        if (e) out.push(name + (der ? '' : ' sin derivadas') + ': ' + e.message);
+      }
+      return out;
+    });
+    await ctx.close(); return none(bad);
+  });
+  await req('GPU-2', 'Con WebGPU cada estilo se ve como con WebGL', async () => {
+    const bad = []; for (const st of GPU_STYLES) { const r = await gpuDiff('style=' + st + '&calidad=2'); if (r.err) bad.push(st + ': ' + r.err); else if (r.pct > 2 || r.calls[0] !== r.calls[1]) bad.push(st + ': ' + r.pct.toFixed(2) + '% distinto, ' + r.calls.join(' / ') + ' dibujos'); } return none(bad);
+  });
+  await req('GPU-3', 'Con WebGPU la partida se ve como con WebGL: fuego de noche, dos jugadores, lluvia, modo foto y tsunami', async () => {
+    const FIRE = 'mode = "time"; monKind = "reptil"; reset(); scene = "play"; game.step(30, false); let b = null, n = -1; for (const q of CITY.buildings) if (!q.mon && q.total >= 12 && Math.hypot(q.cx - M.x, q.cz - M.z) < 90 && q.total > n) { n = q.total; b = q; } for (const bl of b.blocks) ignite(bl, true); game.hold("KeyJ", true); for (let f = 0; f < 120; f++) { M.hp = maxHp(); game.step(1, false); } game.step(1, true); game.step(0, true);';
+    const bad = [], casos = [
+      ['fuego de noche', 'style=paint&calidad=2&night=1', 'cityNum = 753; ' + FIRE], ['fuego de noche PS1', 'style=ps1&calidad=2&night=1', 'cityNum = 753; ' + FIRE],
+      ['lluvia en Londres', 'style=paint&calidad=3', 'cityNum = REAL_CITIES.find(c => c.key === "london").num; ' + FIRE], ['lluvia PS1', 'style=ps1&calidad=2', 'cityNum = REAL_CITIES.find(c => c.key === "london").num; ' + FIRE],
+      ['dos jugadores', 'style=paint&calidad=2', 'cityNum = 1810; mode = "coop"; reset(); scene = "play"; game.step(60, false); game.step(1, true); game.step(0, true);'],
+      ['dos jugadores PS1', 'style=ps1&calidad=2', 'cityNum = 1810; mode = "coop"; reset(); scene = "play"; game.step(60, false); game.step(1, true); game.step(0, true);'],
+      ['modo foto', 'style=paint&calidad=3', 'cityNum = 1889; mode = "time"; reset(); scene = "play"; game.step(20, false); scene = "pause"; fotoOpen(); game.step(0, true);'],
+      ['tsunami', 'style=paint&calidad=3', 'cityNum = 1565; mode = "time"; reset(); scene = "play"; game.step(20, false); floodStart("tsunami"); for (let i = 0; i < 240; i++) { M.hp = maxHp(); game.step(1, false); } game.step(1, true); game.step(0, true);'],
+    ];
+    for (const [k, q, js] of casos) { const r = await gpuDiff(q, js); if (r.err) bad.push(k + ': ' + r.err); else if (r.pct > 1) bad.push(k + ': ' + r.pct.toFixed(2) + '% distinto'); } return none(bad);
+  });
+  await req('GPU-4', 'Sin WebGPU, o si falla, el juego dibuja con WebGL; con WebGPU lo usa solo', async () => {
+    const b = await gpuBrowser(), bad = [], sinRobot = () => Object.defineProperty(navigator, 'webdriver', { get: () => false });
+    const abre = async (init, q = '') => { const ctx = await b.newContext({ serviceWorkers: 'block' }); await ctx.addInitScript(sinRobot); if (init) await ctx.addInitScript(init); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e).slice(0, 160)));
+      await p.goto(URL0 + 'index.html?render=cheap&lang=es&' + q, { waitUntil: 'load', timeout: 120000 }); await p.waitForFunction(() => window.game && (!renderer || !renderer.isWebGPU || renderer.ready || window.GPU_ERR), null, { timeout: 120000 }); await wait(500); p.ctx = ctx; return p; };
+    let p = await abre(null);
+    if (!await p.evaluate(() => renderer.isWebGPU && renderer.ready)) bad.push('con WebGPU no lo usa'); bad.push(...p.errs); await p.ctx.close();
+    p = await abre(() => { navigator.gpu.requestAdapter = async () => null; });
+    if (await p.evaluate(() => !(renderer && renderer.isWebGLRenderer) || canvas.width < 100)) bad.push('sin adaptador no pasa a WebGL'); bad.push(...p.errs); await p.ctx.close();
+    p = await abre(() => { delete Navigator.prototype.gpu; });
+    if (await p.evaluate(() => !(renderer && renderer.isWebGLRenderer))) bad.push('sin WebGPU no usa WebGL'); bad.push(...p.errs); await p.ctx.close();
+    p = await abre(null, 'webgpu=0');
+    if (await p.evaluate(() => !renderer.isWebGLRenderer)) bad.push('?webgpu=0 no usa WebGL'); await p.ctx.close();
+    // un error de WebGPU mientras dibuja: la página abre otra vez con WebGL, y así se queda hasta que webgpu.js cambie
+    p = await abre(null);
+    await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.evaluate(() => renderer.onfail('prueba'))]).catch(() => bad.push('no volvió a abrir'));
+    await p.waitForFunction(() => window.game && renderer, null, { timeout: 120000 }).catch(() => {});
+    if (await p.evaluate(() => !renderer.isWebGLRenderer || localStorage.getItem('aplasta-ciudad-webgpu-fallo') !== String(WEBGPU_REV)).catch(() => true)) bad.push('tras un fallo no se queda en WebGL');
+    await p.ctx.close();
+    return none(bad);
+  });
+  if (gpuB) { await gpuB.close(); gpuB = null; }
+
   // ---- MED: lo que se cuenta
   await req('MED-1', 'El conteo solo manda nombres de cosas y cantidades, y se apaga en Privacidad', async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'es-MX' }), sale = [], bad = []; await ctx.addInitScript(() => { if (!localStorage.getItem('ya')) { localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-mundial', JSON.stringify({ nick: 'KAIJU', token: 'secreto9', pend: [] })); } });
