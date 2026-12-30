@@ -92,6 +92,7 @@ function titleItems() {
     y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
     y = row(L, y, 'slow', 'CÁMARA LENTA', SLOW.on ? 'SÍ' : 'NO', () => setSlowOn(!SLOW.on), () => setSlowOn(!SLOW.on));
     y = row(L, y, 'clima', 'CLIMA', CLIMA_SET.on ? 'SÍ' : 'NO', climaToggle, climaToggle);   // clima.js
+    y = row(L, y, 'gfx', 'GRÁFICOS', GFX.hi ? 'ALTOS' : 'LIGEROS', gfxToggle, gfxToggle);   // style.js
     y = row(L, y, 'controls', 'CONTROLES', '', () => openScr('controls'), null, { more: true });
     y = row(L, y, 'records', 'RÉCORDS', '', () => openScr('records'), null, { more: true });
     y = row(L, y, 'mods', 'MODS', MODS.on ? 'PARODIA: SÍ' : 'PARODIA: NO', () => setMods(!MODS.on), () => setMods(!MODS.on));   // mods.js

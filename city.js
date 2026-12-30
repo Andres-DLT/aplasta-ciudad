@@ -216,6 +216,7 @@ function resetCity() {
   const n = typeof cityNum === 'number' ? cityNum : 1;
   if (themeOf(n) !== CITY.theme) buildCity(themeOf(n));
   placeCity(n); reglaCity();   // reglas.js: a day with everything made of glass
+  fireNeighbours();
   chunkBlocks();
   if (typeof cityGround === 'function') cityGround();   // cities.js: the real map's streets on the ground
   CITY.colH.fill(0);
@@ -466,6 +467,7 @@ function updateFire(dt) {
     }
     for (const bl of fresh) ignite(bl);
     for (let k = 0, n = burning.length; k < n; k++) if (burning[k].mat !== 1) climbFire(burning[k]);
+    fireJump();
     if (burning.length) {
       const R3 = R2 * 6;
       for (let n = 0; n < 2; n++) { // an ember: a random wooden block within reach of a burning one, more than a step away
@@ -480,6 +482,66 @@ function updateFire(dt) {
       }
     }
   }
+}
+
+// ---- fire between buildings: a burning building heats the ones across the street, until one catches ---------------
+// Each building knows its neighbours within a street's width (jumpRadius) once the city is placed. Every half second
+// each burning block warms the neighbours of its building, more the closer it is; a building that has taken enough
+// heat catches on the wall that faces the fire, at the height the fire reaches, and burns up from there (climbFire).
+// Rain and snow slow it down, the desert wind feeds it, the surprise's storm nearly puts it out. Terrain and ruins
+// (weight < 1) never catch this way. Everything here takes rng() in a fixed order: online, both phones burn alike.
+function fireNeighbours() {
+  const B = CITY.buildings, R = tune.jumpRadius;
+  for (const b of B) { b.warm = 0; b.wx = b.wy = b.wz = 0; b.near = []; }
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    const a = B[i], c = B[j];
+    const gx = Math.max(0, Math.abs(a.cx - c.cx) - a.nx - c.nx), gz = Math.max(0, Math.abs(a.cz - c.cz) - a.nz - c.nz);
+    if (gx * gx + gz * gz >= R * R) continue;
+    if (c.weight >= 1) a.near.push(c);
+    if (a.weight >= 1) c.near.push(a);
+  }
+}
+// how readily fire jumps in this city now: the weather of each city is the same on both phones (clima.js CLIMA)
+function fireDamp() {
+  const C = typeof CLIMA !== 'undefined' ? CLIMA[CITY.theme] : null, w = C ? C.wx : null;
+  let k = w ? (1 - 0.5 * w[0] - 0.35 * w[1]) * (1 + 0.3 * w[2]) : 1;
+  if (typeof HX !== 'undefined' && (HX.ev && HX.ev.id === 'tormenta' && HX.ev.st === 1 || HX.rule === 'rayos')) k *= 0.35;
+  return Math.max(0.2, k);
+}
+function fireJump() {
+  const R = tune.jumpRadius, k = tune.jumpHeat * fireDamp();
+  if (k > 0) for (let i = 0, n = burning.length; i < n; i++) {
+    const s = burning[i], near = s.b.near;
+    if (!near || !near.length) continue;
+    for (const c of near) {
+      if (c.alive <= 0) continue;
+      const dx = Math.max(0, Math.abs(s.x - c.cx) - c.nx), dz = Math.max(0, Math.abs(s.z - c.cz) - c.nz), d2 = dx * dx + dz * dz;
+      if (d2 >= R * R) continue;
+      const h = k * (1 - Math.sqrt(d2) / R);
+      c.warm += h; c.wx += s.x * h; c.wy += s.y * h; c.wz += s.z * h;
+    }
+  }
+  let caught = 0;
+  for (const c of CITY.buildings) {   // in the city's own order: the same on both phones
+    if (c.warm <= 0) continue;
+    if (c.warm >= 1 && caught < tune.jumpMax && c.alive > 0 && catchFrom(c)) { caught++; c.warm = 0.25 * rng(); c.wx = c.wy = c.wz = 0; continue; }
+    if (c.warm < 0.002) { c.warm = 0; c.wx = c.wy = c.wz = 0; continue; }
+    c.warm *= 0.85; c.wx *= 0.85; c.wy *= 0.85; c.wz *= 0.85;
+  }
+}
+// the block of c nearest the heat that reached it catches, and an ember shows where it came from
+function catchFrom(c) {
+  const hx = c.wx / c.warm, hy = c.wy / c.warm, hz = c.wz / c.warm;
+  let best = null, bd = 1e9;
+  for (const bl of c.blocks) {
+    if (!bl.alive || bl.burn > 0 || bl.frozen) continue;
+    const dx = bl.x - hx, dy = (bl.y - hy) * 1.6, dz = bl.z - hz, d = dx * dx + dy * dy + dz * dz;
+    if (d < bd) { bd = d; best = bl; }
+  }
+  if (!best || !ignite(best, true)) return false;
+  fx('ember', hx, hy + 1, hz, (best.x - hx) * 1.2, 6, (best.z - hz) * 1.2, 0.9, 0.5, 0.3);
+  fx('fire', best.x, best.y + 0.5, best.z, 0, 2.5, 0, 0.7, 1.0, 1.6);
+  return true;
 }
 
 // ---- debris and rubble --------------------------------------------------------------------------------------

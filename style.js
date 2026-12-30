@@ -100,6 +100,14 @@ const STYLES = {
 const STYLE = STYLES[window.FORCE_STYLE] || STYLES[new URLSearchParams(location.search).get('style')] || STYLES.paint;   // FORCE_STYLE: a page that sets its own
 const HIRES = !!STYLE.hiRes;
 
+// ---- AJUSTES › Gráficos: high draws the shadows and every plume of smoke; light leaves the shadows out and thins the
+// smoke, for a phone that runs hot or slow. Looks only: the round plays out the same either way (online too).
+const GFX = { key: 'aplasta-ciudad-graficos', hi: true };
+try { GFX.hi = localStorage.getItem(GFX.key) !== 'ligeros'; } catch (e) { /* no storage */ }
+function gfxToggle() { GFX.hi = !GFX.hi; try { localStorage.setItem(GFX.key, GFX.hi ? 'altos' : 'ligeros'); } catch (e) { /* no storage */ } if (typeof sfx === 'function') sfx('ui_change'); }
+// how much smoke to draw: less when the device already struggles (QUALITY), or with light graphics
+function gfxSmoke() { return (GFX.hi ? 1 : 0.35) * (typeof QUALITY === 'number' && QUALITY < 0.75 ? 0.6 : 1); }
+
 // ---- shadows: the scene's depth seen from the sun, read back by the world shader -------------------------
 const SHADOW = { size: 2048, rt: null, cam: null, mat: null, radius: 95 };
 function shadowSetup() {
@@ -114,6 +122,7 @@ function shadowSetup() {
 const _shHide = [];
 function renderShadows(scene, focus) {
   if (!STYLE.shadow || !renderer) return;
+  if (!GFX.hi) { SHARED.uShadowOn.value = 0; return; }   // light graphics: no shadow map at all
   shadowSetup();
   // a device that can't keep up (the picture already shrank) redraws the sun's map every other frame: the city's
   // shadows barely move, and the monster's lags a thirtieth of a second
