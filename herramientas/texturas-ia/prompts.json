@@ -1,0 +1,43 @@
+{
+  "_nota": "Un cielo panorámico (2:1) y una fachada que se repite para cada ciudad. Todo en acuarela sobre papel, para que combine con el juego. Sin texto, sin logotipos, sin personas.",
+  "estilo": "loose watercolor painting on cold-pressed paper, soft washes, visible paper grain, gentle pigment blooms, hand painted, muted harmonious palette",
+  "negativo": "photo, photorealistic, 3d render, text, letters, logo, watermark, signature, people, frame, border, harsh contrast, oversaturated",
+  "ciudades": {
+    "cdmx": {
+      "cielo": "late afternoon sky over Mexico City before a summer downpour, tall cumulonimbus clouds with violet grey undersides, warm rose light breaking through, hazy horizon, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a painted stucco wall in Mexico City, faded colonial blue and ochre plaster, small windows with wooden shutters, flat front view, no perspective"
+    },
+    "nyc": {
+      "cielo": "flat pale winter sky over Manhattan during light snowfall, soft grey blue stratus clouds, cold diffuse light, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a New York brownstone and limestone facade, rows of sash windows with white frames, fire escape shadows, flat front view, no perspective"
+    },
+    "tokyo": {
+      "cielo": "night sky over Tokyo, thin streaky clouds lit magenta and violet from the city glow below, a few stars, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a narrow Tokyo building facade at night, small windows, vertical colored shop signs without letters, air conditioner units, flat front view, no perspective"
+    },
+    "paris": {
+      "cielo": "clear sunset sky over Paris, long pink and gold cirrus streaks, warm haze near the horizon, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a Haussmann limestone facade in Paris, tall windows with rounded tops, wrought iron balcony rails, cream stone, flat front view, no perspective"
+    },
+    "rio": {
+      "cielo": "bright midday sky over Copacabana, deep blue with small white puffy cumulus clouds, sea haze near the horizon, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a Copacabana apartment building facade, white and pastel concrete, balconies with glass rails, flat front view, no perspective"
+    },
+    "cairo": {
+      "cielo": "dusty sky over Giza during a sandstorm, ochre and pale amber haze, faint sun disk, almost no clouds, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of an unfinished mud brick and concrete house facade in Giza, deep dark window openings without glass, exposed steel rods on top, flat front view, no perspective"
+    },
+    "gdl": {
+      "cielo": "spring afternoon sky over Guadalajara, soft scattered clouds tinted lilac and peach, jacaranda season light, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a colonial facade in Guadalajara, quarry stone pink cantera, terracotta plaster, wooden shutters, flat front view, no perspective"
+    },
+    "london": {
+      "cielo": "low grey overcast sky over London in the rain, heavy soft clouds, misty horizon, cool green grey light, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a London Georgian brick facade, dark red and yellow stock brick, white painted sash windows, flat front view, no perspective"
+    },
+    "rome": {
+      "cielo": "golden late afternoon sky over Rome, a few high altocumulus clouds with gold rims, warm amber haze, equirectangular panorama, horizon in the middle",
+      "fachada": "seamless tileable texture of a Roman palazzo facade, warm ochre and terracotta plaster, green wooden shutters, travertine window frames, flat front view, no perspective"
+    }
+  }
+}
