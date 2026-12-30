@@ -489,6 +489,77 @@ async function main() {
       for (const n of ['cry_hi', 'cry_lo']) if (db[n] > db.punchHit - 3) out.push(n + ' suena a ' + db[n] + ' dB y el golpe a ' + db.punchHit); for (const n of ['combo', 'premio', 'mision', 'ready']) if (db[n] < -33) out.push(n + ' casi no se oye: ' + db[n]); if (db.ui_ok < -42) out.push('los botones casi no se oyen: ' + db.ui_ok); if (SND.errors) out.push(SND.lastError); return out; }); bad.push(...p.errs); await p.shut(); return none(bad);
   });
 
+  await req('VIV-6', 'El fuego salta de un edificio en llamas a los de al lado, la lluvia lo frena, y arde igual en dos corridas', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(CITIES => { const out = [], corre = (c, salto) => { CONFIG.jumpHeat.value = salto; cityNum = REAL_CITIES.find(x => x.key === c).num; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; game.step(60, false); ARMY.w.soldierNext = ARMY.w.tankNext = ARMY.w.heliNext = 1e9; JETS.next = 1e9;
+      let b = null, n = -1; for (const q of CITY.buildings) if (!q.mon && q.weight >= 1 && q.total >= 12 && Math.hypot(q.cx - M.x, q.cz - M.z) < 90) { const v = q.near.reduce((a, o) => a + Math.min(o.total, 60), 0); if (v > n) { n = v; b = q; } } if (!b) return null;
+      for (const bl of b.blocks) if (bl.iy < 3) ignite(bl, true); const ardio = new Set([b.id]); for (let f = 0; f < 1800; f++) { M.hp = maxHp(); game.step(1, false); if (f % 30 === 0) for (const bl of burning) ardio.add(bl.b.id); } return [ardio.size, G.destroyed, state.score, seed].join(); };
+      const def = CONFIG.jumpHeat.value; let mas = 0;
+      for (const c of CITIES) { const sin = corre(c, 0), con = corre(c, def), otra = corre(c, def); if (!sin) { out.push(c + ': sin edificio para prender'); continue; } if (con !== otra) out.push(c + ': arde distinto en dos corridas'); if (+con.split(',')[0] > +sin.split(',')[0]) mas++; }
+      CONFIG.jumpHeat.value = def; if (mas < 6) out.push('el fuego solo saltó en ' + mas + ' de 9 ciudades');
+      const d = k => { cityNum = REAL_CITIES.find(x => x.key === k).num; reset(); return fireDamp(); }; if (!(d('london') < d('rome') && d('cdmx') < d('rome') && d('cairo') > d('rome'))) out.push('la lluvia no lo frena o el viento no lo aviva');
+      HX.rule = 'rayos'; const tormenta = fireDamp(); HX.rule = ''; if (tormenta > 0.5) out.push('la tormenta no lo apaga'); return out; }, CITIES); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('VIV-7', 'El sol y la luna están donde los pone la hora de cada ciudad: las sombras se alargan, se apagan al anochecer y vuelven suaves con la luna', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(CITIES => { const out = [];
+      for (const c of CITIES) { cityNum = REAL_CITIES.find(x => x.key === c).num; reset(); const v = [], st = (CLIMA[c].start || 0), a = Math.max(0, (0.5 - st) / (1 - st)); for (const t of a > 0 ? [0, a / 2, a, (a + 1) / 2, 1] : [0, 0.25, 0.5, 0.75, 1]) { applyTimeOfDay(t, 0); const L = SHARED.uLightDir.value; v.push({ h: CLIMA_NOW.hour, sol: CLIMA_NOW.sunEl, luna: CLIMA_NOW.moonEl, k: SHARED.uShadowK.value, L: [L.x, L.y, L.z], ok: [L.x, L.y, L.z].every(Number.isFinite) && L.y > 0.05 }); }
+        if (v.some(x => !x.ok)) out.push(c + ': la luz apunta mal');
+        if (c !== 'tokyo') { if (!(v[0].sol > v[1].sol && v[1].sol > 0)) out.push(c + ': el sol no baja'); if (Math.abs(v[2].sol) > 2.5) out.push(c + ': no se pone a media partida (' + v[2].sol.toFixed(1) + '°)'); if (v[2].k > 0.12) out.push(c + ': sombras al anochecer'); if (v[0].k < 0.3 * (1 - CLIMA_SOL[c].over)) out.push(c + ': sin sombras de día'); }
+        if (!(v[4].luna > 10 && v[4].k > 0.05 && v[4].k <= 0.56)) out.push(c + ': la luna no da sombras suaves'); if (v.some((x, i) => i && x.h <= v[i - 1].h)) out.push(c + ': la hora no avanza');
+        const lo = CLIMA_SOL[c]; if (lo.ax === 90 && lo.az === 180 && v[0].sol > 10 && v[0].L[0] >= 0) out.push(c + ': el sol de la tarde no está al poniente'); }
+      cityNum = 1565; reset(); applyTimeOfDay(0, 0); if (CLIMA_NOW.sunEl < 80) out.push('Río a mediodía: el sol no está casi encima (' + CLIMA_NOW.sunEl.toFixed(0) + '°)');
+      cityNum = 1859; reset(); applyTimeOfDay(0, 0); const nub = SHARED.uShadowK.value; cityNum = 753; reset(); applyTimeOfDay(0, 0); if (!(nub < SHARED.uShadowK.value * 0.5)) out.push('las nubes de Londres no suavizan las sombras');
+      if (SKY_U.uSunSky.value.distanceTo(SHARED.uLightDir.value) > 0.2) out.push('el sol del cielo no está donde la luz');
+      return out; }, CITIES); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('VIV-8', 'Con gráficos ligeros no hay sombras y hay menos humo, y la partida es la misma', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(() => { const out = [], corre = lv => { CAL.top = 3; calSet(lv); cityNum = 753; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; game.step(30, false); let b = null, n = -1; for (const q of CITY.buildings) if (!q.mon && q.weight >= 1 && q.total >= 12 && Math.hypot(q.cx - M.x, q.cz - M.z) < 90 && q.total > n) { n = q.total; b = q; }
+      for (const bl of b.blocks) ignite(bl, true); let humo = 0; for (let f = 0; f < 600; f++) { M.hp = maxHp(); game.step(1, f % 60 === 0); if (f % 20 === 0) { const P = FXP.pools[0]; for (let i = 0; i < FXN; i++) if (P.alive[i] && P.k[i] === FXK.plume.id) humo++; } } return { h: [M.x, M.z, state.score, G.destroyed, seed, vseed].join(), humo, sombra: SHARED.uShadowOn.value }; };
+      const a = corre(2), b = corre(0); if (a.h !== b.h) out.push('la partida cambia con los gráficos'); if (!(b.humo < a.humo * 0.7 && a.humo > 20)) out.push('humo: altos ' + a.humo + ', ligeros ' + b.humo); if (b.sombra !== 0) out.push('ligeros y con sombras'); return out; });
+    bad.push(...p.errs); await p.shut();
+    const q = await open('render=cheap&lang=es'), bad2 = []; await q.evaluate(() => openScr('set')); await wait(300); const fila = q.locator('#dui .row', { hasText: 'Gráficos' });
+    if (!await fila.count()) bad2.push('no está en Ajustes'); else {
+      if (await q.evaluate(() => CAL.mode) !== 'auto') bad2.push('no empieza en automático');
+      await fila.click(); await wait(200); await q.locator('#dui .row', { hasText: 'Gráficos' }).click(); await wait(200);
+      if (await q.evaluate(() => CAL.mode !== 'ligeros' || localStorage.getItem('aplasta-ciudad-graficos') !== 'ligeros')) bad2.push('automático → altos → ligeros no se guarda');
+      await q.reload({ waitUntil: 'load' }); await q.waitForFunction(() => window.game); if (await q.evaluate(() => CAL.mode !== 'ligeros' || calLevel() !== 0)) bad2.push('no se recuerda');
+    }
+    bad2.push(...q.errs); await q.shut(); return none(bad.concat(bad2));
+  });
+
+  // ---- GFX: gráficos al máximo sin trabarse
+  await req('GFX-1', 'Cada nivel de calidad fija sus sombras, su humo y el tamaño de la imagen, y el automático baja si va lento y sube si va sobrado', async () => {
+    const p = await hand('scene=play&mode=time'), bad = await p.evaluate(() => { const out = [];
+      CAL.top = 3; CAL.forced = -1; CAL.mode = 'auto';
+      for (let lv = 0; lv <= 3; lv++) { calSet(lv); const B = cal(); if (SHADOW.size !== B.shadowSize) out.push('nivel ' + lv + ': sombra de ' + SHADOW.size); if (SHARED.uShadowQ.value !== B.shadowQ) out.push('nivel ' + lv + ': suavidad ' + SHARED.uShadowQ.value); if (VW * VH > B.maxPix * 1.02) out.push('nivel ' + lv + ': ' + VW + 'x' + VH); drawFrame(); }
+      if (!(cal(0) && CAL.B[0].smoke < CAL.B[2].smoke && CAL.B[3].sparks > CAL.B[1].sparks)) out.push('presupuestos al revés');
+      // lento: 40 ms por cuadro durante unos segundos → un nivel menos
+      calSet(3); let t = 1000; CAL.W.last = t; CAL.W.skip = 0; for (let i = 0; i < 400; i++) { t += 40; calWatch(t); } if (CAL.level !== 2) out.push('lento y sigue en ' + CAL.level);
+      // sobrado: 16.7 ms durante más de 20 s → un nivel más (si no falló dos veces)
+      calSet(1); CAL.W.fails = [0, 0, 0, 0]; t += 60000; CAL.W.upAt = 0; CAL.W.last = t; CAL.W.skip = 0; for (let i = 0; i < 1400; i++) { t += 16.7; calWatch(t); } if (CAL.level !== 2) out.push('sobrado y sigue en ' + CAL.level);
+      CAL.mode = 'ligeros'; calSet(0); CAL.W.skip = 0; for (let i = 0; i < 1400; i++) { t += 16.7; calWatch(t); } if (CAL.level !== 0) out.push('ligeros se movió a ' + CAL.level);
+      return out; });
+    bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('GFX-2', 'Los pedazos chocan, se apilan y aplastan coches, y la partida es la misma con física o sin ella', async () => {
+    const p = await hand('mode=time'), bad = await p.evaluate(() => { const out = [], corre = () => {
+      cityNum = 1776; mode = 'time'; monKind = 'reptil'; reset(); scene = 'play'; PHY.crushed = 0; game.hold('KeyW', true); game.step(60, false); game.hold('KeyW', false);
+      for (let i = 0; i < 30; i++) { M.hp = maxHp(); game.press(i % 3 ? 'KeyJ' : 'Space'); game.step(25, false); } game.step(240, false);
+      let pila = 0; for (let i = 0; i < DN; i++) if (DB.st[i] === 3 && DB.pk[i] < 0) pila++; return { h: [state.score, G.destroyed, M.x.toFixed(3), M.z.toFixed(3), seed].join(), pila, coches: PHY.crushed }; };
+      const _pb = phyBudget, a = corre(); window.phyBudget = () => 0; const b = corre(); window.phyBudget = _pb;
+      if (a.h !== b.h) out.push('la física cambió la partida: ' + a.h + ' / ' + b.h); if (a.pila < 10) out.push('solo ' + a.pila + ' pedazos apilados'); if (b.pila > 0) out.push('sin física también se apilan'); return out; });
+    bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('GFX-3', 'El modo foto desenfoca el fondo y se puede apagar; cada ciudad tiene su cielo, su color y sus fachadas', async () => {
+    const p = await hand('scene=play&mode=time&seed=1889'), bad = await p.evaluate(() => { const out = [];
+      game.step(10); scene = 'pause'; fotoOpen(); drawFrame(); if (!(fotoDof() > 0 && POST.final.uniforms.uDof.value === 1)) out.push('la foto no desenfoca');
+      fotoSetDof(false); drawFrame(); if (fotoDof() !== 0 || POST.final.uniforms.uDof.value !== 0) out.push('no se apaga el desenfoque'); fotoClose();
+      for (const c of ['paris', 'london', 'tokyo']) { cityNum = REAL_CITIES.find(x => x.key === c).num; reset(); scene = 'play'; game.step(2); for (let i = 0; i < 60; i++) drawFrame();
+        const T = TEX_CITY[c]; if (Math.abs(SKY_U.uCloud.value.x - T.cloud[0]) > 0.02) out.push(c + ': nubes ' + SKY_U.uCloud.value.x.toFixed(2)); if (SHARED.uFacade.value.x !== T.front[0]) out.push(c + ': fachada ' + SHARED.uFacade.value.x);
+        if (Math.abs(POST.final.uniforms.uSat.value - STYLE.post.sat * GRADE[c].sat) > 0.03) out.push(c + ': color ' + POST.final.uniforms.uSat.value.toFixed(2)); }
+      return out; });
+    bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+
   // ---- MED: lo que se cuenta
   await req('MED-1', 'El conteo solo manda nombres de cosas y cantidades, y se apaga en Privacidad', async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'es-MX' }), sale = [], bad = []; await ctx.addInitScript(() => { if (!localStorage.getItem('ya')) { localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-mundial', JSON.stringify({ nick: 'KAIJU', token: 'secreto9', pend: [] })); } });
