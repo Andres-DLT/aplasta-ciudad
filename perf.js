@@ -24,7 +24,7 @@
       const R = renderer.info.render;
       box.textContent = (typeof CITY !== 'undefined' && CITY.theme ? CITY.theme : '') + ' ' + scene +
         '  fps ' + Math.round(frames * 1000 / (b - t0)) + '  peor ' + Math.round(worst) + 'ms  dibujo ' + (drawMs / frames).toFixed(1) + 'ms' +
-        '\ncalls ' + R.calls + '  tris ' + Math.round(R.triangles / 1000) + 'k  ' + VW + 'x' + VH + ' q' + QUALITY.toFixed(2);
+        '\ncalls ' + R.calls + '  tris ' + Math.round(R.triangles / 1000) + 'k  ' + VW + 'x' + VH + ' q' + QUALITY.toFixed(2) + (typeof CAL !== 'undefined' ? ' nivel ' + CAL.level + '/' + CAL.top + (CAL.webgpu ? ' webgpu' : '') : '');
       window.PERF_LINE = box.textContent;
       frames = 0; worst = 0; drawMs = 0; t0 = b;
     }
