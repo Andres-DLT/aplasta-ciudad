@@ -703,6 +703,7 @@ function updateDebris(dt) {
     } else settlePiece(i, cell, base);
   }
   DB.moving = moving;
+  if (typeof phyStep === 'function') phyStep(dt);   // fisica.js: the pieces knock into each other, pile up and bounce off walls
   DB.dirty = true;
 }
 function hideDebris(i) { const a = DB.mesh.instanceMatrix.array, o = i * 16; a.fill(0, o, o + 16); a[o + 15] = 1; }
