@@ -73,7 +73,7 @@ begin
     return json_build_object('ok', false, 'err', 'secs'); end if;
   if p_pct is null or p_pct < 0 or p_pct > 100 then return json_build_object('ok', false, 'err', 'pct'); end if;
   if p_score is null or p_score < 1 or p_score > public.ac_max_score(p_mode, p_secs, p_level, p_pct) then return json_build_object('ok', false, 'err', 'score'); end if;
-  if p_mode = 'campaign2' and (p_level is null or p_level < 1 or p_level > 6) then return json_build_object('ok', false, 'err', 'level'); end if;
+  if p_mode = 'campaign2' and (p_level is null or p_level < 1 or p_level > 12) then return json_build_object('ok', false, 'err', 'level'); end if;
   -- how often: a few seconds apart, 6 a minute and 300 a day for a player
   if exists (select 1 from public.ac_place_sends where player_id = pid and at > now() - interval '3 seconds')
     or (select count(*) from public.ac_place_sends where player_id = pid and at > now() - interval '1 minute') >= 6 then
