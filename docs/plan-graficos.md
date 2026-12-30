@@ -29,7 +29,7 @@ WebGPU y usarlo como pista para el nivel inicial de calidad, y pedir el GPU de a
 Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `three.webgpu.js` donde exista.
 - [x] Detección de WebGPU y pista para el nivel inicial
 - [x] `powerPreference` según el aparato
-- [ ] (Aparte) Puerto de shaders a TSL
+- [x] (Aparte) Dibujar con WebGPU de verdad: ver la sección 7 (sin TSL: se traduce el GLSL)
 
 ## 3. Postproceso de cine (en `POST_FRAG`, solo estilos con pasada final)
 - [x] Brillo (bloom) solo en lo que arde: fuego, explosiones, rayo; cálido y suave para la acuarela
@@ -51,6 +51,20 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [x] Pruebas completas en local y CI verde
 - [x] Capturas: iPhone vertical y horizontal, computadora, día y noche, en `/mnt/project-files/aplasta-ciudad/graficos/`
 - [x] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar (versión 51)
+
+## 7. Dibujar con WebGPU (tarea aparte, 30 dic 2026)
+Pedido de Andrés: que el juego dibuje con WebGPU donde exista, los 11 estilos, con WebGL de respaldo y sin cambios
+visibles. En lugar de reescribir cada shader en TSL (dos copias de todo y cambiar el código que toca materiales y
+renderer), `webgpu-glsl.js` traduce el GLSL de siempre a WGSL al abrir y `webgpu.js` es un renderer propio con la parte
+de la API de `WebGLRenderer` que usa el juego. Rama: `webgpu`.
+- [x] Traductor GLSL → WGSL (preprocesador, tipos, funciones de GLSL, asignaciones a `v.xy`, texturas de profundidad)
+- [x] Renderer WebGPU: orden de dibujo, culling, mezcla, profundidad, polygon offset, targets con MSAA, tijera,
+      `autoClear`, filas de los targets como WebGL, lienzo que conserva el último cuadro (`present()`)
+- [x] Elección en `index.html` (`?webgpu=`), respaldo a WebGL si no arranca y recarga con WebGL si falla dibujando
+- [x] Calidad automática con el nombre del GPU que da WebGPU (`calGpu`)
+- [x] Pruebas GPU-1 a GPU-4: traducción, 11 estilos y partida WebGPU contra WebGL, respaldo
+- [ ] Capturas (iPhone vertical y horizontal, computadora, WebGPU contra WebGL) y el sí de Andrés
+- [ ] Integrar con `main`, subir `CACHE`, publicar
 
 ## Notas
 - La física cambia el orden del azar visual de los escombros, que entra en la huella del modo en línea: `NET_V` sube

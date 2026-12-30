@@ -212,6 +212,8 @@ También se juega con un control de Xbox o PlayStation (stick izquierdo para cam
 | `tutorial.js` | el primer minuto guiado |
 | `postales.js` | las postales de los monumentos y sus logros |
 | `foto.js` | el modo foto: la cámara libre en la pausa, los filtros y la foto que se guarda |
+| `webgpu.js` | dibuja con WebGPU donde el navegador lo tiene, con la misma imagen que WebGL (que queda de respaldo) |
+| `webgpu-glsl.js` | traduce los shaders del juego (GLSL) al idioma de WebGPU (WGSL) al abrir |
 | `calidad.js` | la calidad gráfica de cada aparato: cuatro niveles que siguen los cuadros por segundo, y Ajustes › Gráficos |
 | `fisica.js` | la física ligera de los pedazos: chocan, se apilan, rebotan en las paredes y aplastan coches (solo se ve) |
 | `texturas.js` | el cielo y las fachadas propias de cada ciudad, y las imágenes opcionales de `tex/` |

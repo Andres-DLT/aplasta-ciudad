@@ -26,6 +26,12 @@ El README (en español) describe el juego completo y la tabla de archivos; esta 
   Comentarios del código en inglés, cortos, explicando el porqué. Mensajes de commit en español.
 - No hay paso de build: cada `.js` se carga con `<script>` desde `index.html`, en orden. Un archivo nuevo se agrega
   ahí y queda en la caché sin conexión solo (sw.js lee los `<script src>`).
+- **Los shaders se escriben una sola vez, en GLSL** (`ShaderMaterial`). Donde hay WebGPU, `webgpu-glsl.js` los traduce
+  a WGSL al abrir y `webgpu.js` dibuja con ellos; WebGL queda de respaldo. El traductor lee la parte de GLSL que usan
+  (sin structs ni parámetros `out`, asignaciones solo como sentencias): un shader nuevo que se salga de eso falla en
+  GPU-1. Un cambio de shader se prueba también con `node espec.js GPU` (WebGPU contra WebGL, pixel por pixel).
+  `webgpu.js` imita a `WebGLRenderer` solo en lo que el juego usa (render, targets, `clear`, viewport, tijera, `info`);
+  si el juego empieza a usar algo nuevo del renderer, va ahí también. Cada cambio a `webgpu.js` sube `WEBGPU_REV`.
 - Los 11 estilos (`?style=`) comparten shaders. El de siempre es `paint` (acuarela); `ps1` es el original de baja
   resolución y no tiene pasada final. Cualquier cambio de shader se prueba al menos en `paint` y `ps1`.
 
@@ -38,6 +44,7 @@ El README (en español) describe el juego completo y la tabla de archivos; esta 
 | Ciudad, bloques, fuego, escombros, derrumbes por pisos | `city.js`, `detalle.js`, `props.js`, `street.js`, `map-*.js`, `cities.js` |
 | Clima, hora y cielo de cada ciudad | `clima.js` |
 | Shaders y materiales (GLSL en `ShaderMaterial`), luces, cielo | `ps1.js` |
+| Dibujo con WebGPU (renderer propio) y traducción de GLSL a WGSL; WebGL de respaldo | `webgpu.js`, `webgpu-glsl.js`, elección en `index.html` |
 | Estilos, sombras del sol, resolución automática (`QUALITY`, `watchFrames`), pasada final (`POST_FRAG`) | `style.js` |
 | Calidad gráfica por aparato (nivel, presupuestos, Ajustes › Gráficos) | `calidad.js` |
 | Partículas, atlas de sprites, luces de incendio | `fx.js` |
@@ -56,7 +63,8 @@ python3 -m http.server 8000 --bind 127.0.0.1    # en la raíz, luego http://loca
 
 Parámetros útiles: `?perf=1` (FPS, ms, llamadas de dibujo, triángulos, nivel de calidad), `?style=ps1`,
 `?seed=1810` (CDMX; ver números en README), `?night=1`, `?mode=time`, `?monster=pulpo`, `?poster=1`, `?touch=1`,
-`?calidad=0..3` (fuerza un nivel de calidad), `?webgpu=0` (no usa la pista de WebGPU).
+`?calidad=0..3` (fuerza un nivel de calidad), `?webgpu=0` / `?webgpu=1` (dibuja con WebGL / con WebGPU; sin el
+parámetro: WebGPU si el navegador lo tiene, salvo con `?manual=1` o en un navegador automatizado, que usan WebGL).
 
 ## Pruebas
 
@@ -68,6 +76,7 @@ node espec.js                 # todas (tarda); o por áreas: node espec.js JUE V
 Si `npx playwright install` no puede descargar (algunas máquinas en la nube), usa el Chromium de
 `@sparticuz/chromium`: `npm i @sparticuz/chromium` en una carpeta aparte y `CHROME=<ruta> node espec.js …`.
 GitHub corre todo en `.github/workflows/pruebas.yml`, por grupos de áreas; un área nueva se agrega a un grupo ahí.
+Las pruebas GPU abren otro navegador con el WebGPU de software (SwiftShader) y comparan su imagen con la de WebGL.
 LIN-4 a veces falla una vez en máquinas lentas y pasa al repetir (`OTRA_VEZ=1` repite).
 
 ## Publicar (solo tras el sí de Andrés)
