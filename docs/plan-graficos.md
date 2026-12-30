@@ -20,7 +20,7 @@ con su propio ajuste fino (`QUALITY` en `style.js`).
 - [x] Medición de FPS que sube y baja el nivel (sin saltos: espera entre cambios)
 - [x] Ajustes › Gráficos: AUTOMÁTICO (nuevo, el de inicio), ALTOS, LIGEROS
 - [x] `?perf=1` muestra el nivel
-- [ ] Pruebas GFX-*
+- [x] Pruebas GFX-*
 
 ## 2. WebGPU con respaldo a WebGL
 Todo el dibujo usa `ShaderMaterial` con GLSL (ps1.js, style.js, clima.js, evolucion.js). El `WebGPURenderer` de
@@ -48,14 +48,12 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [x] `herramientas/texturas-ia/`: prompts y script para generarlas con IA en la RTX 5090; el juego las usa si están en `tex/`
 
 ## 6. Cerrar
-- [ ] Pruebas completas en local y CI verde
-- [ ] Capturas: iPhone vertical y horizontal, computadora, día y noche, en `/mnt/project-files/aplasta-ciudad/graficos/`
-- [ ] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar
+- [x] Pruebas completas en local y CI verde
+- [x] Capturas: iPhone vertical y horizontal, computadora, día y noche, en `/mnt/project-files/aplasta-ciudad/graficos/`
+- [x] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar (versión 51)
 
 ## Notas
 - La física cambia el orden del azar visual de los escombros, que entra en la huella del modo en línea: `NET_V` sube
-  (11 en esta rama) y `HUELLA` cambia. Al integrar con `main`, `NET_V` = el de `main` + 1 y `HUELLA` según LIN-8.
-- La rama lleva aplicados los dos commits de `fuego-y-sombras` (aún sin publicar) para construir encima; si el fuego
-  llega a `main`, al integrar se quedan los de `main` y este trabajo encima.
-- El fuego con luz y sombras (rama `fuego-y-sombras`) trae Ajustes › Gráficos altos/ligeros (`GFX` en style.js).
-  Si llega a `main` antes, este trabajo lo convierte en AUTOMÁTICO / ALTOS / LIGEROS.
+  (12 desde la versión 51) y `HUELLA` cambia. Al integrar con `main`, `NET_V` = el de `main` + 1 y `HUELLA` según LIN-8.
+- El fuego con luz y sombras (versión 50) trajo Ajustes › Gráficos altos/ligeros; este trabajo lo convirtió en
+  AUTOMÁTICO / ALTOS / LIGEROS (`calidad.js`). `GFX.hi` queda como atajo de solo lectura.
