@@ -57,6 +57,12 @@ class WebGPUDraw {
     this.format = navigator.gpu.getPreferredCanvasFormat();
     this.ctx = this.ctx || this.domElement.getContext('webgpu');
     this.ctx.configure({ device: dev, format: this.format, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST });
+    // a browser whose WGSL can't turn off the derivative check (it isn't in every one yet) reads textures at their top level
+    if (this.derivOK === undefined) {
+      const m = dev.createShaderModule({ code: 'diagnostic(off, derivative_uniformity);\n@fragment fn fs() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }' });
+      const info = await m.getCompilationInfo();
+      this.derivOK = !info.messages.some(x => x.type === 'error');
+    }
     this._gen = (this._gen || 0) + 1;
     this.C = { prog: new Map(), pipe: new Map(), tex: new WeakMap(), buf: new WeakMap(), rt: new WeakMap(), samp: new Map(), bg: new WeakMap() };
     this._screen = null;
@@ -117,10 +123,10 @@ class WebGPUDraw {
   dispose() { if (this.device) this.device.destroy(); }
   compile() { }
   // the picture of our own, onto the canvas: by itself after each frame, and on demand before reading the canvas
-  present() {
+  present(onlyNew) {
     if (!this.ready || !this._screen) return;
     this._flushClears(null);
-    if (!this._dirty) return;
+    if (onlyNew && !this._dirty) return;
     this._dirty = false;
     const tex = this.ctx.getCurrentTexture(), S = this._screen;
     if (tex.width !== S.w || tex.height !== S.h) return;
@@ -224,16 +230,25 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
   }
   // ---- a material's program: translated once per shader, defines and kind of object ---------------------------------
   _program(mat, inst) {
+    // per material: its sampler uniforms (the only ones that can hold a depth texture) and its programs, until it changes
+    let G = mat._gpu;
+    if (!G || G.v !== mat.version || G.gen !== this._gen) {
+      const U = mat.uniforms || {}, tx = [];
+      for (const n in U) { const v = U[n].value; if (v === null || (v && v.isTexture)) tx.push(n); }
+      G = mat._gpu = { v: mat.version, gen: this._gen, tx, progs: {}, key: mat.vertexShader + '\u0001' + mat.fragmentShader + '\u0001' + JSON.stringify(mat.defines || {}) };
+    }
     const U = mat.uniforms || {};
-    let dkey = '';
-    const depth = {};
-    for (const n in U) { const v = U[n].value; if (v && v.isDepthTexture) { const T = this.C.tex.get(v); const ms = !!(T && T.ms); depth[n] = ms; dkey += n + (ms ? 'M' : 'D'); } }
-    const mk = mat._gpuKey && mat._gpuKey.v === mat.version ? mat._gpuKey.k : (mat._gpuKey = { v: mat.version, k: mat.vertexShader + '\u0001' + mat.fragmentShader + '\u0001' + JSON.stringify(mat.defines || {}) }).k;
-    const key = mk + '\u0001' + (inst ? 1 : 0) + dkey;
-    let P = this.C.prog.get(key);
+    let dkey = inst ? '1' : '0';
+    for (const n of G.tx) { const v = U[n].value; if (v && v.isDepthTexture) { const T = this.C.tex.get(v); dkey += n + (T && T.ms ? 'M' : 'D'); } }
+    let P = G.progs[dkey];
     if (P) return P;
+    const depth = {};
+    for (const n of G.tx) { const v = U[n].value; if (v && v.isDepthTexture) { const T = this.C.tex.get(v); depth[n] = !!(T && T.ms); } }
+    const key = G.key + '\u0001' + dkey;
+    P = this.C.prog.get(key);
+    if (P) return (G.progs[dkey] = P);
     let t;
-    try { t = glslToWgsl({ vertex: mat.vertexShader, fragment: mat.fragmentShader, defines: mat.defines, instancing: inst, depth }); }
+    try { t = glslToWgsl({ vertex: mat.vertexShader, fragment: mat.fragmentShader, defines: mat.defines, instancing: inst, depth, derivatives: this.derivOK }); }
     catch (e) { this._fail('translate: ' + e.message); throw e; }
     const d = this.device;
     const entries = [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform', hasDynamicOffset: true } }];
@@ -246,6 +261,7 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
       bgl, layout: d.createPipelineLayout({ bindGroupLayouts: [bgl, this._camBGL] }), useNormal: /O\.normalMatrix/.test(t.code) };
     P.mod.getCompilationInfo().then(info => { const e = info.messages.filter(m => m.type === 'error'); if (e.length) this._fail('wgsl: ' + e[0].message + ' @' + e[0].lineNum); });
     this.C.prog.set(key, P);
+    G.progs[dkey] = P;
     return P;
   }
   // ---- buffers -------------------------------------------------------------------------------------------------------
@@ -357,8 +373,7 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
     }
   }
   _matBlock(mat, P) {
-    const k = this._call + ':' + P.id;
-    if (mat._gpuCall === k) return mat._gpuOff;
+    if (mat._gpuCall === this._call && mat._gpuCallP === P) return mat._gpuOff;
     const off = this._alloc(P.size), U = mat.uniforms || {};
     for (const u of P.uniforms) {
       const e = U[u.name];
@@ -366,10 +381,11 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
       if (u.count) { const a = e.value || []; for (let i = 0; i < u.count && i < a.length; i++) this._put(off + u.offset + i * 16, u.type, a[i]); }
       else this._put(off + u.offset, u.type, e.value);
     }
-    mat._gpuCall = k; mat._gpuOff = off;
+    mat._gpuCall = this._call; mat._gpuCallP = P; mat._gpuOff = off;
     return off;
   }
   _matBG(mat, P) {
+    if (mat._gpuBGCall === this._call && mat._gpuBGP === P) return mat._gpuBG;
     const U = mat.uniforms || {};
     let key = this._ringGen + '|' + P.id;
     const res = [];
@@ -386,6 +402,7 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
       E = { key, bg: this.device.createBindGroup({ layout: P.bgl, entries }) };
       this.C.bg.set(mat, E);
     }
+    mat._gpuBGCall = this._call; mat._gpuBGP = P; mat._gpuBG = E.bg;
     return E.bg;
   }
   // ---- pipelines -----------------------------------------------------------------------------------------------------
@@ -421,24 +438,32 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
   }
   _nullFrag() { return this._nullMod || (this._nullMod = this.device.createShaderModule({ code: '@fragment fn fs() -> @location(0) vec4<f32> { return vec4<f32>(0.0); }' })); }
   _vertexLayout(P, geo, obj) {   // which buffers feed which attributes; a missing one reads (0, 0, 0, 1), as in WebGL
-    const L = [], bufs = [];
+    const cache = geo._gpuVL || (geo._gpuVL = {});
+    let V = cache[P.id];
+    if (V) {   // the same attributes as last time: only their buffers are brought up to date
+      let same = V.gen === this._gen;
+      for (let i = 0; same && i < V.src.length; i++) { const a = P.attributes[i]; if (V.src[i] !== (a.name === 'instanceMatrix' ? obj.instanceMatrix : geo.attributes[a.name]) || (V.src[i] && V.src[i].array !== V.arr[i])) same = false; }
+      if (same) { for (let i = 0; i < V.src.length; i++) V.bufs[i] = V.src[i] ? this._attrBuf(V.src[i], GPUBufferUsage.VERTEX) : this._zeroBuf; return V; }
+    }
+    const L = [], bufs = [], src = [], arr = [];
     let key = '';
     for (const a of P.attributes) {
-      let attr = a.name === 'instanceMatrix' ? obj.instanceMatrix : geo.attributes[a.name];
+      const attr = a.name === 'instanceMatrix' ? obj.instanceMatrix : geo.attributes[a.name];
+      const ok = attr && !attr.isInterleavedBufferAttribute;
+      src.push(ok ? attr : null); arr.push(ok ? attr.array : null);
       if (a.type === 'mat4') {
         L.push({ arrayStride: 64, stepMode: 'instance', attributes: [0, 1, 2, 3].map(k => ({ shaderLocation: a.loc + k, offset: k * 16, format: 'float32x4' })) });
-        bufs.push(attr ? this._attrBuf(attr, GPUBufferUsage.VERTEX) : this._zeroBuf); key += 'M';
+        bufs.push(ok ? this._attrBuf(attr, GPUBufferUsage.VERTEX) : this._zeroBuf); key += 'M';
         continue;
       }
-      if (!attr || attr.isInterleavedBufferAttribute) { L.push({ arrayStride: 0, stepMode: 'vertex', attributes: [{ shaderLocation: a.loc, offset: 0, format: 'float32x4' }] }); bufs.push(this._zeroBuf); key += 'z'; continue; }
+      if (!ok) { L.push({ arrayStride: 0, stepMode: 'vertex', attributes: [{ shaderLocation: a.loc, offset: 0, format: 'float32x4' }] }); bufs.push(this._zeroBuf); key += 'z'; continue; }
       const n = attr.itemSize, inst = !!attr.isInstancedBufferAttribute;
-      const fmt = n === 1 ? 'float32' : 'float32x' + n;
       if (!(attr.array instanceof Float32Array)) throw new Error('webgpu: attribute ' + a.name + ' is not Float32');
-      L.push({ arrayStride: n * 4, stepMode: inst ? 'instance' : 'vertex', attributes: [{ shaderLocation: a.loc, offset: 0, format: fmt }] });
+      L.push({ arrayStride: n * 4, stepMode: inst ? 'instance' : 'vertex', attributes: [{ shaderLocation: a.loc, offset: 0, format: n === 1 ? 'float32' : 'float32x' + n }] });
       bufs.push(this._attrBuf(attr, GPUBufferUsage.VERTEX));
       key += (inst ? 'i' : 'v') + n;
     }
-    return { layouts: L, bufs, key };
+    return (cache[P.id] = { layouts: L, bufs, key, src, arr, gen: this._gen });
   }
   // ---- one draw call's list, as WebGLRenderer makes it ---------------------------------------------------------------
   _item(o, g, m, go, z) {
@@ -537,7 +562,7 @@ struct ObjU { modelMatrix: mat4x4<f32>, modelViewMatrix: mat4x4<f32>, normalMatr
   }
   _markScreen() {
     this._dirty = true;
-    if (!this._queued) { this._queued = true; queueMicrotask(() => { this._queued = false; this.present(); }); }
+    if (!this._queued) { this._queued = true; queueMicrotask(() => { this._queued = false; this.present(true); }); }
   }
   _flushClears(k) {
     if (!this.ready || !(this._pending.get(k) || []).length) return;

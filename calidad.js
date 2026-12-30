@@ -61,6 +61,14 @@ function calGuess() {
   }
   CAL.guess = lv; CAL.top = top;
 }
+// webgpu.js: once WebGPU has started it knows the GPU's name, which the first guess (made before it) didn't have
+function calGpu() {
+  if (!CAL.ready) return;
+  const g0 = CAL.guess, t0 = CAL.top;
+  calGuess();
+  if (CAL.guess === g0 && CAL.top === t0) return;
+  if (CAL.forced < 0 && CAL.mode === 'auto') calSet(CAL.guess); else calSet(CAL.level);
+}
 // WebGPU's own adapter, where there is one, says more than WebGL's name (a fallback adapter is a software one)
 function calAdapter() {
   if (!CAL.webgpu || !navigator.gpu.requestAdapter) return;

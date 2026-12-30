@@ -236,7 +236,7 @@ try {
     renderer.setSize(RW, RH, false);
     renderer.setClearColor(0x000000, 1);
     renderer.onfail = msg => gpuFallback(msg, true);
-    renderer.init().catch(e => gpuFallback(e.message, false));
+    renderer.init().then(() => { if (typeof calGpu === 'function') calGpu(); }).catch(e => gpuFallback(e.message, false));
   } else renderer = makeGL();
 } catch (e) { renderer = null; }
 // The notch and the rounded corners: where the page may draw but should not put words or buttons (CSS px: left,
