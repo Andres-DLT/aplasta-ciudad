@@ -63,8 +63,8 @@ de la API de `WebGLRenderer` que usa el juego. Rama: `webgpu`.
 - [x] Elección en `index.html` (`?webgpu=`), respaldo a WebGL si no arranca y recarga con WebGL si falla dibujando
 - [x] Calidad automática con el nombre del GPU que da WebGPU (`calGpu`)
 - [x] Pruebas GPU-1 a GPU-4: traducción, 11 estilos y partida WebGPU contra WebGL, respaldo
-- [ ] Capturas (iPhone vertical y horizontal, computadora, WebGPU contra WebGL) y el sí de Andrés
-- [ ] Integrar con `main`, subir `CACHE`, publicar
+- [x] Capturas (iPhone vertical y horizontal, computadora, WebGPU contra WebGL) y el sí de Andrés
+- [x] Integrar con `main`, subir `CACHE`, publicar (versión 52)
 
 ## Notas
 - La física cambia el orden del azar visual de los escombros, que entra en la huella del modo en línea: `NET_V` sube
