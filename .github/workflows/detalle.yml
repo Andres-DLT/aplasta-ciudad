@@ -1,0 +1,29 @@
+# Temporary, only on this branch: what fails in the spec, written where the API can read it
+name: Detalle
+on:
+  push:
+    branches: [ciudades-diag]
+permissions:
+  contents: read
+jobs:
+  espec:
+    name: ${{ matrix.que }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { que: Misiones, areas: MIS SOR NIV REG }
+          - { que: Misiones2, areas: MIS SOR NIV REG }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Preparar el navegador
+        run: cd pruebas && npm install --no-audit --no-fund --loglevel=error > /dev/null && npx playwright install --with-deps chromium > /dev/null 2>&1
+      - name: Correr y anotar lo que falla
+        run: |
+          cd pruebas && (node espec.js ${{ matrix.areas }} > out.txt 2>&1 || true)
+          msg=$(grep -A1 "^FALLA" out.txt | cut -c1-600 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+          if [ -n "$msg" ]; then echo "::warning title=${{ matrix.que }}::$msg"; else echo "::notice title=${{ matrix.que }}::todo pasa ($(grep -c '^pasa' out.txt))"; fi
