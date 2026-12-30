@@ -125,7 +125,7 @@ function worldStep2(dt) {
   updateDebris(dt); updateParticles(dt); updatePuddles(dt); updatePower(dt);
   if (PL.mode !== 'vs') { updateArmy(dt); updateChallenge(dt); }
   aimAt(PL.list[0]);
-  updateStreet(dt); settleColumns();
+  updateStreet(dt); floodStep(dt); settleColumns();
   scoring(dt); emoStep(dt);
   const glow = Math.min(1, burning.length / 45);
   applyTimeOfDay(Math.max(sorDark(), nightStart ? 1 : Math.min(1, clockT() / tune.roundTime)), glow);
@@ -360,7 +360,7 @@ function endScreenTick2(dt) {
 // ---- drawing: both monsters posed once, then the city drawn twice, left half and right half ------------------------------------------
 function renderSplit() {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente(); syncFlood();
   collectSprites(); challengeSprites(); poseBoss();
   const given = [];
   for (const p of PL.list) {

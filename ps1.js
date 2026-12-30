@@ -83,6 +83,11 @@ attribute vec4 aTint;
 #ifdef USE_BURN_ATTR
 attribute float aBurn;
 #endif
+#ifdef USE_FLOOD
+// agua.js: the flood's grid. Each corner: when the wave reaches it, the still water's depth, its crest, and 1 out at sea
+attribute vec4 aFlood;
+uniform vec4 uFl;   // the wave's clock, when the coast starts to drain, how long a drain takes
+#endif
 varying vec3 vUvW;
 varying vec3 vLight;
 varying float vDepth;
@@ -98,7 +103,22 @@ void main() {
 #ifdef USE_INSTANCING
   m = modelMatrix * instanceMatrix;
 #endif
-  vec4 wp = m * vec4(position, 1.0);
+  vec3 pos = position;
+  float flFoam = 0.0;
+#ifdef USE_FLOOD
+  {   // the same sums as agua.js flDepthCell: it rises as the wave reaches it, holds, and drains (the far streets first)
+    float L = uFl.x - aFlood.x, sea = aFlood.w;
+    float ds = max(aFlood.x + 2.5, uFl.y - aFlood.x * 0.35);
+    float dr = 1.0 - smoothstep(ds, ds + uFl.z, uFl.x);
+    float dep = sea > 0.5 ? 0.0 : aFlood.y * smoothstep(0.0, 0.9, L) * dr;
+    float cr = L >= 0.0 ? exp(-L * 1.8) : (sea > 0.5 ? exp(-L * L * 5.0) : 0.0);   // out at sea the swell rises before it passes
+    cr *= aFlood.z * dr;
+    float h = dep + cr;
+    pos.y = h > 0.03 ? (sea > 0.5 ? -1.0 : 0.0) + h + 0.05 : -1.6;   // dry: under the ground (or the sea), out of sight
+    flFoam = clamp(cr * 0.7 - 0.05, 0.0, 1.0) + (L > 0.0 && L < 1.4 ? (1.4 - L) * 0.35 : 0.0) * step(0.5, aFlood.y + sea);
+  }
+#endif
+  vec4 wp = m * vec4(pos, 1.0);
   vec4 mv = viewMatrix * wp;
   vec4 clip = projectionMatrix * mv;
   if (uSnap > 0.5 && clip.w > 0.2) {
@@ -124,6 +144,9 @@ void main() {
   vTint = aTint;
 #else
   vTint = vec4(1.0, 1.0, 1.0, 0.5);
+#endif
+#ifdef USE_FLOOD
+  vTint = vec4(1.0, 1.0, 1.0, clamp(flFoam, 0.0, 1.0));   // the foam, for the fragment (mat 15)
 #endif
 #ifdef USE_BURN_ATTR
   vBurn = aBurn;
@@ -336,8 +359,9 @@ void main() {
     float n = mix(0.5, hash21(floor(w)), uDetail);
     col = mix(vec3(0.18, 0.40, 0.20), vec3(0.28, 0.52, 0.24), n);
     if (abs(l.x) < 1.6 || abs(l.y) < 1.6) col = vec3(0.58, 0.50, 0.38) * (0.92 + 0.14 * n);
-  } else if (m < 7.5) {
+  } else if (m < 7.5 || (m > 14.5 && m < 15.5)) {
     // the sea: a swell, the sun's (or the moon's) glitter, foam along the quay, the fires mirrored
+    // (15: the flood in the streets, agua.js: the same water, churned brown, with the wave's foam in vTint.a)
 #if STYLE == 0
     vec2 w = floor(vWorld.xz * 0.5);
 #else
@@ -350,6 +374,15 @@ void main() {
 #else
     col = mix(col, mix(vec3(0.62, 0.70, 0.86), uFogColor, 0.3), smoothstep(2.1, 2.6, wv) * 0.6);
 #endif
+    if (m > 14.5) {
+      col = mix(col, vec3(0.40, 0.38, 0.28), 0.5);   // churned up: mud and sand in it
+#if STYLE == 0
+      float fo = hash21(floor(vWorld.xz * 1.5) + vec2(floor(uTime * 5.0), 7.0));
+#else
+      float fo = vnoise(vWorld.xz * 1.1 + vec2(uTime * 1.3, -uTime * 0.7));
+#endif
+      col = mix(col, vec3(0.88, 0.92, 0.96), smoothstep(0.15, 0.55, vTint.a * (0.55 + 0.7 * fo)));
+    }
     vec3 vv = normalize(vWorld - cameraPosition);
     vec3 nw = normalize(vec3(0.17 * sin(w.x * 1.3 + uTime * 1.7), 1.0, 0.17 * sin(w.y * 1.1 - uTime * 1.3)));
     float glit = pow(max(dot(reflect(vv, nw), uLightDir), 0.0), 40.0);
@@ -808,6 +841,7 @@ function ps1Mat(o) {
   if (o.tintAttr) defines.USE_TINT_ATTR = '';
   if (o.burnAttr) defines.USE_BURN_ATTR = '';
   if (o.cut) defines.CUTAWAY = '';
+  if (o.flood) { defines.USE_FLOOD = ''; u.uFl = { value: new THREE.Vector4(0, 0, 1, 0) }; }   // agua.js
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT_STD, fragmentShader: FRAG_STD, defines, side: o.side });
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
   return m;

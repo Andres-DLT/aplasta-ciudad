@@ -36,7 +36,7 @@ const MON = {
     stats: [4, 5, 1],
   },
   pulpo: {
-    name: 'PULPO MARINO', tag: 'PULPO', line: 'LLEGA POR LA COSTA · SUS TENTÁCULOS ARRASTRAN EDIFICIOS',
+    name: 'PULPO MARINO', tag: 'PULPO', line: 'LLEGA CON UN TSUNAMI · SUS TENTÁCULOS ARRASTRAN EDIFICIOS',
     hp: 1, armor: 1, walk: 1.05, water: 1.7, rad: 2.7, stepShake: 0.5, stomp: 1,
     punch: { kind: 'lash', reach: 1.6, radius: 0.95, dmg: 1.5 },
     special: 'drag', spName: 'TENTÁCULOS', spLong: 'TENTÁCULOS QUE ARRASTRAN', range: 1.0, angle: 1.35, cost: 0.95,

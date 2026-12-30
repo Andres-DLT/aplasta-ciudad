@@ -50,6 +50,7 @@ function initWorld() {
   initArmy(worldScene);
   initProps(worldScene);
   initStreet(worldScene);
+  initFlood(worldScene);   // agua.js
   worldReady = true;
 }
 function useMonster() { // the chosen monster's model stands in the world (the others wait off stage)
@@ -146,7 +147,7 @@ function resetRun() {
   if (PL.n === 1) PL.list = [];
   useMonster();
   M = newMonster();
-  resetCity(); toOpenSpot(M, MK().rad); resetArmy(); resetLamps(); clearPuddles(); resetProps(); resetChallenge(); HX.beam = null;
+  resetCity(); toOpenSpot(M, MK().rad); resetArmy(); resetLamps(); clearPuddles(); resetProps(); resetChallenge(); clearFlood(); HX.beam = null;
   HX.banner = null; HX.popups.length = 0; emoReset(); HX.hurtT = 0; HX.blackT = 0;
   HX.hpShow = maxHp(); HX.cityFlash = 0; HX.lastCity = 0; HX.multPop = 0; HX.lastMult = 1; HX.introB = 0; HX.trail.length = 0;
   vreset(seed);
@@ -177,7 +178,7 @@ function control(dt, ctl) {
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   let wx = sy * iz - cy * ix, wz = cy * iz + sy * ix;
   const len = Math.hypot(wx, wz), busy = m.act !== null;
-  const K = MK(), wet = m.z > 78.5;
+  const K = MK(), wet = m.z > 78.5 || floodDepth(m.x, m.z) > 0.5;   // agua.js: the flood is water too
   const cap = tune.walkSpeed * K.walk * PERK.walk * (wet ? K.water : 1) * (busy ? 0.25 : m.charging ? 1 : m.breathing ? (K.own === 'propulsor' ? 1.5 : 0.6) : 1) * amt * (1 + 0.35 * titanK()) * vsEffects(m, dt);
   let tvx = 0, tvz = 0;
   if (len > 0) {
@@ -264,6 +265,7 @@ function doStomp() {
   hitBlocks(cx, 0, cz, R, tune.stompDamage * (big > 1.2 ? 2 : 1), { cause: 'stomp', disc: true, maxY: tune.stompMaxHeight * big * big, radial: true, speed: 13 });
   meleeArmy(cx, cz, R, 0, 0, 'stomp'); bossMelee(cx, cz, R, tune.bossStompDamage * PERK.stomp, 'stomp'); vsStomp(m, cx, cz, R);
   breakLamps(cx, cz, R + 1); geShock(cx, cz, R * 1.6, 7);
+  if (monKind === 'pulpo') floodStomp(m);   // agua.js: the octopus raises a wave of its own, once the last one has drained
   G.shake = Math.max(G.shake, 0.9); G.freeze = Math.max(G.freeze, Math.round(tune.hitPause * 60 * 1.5));
   sfx('stomp'); rumble(0.8, 110); cam.kick = Math.max(cam.kick, 0.7);
   // a ring of dust running out over the ground, a ring of force, cracks left in the street
@@ -597,7 +599,7 @@ function updateCamera(dt) {
 // a foot comes down: dust or water, a small shake, a thud
 function footstep(side) {
   const m = M, s = side ? 1 : -1, x = m.x + Math.cos(m.yaw) * 1.8 * s, z = m.z - Math.sin(m.yaw) * 1.8 * s;
-  fxStep(x, z, z > 78.5);
+  fxStep(x, z, z > 78.5, floodDepth(x, z));   // agua.js: in the flood, a splash at its surface
   const K = MK();
   G.shake = Math.max(G.shake, tune.stepShake * K.stepShake * (1 + 2 * titanK()));
   breakLamps(m.x, m.z, K.rad + 1.2);
@@ -663,7 +665,7 @@ function playerStep(dt) {
   // the rise from the sea, at the pier
   const rt = st.t - (m.riseAt || 0);
   m.y = -18 * (1 - ease3(rt / 2.4));
-  if (m.splash === 0 && rt > 0.05) { m.splash = 1; splashes(m.x, m.z, 26); sfx('splash'); G.shake = 0.6; if (monKind === 'pulpo') showBanner('¡LLEGA POR LA COSTA!', 1.8, '#d49aff'); }
+  if (m.splash === 0 && rt > 0.05) { m.splash = 1; splashes(m.x, m.z, 26); sfx('splash'); G.shake = 0.6; if (monKind === 'pulpo') { showBanner('¡LLEGA POR LA COSTA!', 1.8, '#d49aff'); floodRise(m); } }   // agua.js: a tsunami comes in with it
   if (m.splash === 1 && rt > 0.9) { m.splash = 2; splashes(m.x, m.z, 18); sfx('splash', 0.6); }
   if (m.splash === 2 && rt > 1.7) { m.splash = 3; splashes(m.x, m.z, 14); G.shake = 0.5; }
   if (m.splash === 3 && rt > 2.45) { m.splash = 4; startRoar(1); }
@@ -699,7 +701,7 @@ function worldStep(dt) {
   const st = state;
   updateFire(dt); fireVisuals(); settleColumns(); updateBuildings(dt);
   updateDebris(dt); updateParticles(dt); updatePuddles(dt); updatePower(dt);
-  updateArmy(dt); updateChallenge(dt); updateStreet(dt); settleColumns();
+  updateArmy(dt); updateChallenge(dt); updateStreet(dt); floodStep(dt); settleColumns();
   scoring(dt); emoStep(dt); retoStep();   // reto.js: a friend's score to beat
   // the sky: sunset at the start, night lit by fire at the end
   const glow = Math.min(1, burning.length / 45);
@@ -847,7 +849,7 @@ function titleCamera() { // a slow look over the city from the sea, before the m
 }
 function renderWorld(showMonster) {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente(); syncFlood();
   collectSprites(); challengeSprites();
   monster.root.visible = showMonster;
   if (showMonster) { poseMonster(); poseBoss(); drawBeam(); drawPuddles(); }
