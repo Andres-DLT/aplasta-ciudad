@@ -27,6 +27,10 @@ const SHARED = {
   uCutA: { value: new THREE.Vector3() }, uCutB: { value: new THREE.Vector3() }, uCutR: { value: 0 },   // the cutaway (city.js cityCut)
   uMapTex: { value: null },                         // a real city's streets (cities.js), painted on the ground
   uMapOn: { value: 0 },
+  uFacade: { value: new THREE.Vector4(0, 0, 0, 0) },  // texturas.js: kind of front (0 plain, 1 shutters, 2 white sash, 3 signs, 4 arched, 5 deep), how many, -, -
+  uFacadeCol: { value: new THREE.Vector3(0.3, 0.45, 0.32) },
+  uFacadeTex: { value: null },
+  uFacadeOn: { value: 0 },
   uMapZ: { value: 64 },
   // the style (style.js): how much texture noise, how much of a glow survives real light, the sun's shadow
   uDetail: { value: STYLE.detail === undefined ? 1 : STYLE.detail },
@@ -193,6 +197,10 @@ uniform float uFogMax;
 uniform sampler2D uMapTex;
 uniform float uMapOn;
 uniform float uMapZ;
+uniform vec4 uFacade;
+uniform vec3 uFacadeCol;
+uniform sampler2D uFacadeTex;
+uniform float uFacadeOn;
 uniform vec3 uAmbient;
 uniform vec3 uCutA;
 uniform vec3 uCutB;
@@ -273,16 +281,38 @@ void main() {
     // painted wall or smooth stone (cities.js): the tint is the colour; from -0.5 up it has windows
     float sd = -seed;
     col = vTint.rgb * (0.93 + 0.1 * nh(q * 0.5 + sd * 31.0));
+    if (uFacadeOn > 0.0 && side > 0.5) col = mix(col, col * 1.6 * texture2D(uFacadeTex, fract(tx / 8.0)).rgb, 0.55 * uFacadeOn);   // the city's own painted front (tex/)
     if (side > 0.5) {
       if (mod(q.y, 8.0) < 0.6) col *= mix(1.0, 0.9, uPattern);
       float hasWin = step(sd, 0.5) * step(0.2, hash21(vec2(sd * 7.0, 2.7)));
-      if (hasWin > 0.5 && q.x >= 2.0 && q.x <= 5.0 && q.y >= 3.0 && q.y <= 5.0) {
+      float fk = uFacade.x, own = step(hash21(vec2(sd * 13.0, 9.1)), uFacade.y);   // texturas.js: this city's kind of front, on some of its walls
+      if (hasWin > 0.5 && fk > 3.5 && fk < 4.5 && own > 0.5) {
+        // tall windows with a rounded top and an iron rail under them (Paris, Rome)
+        vec2 w = tx - vec2(3.5, 2.6);
+        float inWin = step(abs(w.x), 1.05) * step(0.0, w.y) * step(w.y, 2.4) * step(length(vec2(w.x, max(w.y - 1.4, 0.0))), 1.05);
+        float rail = step(abs(w.x), 1.4) * step(abs(w.y + 0.15), 0.18);
+        if (inWin > 0.5) { winE = step(hash21(vec2(sd * 91.0, 5.3)), 0.24 + 0.7 * uNight); col = vec3(0.09, 0.11, 0.19); }
+        else if (rail > 0.5) col = vec3(0.12, 0.12, 0.14);
+        else if (step(abs(w.x), 1.35) * step(-0.1, w.y) * step(w.y, 2.75) > 0.5) col *= 1.1;   // the stone frame
+      } else if (hasWin > 0.5 && q.x >= 2.0 && q.x <= 5.0 && q.y >= 3.0 && q.y <= 5.0) {
         if (q.x < 2.5 || q.x > 4.5 || q.y < 3.5) {
           col *= 1.08;
+          if (own > 0.5 && fk > 1.5 && fk < 2.5) col = vec3(0.93, 0.92, 0.88);   // white sash frames (London)
         } else {
           winE = step(hash21(vec2(sd * 91.0, 5.3)), 0.24 + 0.7 * uNight);
-          col = vec3(0.09, 0.11, 0.19);
+          col = fk > 4.5 && own > 0.5 ? vec3(0.05, 0.04, 0.04) : vec3(0.09, 0.11, 0.19);   // a deep opening, no glass (Cairo)
+          if (own > 0.5 && fk > 1.5 && fk < 2.5 && abs(tx.y - 4.25) < 0.12) col = vec3(0.93, 0.92, 0.88);   // the sash bar
         }
+      }
+      // shutters beside the window, in the city's colour (Rome's green, Mexico's blues and ochres)
+      if (hasWin > 0.5 && own > 0.5 && fk > 0.5 && fk < 1.5 && (q.x == 1.0 || q.x == 6.0) && q.y >= 3.0 && q.y <= 5.0) {
+        col = uFacadeCol * (0.85 + 0.25 * hash21(vec2(sd * 5.0, q.y))) * (mod(tx.y * 3.0, 1.0) < 0.5 ? 1.0 : 0.82);
+      }
+      // signs up the side of a building, lit at night (Tokyo)
+      if (fk > 2.5 && fk < 3.5 && own > 0.5 && q.x <= 0.0) {
+        float sh = hash21(vec2(sd * 3.0, floor(tx.y / 4.0)));
+        vec3 sc = sh < 0.33 ? vec3(0.95, 0.25, 0.45) : sh < 0.66 ? vec3(0.25, 0.75, 0.95) : vec3(0.98, 0.82, 0.25);
+        col = sc * 0.8; winE = 0.4 + 0.6 * uNight; winC = sc;
       }
     } else col *= 0.86;
   } else if (m < 2.5) {
@@ -618,6 +648,11 @@ uniform vec3 uMoonSky;
 uniform float uNight;
 uniform float uLevels;
 uniform float uTime;
+uniform vec4 uCloud;      // texturas.js: x where clouds start (lower: more sky covered), y their size, z wind, w high streaks
+uniform vec3 uCloudTint;
+uniform vec4 uHaze;       // rgb: a band of haze over the horizon, a: how thick
+uniform sampler2D uSkyTex;
+uniform float uSkyTexOn;  // a painted sky of the city's own (tex/, made with herramientas/texturas-ia), over the drawn one
 varying vec3 vDir;
 ${GLSL_COMMON}
 void main() {
@@ -666,7 +701,7 @@ void main() {
 #else
   if (d.y > 0.0) {
 #endif
-    vec2 cp = d.xz / (d.y + 0.10) * 1.4 + vec2(uTime * 0.010, uTime * 0.004);
+    vec2 cp = d.xz / (d.y + 0.10) * uCloud.y + vec2(uTime * 0.010, uTime * 0.004) * uCloud.z;
 #if STYLE == 2
     cp = floor(cp * 7.0) / 7.0;          // blocks: square clouds
 #endif
@@ -676,7 +711,7 @@ void main() {
 #elif STYLE == 4
     float cov = smoothstep(0.30, 0.62, n) * smoothstep(0.0, 0.06, d.y);    // a low, heavy overcast
 #else
-    float cov = smoothstep(0.50, 0.70, n) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.50, 0.85, d.y));
+    float cov = smoothstep(uCloud.x, uCloud.x + 0.2, n) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.50, 0.85, d.y));
 #endif
     float side = 0.5 + 0.5 * dot(normalize(d.xz + vec2(0.0001)), normalize(ld.xz + vec2(0.0001)));
     float rim = smoothstep(0.50, 0.62, n) - smoothstep(0.62, 0.78, n);
@@ -694,8 +729,25 @@ void main() {
 #elif STYLE == 4
     cc = mix(vec3(0.05, 0.05, 0.08), uHorizon * 1.6, 1.0 - smoothstep(0.0, 0.30, d.y)) * (0.75 + 0.5 * n);
 #endif
+    cc *= uCloudTint;
     c = mix(c, cc, cov * 0.88);
+#if STYLE != 0 && STYLE != 4 && STYLE != 8
+    if (uCloud.w > 0.0) {   // high streaks of cirrus, combed by the wind, that catch the low sun
+      vec2 hp = d.xz / (d.y + 0.25) * vec2(0.5, 3.2) + vec2(uTime * 0.004 * uCloud.z, 0.0);
+      float hs = smoothstep(0.55, 0.85, vnoise(hp) * 0.7 + vnoise(hp * 3.1 + 2.0) * 0.3) * smoothstep(0.05, 0.25, d.y) * uCloud.w;
+      vec3 hc = mix(vec3(1.0, 0.97, 0.94), uSun * 0.9 + vec3(0.1, 0.05, 0.08), 0.5 + 0.5 * side * (1.0 - uNight));
+      c = mix(c, mix(hc, vec3(0.12, 0.1, 0.18), uNight * 0.8), hs * 0.55);
+    }
+#endif
   }
+#if STYLE != 0
+  c = mix(c, uHaze.rgb, uHaze.a * (1.0 - smoothstep(0.0, 0.22, d.y)));
+  if (uSkyTexOn > 0.0) {
+    vec2 st = vec2(atan(d.x, -d.z) / 6.2832 + 0.5, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.1416);
+    vec3 sk = texture2D(uSkyTex, st).rgb;
+    c = mix(c, sk * mix(vec3(1.0), uSkyTop * 0.6 + 0.2, uNight), uSkyTexOn * smoothstep(-0.02, 0.06, d.y));
+  }
+#endif
 #if STYLE == 0
   float dd = bayer4(gl_FragCoord.xy);
   c = floor(clamp(c, 0.0, 1.0) * uLevels + dd) / uLevels;
@@ -714,6 +766,11 @@ const SKY_U = {
   uNight: SHARED.uNight,
   uLevels: SHARED.uLevels,
   uTime: SHARED.uTime,
+  uCloud: { value: new THREE.Vector4(0.5, 1.4, 1, 0) },
+  uCloudTint: { value: new THREE.Vector3(1, 1, 1) },
+  uHaze: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uSkyTex: { value: null },
+  uSkyTexOn: { value: 0 },
 };
 
 // ---- sprites: quads cut from the effects atlas (fx.js), facing the camera or lying on the ground ------------
@@ -1005,5 +1062,6 @@ function applyTimeOfDay(tod, fireGlow, noCity) {   // noCity: a picture that is 
   SHARED.uFogFar.value = mx(TOD_A.far, TOD_B.far);
   SKY_U.uSunSky.value.copy(SHARED.uLightDir.value); SKY_U.uMoonSky.value.set(-0.55, 0.42, -0.72).normalize(); SHARED.uShadowK.value = 1;
   if (city) climaSky(s, t);   // clima.js: the city's own light and fog, and its sun and moon where they really are
+  if (typeof texSky === 'function') texSky(city);   // texturas.js: the city's own clouds, haze and fronts
   SHARED.uNight.value = STYLE.night ? Math.max(0.85, s) : s;
 }
