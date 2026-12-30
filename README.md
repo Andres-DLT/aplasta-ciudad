@@ -2,6 +2,8 @@
 
 [Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de aplasta-ciudad](https://andres-dlt.github.io/?lang=es&q=aplasta-ciudad)
 
+[Código](#guía-del-código) · [Inicio local](#ejecutarlo-en-local) · [Pruebas](#pruebas) · [Récords mundiales (Supabase)](#récords-mundiales-supabase)
+
 Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientras el ejército intenta detenerte. Juego de arcade en 3D que se ve como una acuarela pintada a mano, hecho con JavaScript y three.js, que se juega en el navegador con teclado, pantalla táctil o control.
 
 **Jugar:** https://andres-dlt.github.io/aplasta-ciudad/
@@ -11,6 +13,10 @@ Eres un monstruo gigante que arrasa una ciudad costera en cuatro minutos mientra
 ## Guía del código
 
 Para ajustar una partida, sigue la lógica de [`game.js`](game.js) y las reglas de [`campaign.js`](campaign.js). Comprueba que ganar una ciudad permite continuar la campaña y revisa los escenarios de [`pruebas/`](pruebas/).
+
+### Comprobación práctica
+
+La puntuación local y la tabla mundial son independientes. Si una campaña válida falla al guardar, anota el nivel y el modo de juego. Compara el límite de campaña de [records.sql](supabase/records.sql) con el de la función desplegada. El archivo del repositorio admite los niveles 1 a 9. Publicar la web no actualiza automáticamente la base de datos.
 
 ## Prueba guiada
 
@@ -232,7 +238,7 @@ El juego suma en el mismo servidor cuántas veces pasa algo cada día (se abrió
 
 ## Ejecutarlo en local
 
-No necesita instalación ni servidor: abre `index.html` en un navegador con WebGL. El juego sin internet y la instalación solo funcionan servidos por HTTPS o desde `localhost`.
+Para una partida local, abre `index.html` en un navegador con WebGL. Para probar la instalación y la caché sin conexión, ejecuta `python -m http.server 8000 --bind 127.0.0.1` en la raíz y visita [localhost:8000](http://localhost:8000).
 
 ## App de iPhone y Android
 
