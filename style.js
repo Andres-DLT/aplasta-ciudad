@@ -176,6 +176,24 @@ void main() {
   gl_FragColor = vec4(c * smoothstep(uThr, uThr + 0.25, l), 1.0);
 }
 `;
+// what burns: bright and warm (fire, embers, explosions, the beam), never the white of the paper or of the sky
+const HOT_FRAG = `
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+varying vec2 vUv;
+void main() {
+  vec3 c = vec3(0.0);
+  c += texture2D(uTex, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
+  c += texture2D(uTex, vUv + uTexel * vec2( 1.0, -1.0)).rgb;
+  c += texture2D(uTex, vUv + uTexel * vec2(-1.0,  1.0)).rgb;
+  c += texture2D(uTex, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
+  c *= 0.25;
+  float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
+  float chroma = (hi - lo) / max(hi, 0.001);
+  float k = smoothstep(0.6, 0.95, hi) * smoothstep(0.35, 0.7, chroma);
+  gl_FragColor = vec4(c * k, 1.0);
+}
+`;
 // ---- the weather over the picture (clima.js): uWx is rain, snow, sand and petals, each 0 to 1 -----------------------
 // wxOver gives what lies over the picture, premultiplied: rgb already times its alpha. far: 0 near, 1 the sky
 const WX_GLSL = `
@@ -276,6 +294,12 @@ uniform float uPool;
 uniform float uMottle;
 uniform float uPencil;
 uniform float uPosterMix;
+uniform sampler2D uHot;
+uniform float uHotK;
+uniform float uAO;
+uniform float uDof;
+uniform float uFocus;
+uniform vec3 uAOCol;
 varying vec2 vUv;
 ` + WX_GLSL + `
 float lin(float d) { return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
@@ -304,6 +328,27 @@ void main() {
   }
   vec3 c = texture2D(uTex, uv).rgb;
   if (uBleed > 0.0) c = mix(c, blur9(uv), uBleed);
+  float dz = lin(texture2D(uDepth, uv).r);
+  if (uDof > 0.0) {      // the photo's lens (foto.js): sharp at the monster, softer before and behind, the sky softest
+    float coc = smoothstep(0.08, 0.7, abs(dz - uFocus) / max(uFocus, 1.0)) * uDof;
+    if (coc > 0.01) c = mix(c, blur9(uv), coc * 0.92);
+  }
+  if (uAO > 0.0 && dz < 260.0) {
+    // soft shade in the corners: where nearby pixels stand closer to the eye than this one (a wall meeting the street,
+    // a gap between buildings), a little of the painted violet shadow; it fades with distance, so the skyline stays clean
+    float rad = clamp(28.0 / dz, 0.6, 9.0) * 3.0, occ = 0.0;
+    int N = uAO > 1.5 ? 10 : 6;
+    float ang = h21(gl_FragCoord.xy) * 6.2832;
+    for (int i = 0; i < 10; i++) {
+      if (i >= N) break;
+      float fi = float(i), t = ang + fi * 2.39996, rr = rad * (0.35 + 0.65 * fract(fi * 0.618 + 0.3));
+      float d1 = lin(texture2D(uDepth, uv + vec2(cos(t), sin(t)) * rr * uTexel).r);
+      float dd = (dz - d1) / dz;
+      occ += smoothstep(0.004, 0.05, dd) * (1.0 - smoothstep(0.08, 0.25, dd));   // closer, but not a whole other object in front
+    }
+    occ = occ / float(N) * (1.0 - smoothstep(90.0, 260.0, dz));
+    c = mix(c, c * uAOCol, occ * 0.55 * uAO / (uAO + 0.4));
+  }
   if (uPool > 0.0) {     // the pigment gathers at the edge of each wash, a darker rim
     vec2 o = uTexel * 1.6;
     float l0 = dot(c, vec3(0.33));
@@ -350,6 +395,15 @@ void main() {
     b += texture2D(uBloom, vUv + uBTexel * vec2( 0.0,  6.0)).rgb * 0.05;
     b += texture2D(uBloom, vUv + uBTexel * vec2( 0.0, -6.0)).rgb * 0.05;
     c += b * uBloomK;
+  }
+  if (uHotK > 0.0) {     // the glow of what burns: fire, explosions and the beam bleed light into the paper around them
+    vec3 h = vec3(0.0);
+    h += texture2D(uHot, vUv).rgb * 0.16;
+    for (int k = 0; k < 12; k++) {
+      float t = float(k) * 0.5236 + (k < 6 ? 0.0 : 0.26), rr = (k < 6 ? 2.5 : 6.0) + mod(float(k), 2.0);
+      h += texture2D(uHot, vUv + uBTexel * vec2(cos(t), sin(t)) * rr).rgb * (k < 6 ? 0.09 : 0.05);
+    }
+    c += h * uHotK * (1.0 - 0.35 * step(0.5, uPaper) * dot(c, vec3(0.33)));   // on paper, less over what is already light
   }
   if (uRain > 0.0) {
     // two sheets of rain streaks, slanted, falling at different speeds
@@ -406,6 +460,8 @@ function postSetup(w, h) {
     const P = STYLE.post;
     POST.bright = new THREE.ShaderMaterial({ uniforms: { uTex: { value: null }, uTexel: { value: new THREE.Vector2() }, uThr: { value: P.bloomThr } },
       vertexShader: POST_VERT, fragmentShader: BRIGHT_FRAG, depthTest: false, depthWrite: false });
+    POST.hotMat = new THREE.ShaderMaterial({ uniforms: { uTex: { value: null }, uTexel: { value: new THREE.Vector2() } },
+      vertexShader: POST_VERT, fragmentShader: HOT_FRAG, depthTest: false, depthWrite: false });
     POST.final = new THREE.ShaderMaterial({
       uniforms: {
         uTex: { value: null }, uDepth: { value: null }, uBloom: { value: null },
@@ -419,6 +475,8 @@ function postSetup(w, h) {
         uBleed: { value: P.bleed || 0 }, uPaper: { value: P.paper || 0 }, uPoster: { value: P.poster || 0 }, uFilm: { value: P.film || 0 },
         uPool: { value: P.pool || 0 }, uMottle: { value: P.mottle || 0 }, uPencil: { value: P.pencil || 0 }, uPosterMix: { value: P.posterMix === undefined ? 1 : P.posterMix },
         uWx: { value: new THREE.Vector4() }, uWxTint: { value: new THREE.Vector3(0.86, 0.68, 0.44) },
+        uHot: { value: null }, uHotK: { value: 0 }, uAO: { value: 0 }, uDof: { value: 0 }, uFocus: { value: 40 },
+        uAOCol: { value: new THREE.Vector3().fromArray(P.aoCol || [0.72, 0.68, 0.86]) },
       },
       vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false });
     POST.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.final);
@@ -426,18 +484,20 @@ function postSetup(w, h) {
     POST.scene.add(POST.quad);
   }
   if (POST.w === w && POST.h === h) return;
-  if (POST.rt) { POST.rt.dispose(); POST.small.dispose(); }
+  if (POST.rt) { POST.rt.dispose(); POST.small.dispose(); POST.hot.dispose(); }
   POST.w = w; POST.h = h;
   POST.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, samples: POST.samples || 4 });
   POST.rt.depthTexture = new THREE.DepthTexture(w, h);
   POST.rt.depthTexture.type = THREE.UnsignedIntType;
   const sw = Math.max(1, Math.floor(w / 4)), sh = Math.max(1, Math.floor(h / 4));
   POST.small = new THREE.WebGLRenderTarget(sw, sh, { depthBuffer: false });
+  POST.hot = new THREE.WebGLRenderTarget(sw, sh, { depthBuffer: false });
   POST.final.uniforms.uTexel.value.set(1 / w, 1 / h);
   POST.final.uniforms.uBTexel.value.set(1 / sw, 1 / sh);
   POST.final.uniforms.uOutlineW.value = Math.max(1, h / 360) * (STYLE.post.outlineK || 1);
   SHARED.uPxK.value = h / 720;
   POST.bright.uniforms.uTexel.value.set(1 / w, 1 / h);
+  POST.hotMat.uniforms.uTexel.value.set(1 / w, 1 / h);
 }
 
 // ---- the size of the picture ---------------------------------------------------------------------------
@@ -498,19 +558,60 @@ function watchFrames() {
   }
   if (q !== QUALITY) { QUALITY = q; PERF.slow = 0; VW = 0; styleResize(lastCss[0], lastCss[1]); PERF.skip = 20; }
 }
+// ---- each city's own colour, over the style's: a warm or cool cast, how much colour, a lift in the shade ----------------
+// sat multiplies the style's; gain tints the light, lift the dark. Eased in over a second when the city changes.
+const GRADE = {
+  cdmx: { gain: [1.03, 0.99, 0.96], lift: [0.012, 0.0, 0.01], sat: 1.06 },     // the warm stone of Reforma, a rose dusk
+  nyc: { gain: [0.97, 0.99, 1.04], lift: [0.0, 0.006, 0.02], sat: 0.94 },      // steel and cold winter light
+  tokyo: { gain: [1.0, 0.97, 1.04], lift: [0.015, 0.0, 0.03], sat: 1.12 },     // neon: magenta in the dark, blue at the edge
+  paris: { gain: [1.04, 0.99, 0.95], lift: [0.02, 0.008, 0.0], sat: 1.02 },     // golden hour on zinc and limestone
+  rio: { gain: [1.02, 1.01, 0.97], lift: [0.0, 0.012, 0.012], sat: 1.14 },      // full sun, turquoise sea
+  cairo: { gain: [1.05, 0.99, 0.9], lift: [0.02, 0.012, 0.0], sat: 0.96 },      // ochre sand and dust
+  gdl: { gain: [1.02, 0.98, 1.02], lift: [0.012, 0.0, 0.02], sat: 1.08 },       // jacaranda violet and quarry pink
+  london: { gain: [0.97, 1.0, 1.0], lift: [0.008, 0.012, 0.014], sat: 0.86 },   // a grey-green damp afternoon
+  rome: { gain: [1.05, 1.0, 0.93], lift: [0.02, 0.01, 0.0], sat: 1.04 },        // travertine in a golden afternoon
+};
+const GRADE_NOW = { gain: [1, 1, 1], lift: [0, 0, 0], sat: 1 };
+function styleGrade(U, P) {
+  const g = (STYLE === STYLES.paint || STYLE.grade) && typeof CITY !== 'undefined' && GRADE[CITY.theme] || null, k = 0.05;
+  for (let i = 0; i < 3; i++) {
+    GRADE_NOW.gain[i] += ((g ? g.gain[i] : 1) - GRADE_NOW.gain[i]) * k;
+    GRADE_NOW.lift[i] += ((g ? g.lift[i] : 0) - GRADE_NOW.lift[i]) * k;
+  }
+  GRADE_NOW.sat += ((g ? g.sat : 1) - GRADE_NOW.sat) * k;
+  U.uGain.value.set(P.gain[0] * GRADE_NOW.gain[0], P.gain[1] * GRADE_NOW.gain[1], P.gain[2] * GRADE_NOW.gain[2]);
+  U.uLift.value.set(P.lift[0] + GRADE_NOW.lift[0], P.lift[1] + GRADE_NOW.lift[1], P.lift[2] + GRADE_NOW.lift[2]);
+  U.uSat.value = P.sat * GRADE_NOW.sat;
+}
 function styleEnd(cam) {
   if (!HIRES) { if (typeof climaOverlay === 'function') climaOverlay(); return; }
   if (!renderer) return;
   if (typeof climaWx === 'function') POST.final.uniforms.uWx.value.copy(climaWx());
   if (!MANUAL) watchFrames();
   const P = STYLE.post;
-  if (cam) { POST.final.uniforms.uNear.value = cam.near; POST.final.uniforms.uFar.value = cam.far; }
-  if (P.bloom > 0 || P.tilt || P.bleed) {
+  const U = POST.final.uniforms, B = cal();
+  if (cam) { U.uNear.value = cam.near; U.uFar.value = cam.far; }
+  // calidad.js: the glow of the fires and the soft corners, by level; the photo's lens whenever the photo asks for it
+  const dof = typeof fotoDof === 'function' ? fotoDof() : 0;
+  U.uHotK.value = B.bloom ? (P.hot === undefined ? 1.3 : P.hot) : 0;
+  U.uAO.value = P.ao === 0 ? 0 : B.ao;
+  U.uDof.value = dof > 0 ? 1 : 0;
+  if (dof > 0) U.uFocus.value = dof;
+  styleGrade(U, P);
+  if (P.bloom > 0 || P.tilt || P.bleed || dof > 0) {
     POST.quad.material = POST.bright;
     POST.bright.uniforms.uTex.value = POST.rt.texture;
+    POST.bright.uniforms.uThr.value = dof > 0 && !(P.bleed || P.tilt) ? -1 : P.bloomThr;   // the lens needs the whole picture, small
     renderer.setRenderTarget(POST.small);
     renderer.render(POST.scene, POST.cam);
   }
+  if (U.uHotK.value > 0) {
+    POST.quad.material = POST.hotMat;
+    POST.hotMat.uniforms.uTex.value = POST.rt.texture;
+    renderer.setRenderTarget(POST.hot);
+    renderer.render(POST.scene, POST.cam);
+  }
+  U.uHot.value = POST.hot.texture;
   POST.quad.material = POST.final;
   POST.final.uniforms.uTex.value = POST.rt.texture;
   POST.final.uniforms.uDepth.value = POST.rt.depthTexture;

@@ -10,7 +10,7 @@
 // COMPARTIR at the end of a round (share.js) stays the card with the score; this is the picture alone, framed by hand.
 
 const FOTO = {
-  on: false, el: null, deco: null, T: [0, 9, 0], yaw: 0, pitch: 0.4, dist: 40, lens: 1, f: 0, mon: true, mark: true, hide: false,
+  on: false, el: null, deco: null, T: [0, 9, 0], yaw: 0, pitch: 0.4, dist: 40, lens: 1, f: 0, mon: true, mark: true, dof: true, hide: false,
   ptr: new Map(), pin: null, tap: null, res: null, busy: false, toastT: 0, sig: '', pend: 0,
 };
 // A filter: CSS filter functions, applied the same way to the picture on screen (CSS) and to the saved photo (here,
@@ -140,6 +140,9 @@ function fotoSetF(i) { FOTO.f = i; fotoApply(); sfx('ui_change'); fotoToast(desc
 function fotoSetMon(on) { FOTO.mon = on; fotoRenderUi(); sfx('ui_change'); fotoToast(on ? t('Con el monstruo', 'Monster in') : t('Sin el monstruo', 'Monster out'), 1.2); }
 function fotoSetLens(i) { FOTO.lens = i; fotoRenderUi(); sfx('ui_change'); fotoToast(t('Lente: ', 'Lens: ') + desc2(FOTO_LENS[i]), 1.2); }
 function fotoSetMark(on) { FOTO.mark = on; fotoApply(); sfx('ui_change'); fotoToast(on ? t('Con el nombre del juego', "With the game's name") : t('Sin el nombre del juego', "Without the game's name"), 1.2); }
+function fotoSetDof(on) { FOTO.dof = on; fotoRenderUi(); sfx('ui_change'); fotoToast(on ? t('Fondo desenfocado', 'Background out of focus') : t('Todo nítido', 'All in focus'), 1.2); }
+// style.js asks this each frame: how far away to focus (the photo's target), or 0 for no lens blur
+function fotoDof() { return FOTO.on && FOTO.dof && HIRES ? FOTO.dist : 0; }
 const desc2 = o => LANG === 'en' ? o.en : o.es;
 
 // the cinema bars, the dark edge and the mark: the same sizes on screen and on the saved photo (fotoDeco below)
@@ -296,7 +299,7 @@ function fotoBuild() {
       if (typeof startAudio === 'function') startAudio();
       const k = b.dataset.k;
       if (k === 'back') fotoClose(); else if (k === 'shot') fotoShoot();
-      else if (k === 'mon') fotoSetMon(!FOTO.mon); else if (k === 'mark') fotoSetMark(!FOTO.mark);
+      else if (k === 'mon') fotoSetMon(!FOTO.mon); else if (k === 'mark') fotoSetMark(!FOTO.mark); else if (k === 'dof') fotoSetDof(!FOTO.dof);
       else if (k === 'lens') fotoSetLens((FOTO.lens + 1) % FOTO_LENS.length);
       else if (k === 'f') fotoSetF(Number(b.dataset.i));
       else if (k === 'share') fotoShare(); else if (k === 'save') fotoSave(); else if (k === 'again') fotoAgain();
@@ -314,6 +317,7 @@ function fotoRenderUi(focus) {   // the bars over the picture: drawn once when t
     h += '<b class="ttl">' + t('Modo foto', 'Photo mode') + '</b><span class="tgs">';
     h += '<button class="pill" data-k="mon" aria-label="' + t('Monstruo en la foto', 'Monster in the photo') + '">' + fotoIco('mon') + '<span>' + t('Monstruo', 'Monster') + '</span></button>';
     h += '<button class="pill on" data-k="lens" aria-label="' + t('Lente', 'Lens') + '">' + fotoIco('lens') + '<span class="ln"></span></button>';
+    if (HIRES) h += '<button class="pill" data-k="dof" aria-label="' + t('Fondo desenfocado', 'Background out of focus') + '">' + fotoIco('lens') + '<span>' + t('Fondo', 'Depth') + '</span></button>';
     h += '<button class="pill" data-k="mark" aria-label="' + t('Nombre del juego en la foto', "The game's name on the photo") + '">' + fotoIco('tag') + '<span>' + t('Marca', 'Logo') + '</span></button>';
     h += '</span></div><div class="bot"><div class="filt" role="radiogroup" aria-label="' + t('Filtro', 'Filter') + '">';
     FOTO_FILT.forEach((F, i) => { h += '<button class="chip" role="radio" data-k="f" data-i="' + i + '"><i style="filter:' + (fotoCss(F) || 'none') + '"></i>' + desc2(F) + '</button>'; });
@@ -321,7 +325,7 @@ function fotoRenderUi(focus) {   // the bars over the picture: drawn once when t
     ui.innerHTML = h;
   }
   const set = (sel, on) => { const b = ui.querySelector(sel); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } };
-  set('[data-k="mon"]', FOTO.mon); set('[data-k="mark"]', FOTO.mark);
+  set('[data-k="mon"]', FOTO.mon); set('[data-k="mark"]', FOTO.mark); set('[data-k="dof"]', FOTO.dof);
   ui.querySelector('.ln').textContent = desc2(FOTO_LENS[FOTO.lens]);
   for (const b of ui.querySelectorAll('.chip')) { const on = Number(b.dataset.i) === FOTO.f; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.removeAttribute('aria-pressed'); }
   el.classList.toggle('hide', FOTO.hide && !FOTO.res);
