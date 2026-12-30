@@ -35,6 +35,7 @@ const SHARED = {
   uShadowMap: { value: null },
   uShadowMat: { value: new THREE.Matrix4() },
   uShadowOn: { value: 0 },
+  uShadowK: { value: 1 },                           // how dark the shadows fall: 0 at dusk, softer under the moon and the clouds (clima.js)
   uShadowTexel: { value: 1 / 2048 },
   uSoft: { value: STYLE.shadowSoft || 0 },
   uPxK: { value: 1 },                               // picture pixels per 720p pixel, for patterns drawn on screen
@@ -201,6 +202,7 @@ float nh(vec2 p) { return mix(0.5, hash21(p), uDetail); }   // texture noise, so
 uniform sampler2D uShadowMap;
 uniform mat4 uShadowMat;
 uniform float uShadowOn;
+uniform float uShadowK;
 uniform float uShadowTexel;
 uniform float uSoft;
 float shadowAt(vec3 wp, vec3 n) {
@@ -209,11 +211,11 @@ float shadowAt(vec3 wp, vec3 n) {
   vec3 s = sp.xyz / sp.w * 0.5 + 0.5;
   if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
   float b = 0.0009;
-  if (uSoft < 0.5) return step(s.z - b, texture2D(uShadowMap, s.xy).r);
+  if (uSoft < 0.5) return mix(1.0, step(s.z - b, texture2D(uShadowMap, s.xy).r), uShadowK);
   float r = uSoft * uShadowTexel;
   float a = 0.0;
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a += step(s.z - b, texture2D(uShadowMap, s.xy + vec2(float(i), float(j)) * r).r);
-  return a / 9.0;
+  return mix(1.0, a / 9.0, uShadowK);
 }
 #endif
 void main() {
@@ -599,6 +601,8 @@ uniform vec3 uSkyMid;
 uniform vec3 uHorizon;
 uniform vec3 uSun;
 uniform vec3 uLightDir;
+uniform vec3 uSunSky;
+uniform vec3 uMoonSky;
 uniform float uNight;
 uniform float uLevels;
 uniform float uTime;
@@ -615,8 +619,8 @@ void main() {
   vec3 c = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.25, hb));
   c = mix(c, uSkyTop, smoothstep(0.2, 0.9, hb));
   // the sun: a halo in steps and a big flat disc, sinking with the light
-  vec3 ld = normalize(uLightDir);
-  float sd = max(dot(d, ld), 0.0);
+  vec3 ld = normalize(uSunSky);
+  float sd = max(dot(d, ld), 0.0) * step(-0.02, ld.y);
 #if STYLE == 0
   float halo = floor((pow(sd, 7.0) * 0.32 + pow(sd, 60.0) * 0.35) * 8.0) / 8.0;
   c += uSun * (halo + step(0.9972, sd) * 1.1) * (1.0 - uNight);
@@ -635,7 +639,7 @@ void main() {
   c += uSun * (halo + smoothstep(0.9955, 0.9972, sd) * 1.1) * (1.0 - uNight);
 #endif
   // a pale moon at night, across the sky from where the sun went down
-  float md = max(dot(d, normalize(vec3(-0.55, 0.42, -0.72))), 0.0);
+  float md = max(dot(d, normalize(uMoonSky)), 0.0);
   c += vec3(0.80, 0.84, 1.0) * (step(0.9988, md) * 0.9 + floor(pow(md, 90.0) * 4.0) / 4.0 * 0.18) * uNight;
   // stars that twinkle once night falls
   vec2 sp = floor(d.xz / (abs(d.y) + 0.35) * 60.0);
@@ -693,6 +697,8 @@ const SKY_U = {
   uHorizon: { value: new THREE.Vector3() },
   uSun: SHARED.uSun,
   uLightDir: SHARED.uLightDir,
+  uSunSky: { value: new THREE.Vector3(0.55, 0.38, 0.5).normalize() },   // where the sun is drawn: it can set (clima.js climaSun)
+  uMoonSky: { value: new THREE.Vector3(-0.55, 0.42, -0.72).normalize() },
   uNight: SHARED.uNight,
   uLevels: SHARED.uLevels,
   uTime: SHARED.uTime,
@@ -985,6 +991,7 @@ function applyTimeOfDay(tod, fireGlow, noCity) {   // noCity: a picture that is 
   SHARED.uFogColor.value.copy(SKY_U.uHorizon.value);
   SHARED.uFogNear.value = mx(TOD_A.near, TOD_B.near);
   SHARED.uFogFar.value = mx(TOD_A.far, TOD_B.far);
-  if (city) climaSky(s);   // clima.js: the city's own light and fog
+  SKY_U.uSunSky.value.copy(SHARED.uLightDir.value); SKY_U.uMoonSky.value.set(-0.55, 0.42, -0.72).normalize(); SHARED.uShadowK.value = 1;
+  if (city) climaSky(s, t);   // clima.js: the city's own light and fog, and its sun and moon where they really are
   SHARED.uNight.value = STYLE.night ? Math.max(0.85, s) : s;
 }

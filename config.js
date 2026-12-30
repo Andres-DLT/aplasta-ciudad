@@ -51,6 +51,9 @@ window.CONFIG = {
   burnInside: { value: 2.6, min: 1, max: 12, step: 0.2 },         // seconds a brick or glass block burns from within before it falls
   climbChance: { value: 0.46, min: 0, max: 1, step: 0.02 },       // chance it climbs to the floor above, every half second
   brickHeat: { value: 0.4, min: 0.1, max: 3, step: 0.1 },         // seconds of the monster's fire for brick to catch
+  jumpRadius: { value: 11, min: 3, max: 24, step: 0.5 },          // how far a burning building's heat reaches the next one (a street's width)
+  jumpHeat: { value: 0.07, min: 0, max: 0.5, step: 0.01 },        // heat a burning block gives a building next to it, every half second, close up
+  jumpMax: { value: 2, min: 0, max: 10, step: 1 },                // most buildings that catch from their neighbours in one half second
   lavaMelt: { value: 0.5, min: 0, max: 3, step: 0.05 },           // what a pool of lava takes from a ground-floor block every 0.4 s (brick has 3)
   tankBlast: { value: 9, min: 4, max: 16, step: 0.5 },            // radius of a fuel tank blast
 

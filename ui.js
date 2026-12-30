@@ -291,6 +291,7 @@ function setHtml() {
   h += btn('row', dico('cam') + '<div><b>' + t('Cámara tranquila', 'Calm camera') + '</b><small>' + t('Menos temblor', 'Less shake') + '</small></div><span class="end">' + tog(calm) + '</span>', () => { calm = !calm; });
   h += btn('row', dico('slow') + '<div><b>' + t('Cámara lenta', 'Slow motion') + '</b><small>' + t('En derrumbes grandes', 'On big collapses') + '</small></div><span class="end">' + tog(SLOW.on) + '</span>', () => setSlowOn(!SLOW.on));
   h += btn('row', dico('rain') + '<div><b>' + t('Clima', 'Weather') + '</b><small>' + t('Lluvia, nieve, arena y flores', 'Rain, snow, sand and blossom') + '</small></div><span class="end">' + tog(CLIMA_SET.on) + '</span>', climaToggle);   // clima.js
+  h += btn('row', dico('sun') + '<div><b>' + t('Gráficos', 'Graphics') + '</b><small>' + (GFX.hi ? t('Altos: sombras y humo espeso', 'High: shadows and thick smoke') : t('Ligeros: sin sombras, menos humo', 'Light: no shadows, less smoke')) + '</small></div><span class="end">' + tog(GFX.hi) + '</span>', gfxToggle);   // style.js
   h += btn('row', dico('ctl') + '<div><b>' + t('Controles', 'Controls') + '</b></div><span class="end">›</span>', () => openScr('controls'));
   h += btn('row', dico('star') + '<div><b>' + t('Mods', 'Mods') + '</b><small>' + t('Personajes de parodia', 'Parody characters') + '</small></div><span class="end">›</span>', () => openScr('mods'));
   if (typeof isStandalone === 'function' && !isStandalone()) {

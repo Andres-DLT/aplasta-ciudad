@@ -154,12 +154,14 @@ function makeAtlas() {
 // spin: turning speed, fade: how soon before the end it fades, grow 1: grows fast then slow, cool: brightness
 // lost over the life, floor 1: lands on the ground (and sinks in the sea)
 const FXK = {}, FXL = [];
+let FX_LOCAL = false;
 function fxKind(name, o) {
   const k = Object.assign({ pool: 0, mode: 0, cell: 0, vars: 1, frames: 1, loop: 0, fps: 12, rgb: [1, 1, 1], a: 1, br: 1, gy: 0, drag: 0, spin: 0, fade: 1.7, grow: 0, cool: 0, floor: 0 }, o);
   k.id = FXL.length; k.name = name; FXK[name] = k; FXL.push(k);
 }
 fxKind('smoke', { cell: 8, vars: 4, rgb: [0.25, 0.22, 0.25], a: 0.95, gy: 1.0, drag: 0.6, spin: 0.5, grow: 1 });
 fxKind('billow', { cell: 40, vars: 4, rgb: [0.21, 0.19, 0.21], a: 0.95, gy: 1.2, drag: 0.45, spin: 0.25, grow: 1 });
+fxKind('plume', { cell: 40, vars: 4, rgb: [0.15, 0.135, 0.13], a: 0.97, gy: 0.9, drag: 0.35, spin: 0.15, grow: 1, fade: 1.4 });   // a burning building's column of smoke
 fxKind('dust', { cell: 12, vars: 4, rgb: [0.64, 0.56, 0.50], a: 0.8, drag: 1.6, spin: 0.6, grow: 1, fade: 1.4 });
 fxKind('steam', { cell: 45, rgb: [0.86, 0.88, 0.92], a: 0.7, gy: 1.5, drag: 0.9, spin: 0.4, grow: 1, fade: 1.3 });
 fxKind('drop', { cell: 30, rgb: [0.70, 0.84, 1.0], gy: -28, drag: 0.1, floor: 1, fade: 4 });
@@ -214,7 +216,9 @@ function fx(name, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, br) {
   const P = FXP.pools[K.pool];
   // the random looks are drawn first, used or not: a full pool must not change how many numbers a step takes
   // (online, both phones' steps take the same numbers, whatever each one has on screen)
-  const cell = K.cell + (K.vars > 1 ? Math.floor(vrng() * K.vars) : 0), rot = (K.mode > 2.5 || K.spin) ? vrng() * 6.283 : 0, vr = K.spin * vspread(1), sd = vrng();
+  // FX_LOCAL: an effect that only some phones draw (the smoke of high graphics) takes its numbers from Math.random()
+  const R = FX_LOCAL ? Math.random : vrng;
+  const cell = K.cell + (K.vars > 1 ? Math.floor(R() * K.vars) : 0), rot = (K.mode > 2.5 || K.spin) ? R() * 6.283 : 0, vr = K.spin * (R() - 0.5) * 2, sd = R();
   let i = -1;
   for (let k = 0; k < FXN; k++) { const j = (P.next + k) % FXN; if (!P.alive[j]) { i = j; break; } }
   if (i < 0) return -1;
@@ -329,15 +333,18 @@ function uploadLights(given) {
     for (const c of arr) {
       if (n >= 8) break;
       const fl = 0.86 + 0.1 * Math.sin(t * 11 + c.k * 0.37) + 0.06 * Math.sin(t * 23 + c.k);
-      const s = Math.min(1.5, 0.45 + 0.1 * c.n) * fl * boost;
-      const R = Math.min(26, 10 + 2.4 * Math.sqrt(c.n));
+      const nt = SHARED.uNight.value, s = Math.min(1.5, 0.45 + 0.1 * c.n) * fl * boost;
+      const R = Math.min(26 + 12 * nt, (10 + 2.4 * Math.sqrt(c.n)) * (1 + 0.45 * nt));   // at night the glow reaches across the street
       put(c.x / c.n, c.y / c.n + 1.8, c.z / c.n, R, 1.0 * s, 0.42 * s, 0.12 * s);
     }
     // at night the fires throw a flickering pool of orange light on the street around them
     const night = SHARED.uNight.value;
-    if (night > 0.15) for (let i = 0; i < Math.min(10, arr.length); i++) {
-      const c = arr[i], fl = 0.8 + 0.2 * Math.sin(t * 13 + c.k * 0.7) + 0.1 * Math.sin(t * 29 + c.k);
-      fxNow('spot', c.x / c.n, 0.17, c.z / c.n, Math.min(14, 4 + 1.6 * Math.sqrt(c.n)), 1.0, 0.5, 0.16, 1, Math.min(0.9, 0.25 + 0.05 * c.n) * night * fl * tune.fireLight, 0);
+    if (night > 0.15) for (let i = 0; i < Math.min(14, arr.length); i++) {
+      const c = arr[i], fl = 0.8 + 0.2 * Math.sin(t * 13 + c.k * 0.7) + 0.1 * Math.sin(t * 29 + c.k), x = c.x / c.n, z = c.z / c.n;
+      const a = Math.min(0.9, 0.25 + 0.05 * c.n) * night * fl * tune.fireLight;
+      fxNow('spot', x, 0.17, z, Math.min(14, 4 + 1.6 * Math.sqrt(c.n)), 1.0, 0.5, 0.16, 1, a, 0);                        // the bright pool at its foot
+      fxNow('spot', x, 0.15, z, Math.min(32, 11 + 3.4 * Math.sqrt(c.n)), 1.0, 0.42, 0.12, 1, a * 0.6, 0);               // and a wide warm wash on the street round it
+      if (i < 8) fxNow('glow', x, c.y / c.n + 5, z, Math.min(16, 5 + 1.4 * Math.sqrt(c.n)), 1.0, 0.45, 0.14, 1, a * 0.35, 0);   // the smoke above lit from below
     }
   }
   for (; n < 8; n++) { PL[n].set(0, -999, 0, 1); PC[n].set(0, 0, 0); }
@@ -386,6 +393,35 @@ function fireVisuals() {
   each(Math.min(16, n * 0.14), bl => fx('fire', bl.x + vspread(0.75), bl.y + 0.4 + vrng() * 0.8, bl.z + vspread(0.75), vspread(0.4), vrand(2.2, 4.2), vspread(0.4), vrand(0.5, 0.85), vrand(0.9, 1.5), 0.35));
   each(Math.min(2.6, n * 0.035), bl => fx('billow', bl.x + vspread(0.6), bl.y + 1.6, bl.z + vspread(0.6), 0.8 + vspread(0.5), vrand(2.4, 3.8), -0.3 + vspread(0.5), vrand(3.2, 4.8), 1.3, vrand(4.6, 7.0)));
   each(Math.min(1.6, n * 0.025), bl => fx('ember', bl.x, bl.y + 1.4, bl.z, vspread(2.5), vrand(4, 8), vspread(2.5), vrand(1.0, 1.9), 0.32, 0.2));
+  fireSmoke();
+}
+// thick smoke: every burning building sends up a dark column from the top of its fire, bent by the city's wind; at night
+// its foot glows with the fire under it. How much depends on the graphics (gfxSmoke), so it draws with FX_LOCAL.
+const SMOKE = { by: new Map(), wind: { cdmx: [0.5, 0.2], nyc: [1.4, -0.6], tokyo: [0.4, 0.3], paris: [0.7, 0.4], rio: [-0.9, -0.8], cairo: [2.6, 0.9], gdl: [0.5, -0.3], london: [1.2, 0.8], rome: [0.6, -0.2] } };
+function fireSmoke() {
+  const amt = typeof gfxSmoke === 'function' ? gfxSmoke() : 1;
+  if (amt <= 0 || !burning.length) return;
+  const by = SMOKE.by; by.clear();
+  for (const bl of burning) {
+    let c = by.get(bl.b);
+    if (!c) { c = { n: 0, x: 0, z: 0, top: 0 }; by.set(bl.b, c); }
+    c.n++; c.x += bl.x; c.z += bl.z; if (bl.y > c.top) c.top = bl.y;
+  }
+  const w = SMOKE.wind[typeof CITY !== 'undefined' ? CITY.theme : ''] || [0.6, 0.3], night = SHARED.uNight.value;
+  FX_LOCAL = true;
+  let budget = 1.4 * amt;   // puffs this step, at most, over the whole city
+  for (const [, c] of by) {
+    if (budget <= 0) break;
+    const want = Math.min(0.5, 0.05 + 0.035 * Math.sqrt(c.n)) * amt;
+    if (Math.random() > want) continue;
+    budget -= 1;
+    const x = c.x / c.n, z = c.z / c.n, big = Math.min(1.8, 0.8 + 0.12 * Math.sqrt(c.n));
+    const glow = night > 0.3 && Math.random() < 0.3, k = 0.82 + 0.3 * Math.random();
+    const r = glow ? 0.3 * k : 0.13 * k, g = glow ? 0.15 * k : 0.12 * k, b = glow ? 0.08 * k : 0.12 * k;
+    fx('plume', x + (Math.random() - 0.5) * 2.5, c.top + 1.5, z + (Math.random() - 0.5) * 2.5, w[0] * (0.7 + Math.random() * 0.6), 3 + Math.random() * 2.2, w[1] * (0.7 + Math.random() * 0.6),
+      6.5 + Math.random() * 3, 2.2 * big, (7 + Math.random() * 4) * big, r, g, b);
+  }
+  FX_LOCAL = false;
 }
 // water thrown up where something heavy goes in
 function fxSplash(x, z, n) {
