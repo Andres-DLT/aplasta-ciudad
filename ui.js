@@ -27,6 +27,7 @@ const DUI_CSS = `
 #dui .dim { color: var(--ink2); }
 #dui .card { background: var(--card); border: 2px solid var(--ink); border-radius: 26px 20px 28px 18px; box-shadow: 0 12px 30px rgba(var(--inkr),0.3); }
 /* home */
+#dui button.blob { background: transparent; padding: 0; appearance: none; }
 #dui .blob { position: absolute; border: 3px solid var(--ink); border-radius: 24% 27% 25% 23% / 21% 23% 24% 21%; box-shadow: 0 0 0 30px rgb(var(--papr)), 0 0 0 33px rgba(var(--inkr),0.22); pointer-events: auto; cursor: pointer; }
 #dui .arw { position: absolute; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(var(--inkr),0.6); background: rgba(var(--papr),0.92); font-size: 28px; line-height: 1; padding: 0; }
 #dui .side { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
@@ -217,7 +218,7 @@ function monSwap(d) { cycleMonster(d); }
 
 function homeHtml(sheet) {
   const K = MK(), md = mode;
-  let h = '<div class="blob" data-blob="1" data-a="' + act(() => openScr('pick', { what: twoP() ? 'p0' : 'mon' })) + '" data-lr="mon" aria-label="' + t('Cambiar monstruo', 'Change monster') + '"></div>';
+  let h = '<button type="button" class="blob" data-blob="1" data-a="' + act(() => openScr('pick', { what: twoP() ? 'p0' : 'mon' })) + '" data-lr="mon" aria-label="' + t('Cambiar monstruo', 'Change monster') + '"></button>';
   h += '<div class="logo t">Aplasta <span>Ciudad</span></div>';   // after the window, whose frame reaches it on a short phone, and before the sheet, which covers it
   h += btn('arw al', '‹', () => monSwap(-1), ' aria-label="' + t('Monstruo anterior', 'Previous monster') + '"') + btn('arw ar', '›', () => monSwap(1), ' aria-label="' + t('Monstruo siguiente', 'Next monster') + '"');
   h += '<div class="side">';
