@@ -175,20 +175,27 @@ function shareMakeClip() {
 function shareFile(kind) {
   const blob = kind === 'clip' ? SHARE.clip : SHARE.img; if (!blob) return;
   const ext = kind === 'clip' ? (SHARE.clipType.indexOf('mp4') >= 0 ? 'mp4' : 'webm') : 'jpg';
-  const name = 'aplasta-ciudad.' + ext;
-  if (APP) { appShareFile(blob, name, shareText()).catch(() => { SHARE.err = t('No se pudo compartir.', "Couldn't share it."); shareRender(); }); return; }
+  sendFile(blob, 'aplasta-ciudad.' + ext, shareText(), shareSaid);
+}
+function shareSave(blob, name) { saveFile(blob, name, shareSaid); }
+function shareSaid(m, err) { if (err) SHARE.err = m; else SHARE.msg = m; shareRender(); }
+// a file out of the game, from here and from the photo mode (foto.js): the phone's own sheet where it takes files,
+// or a download. said(words, isError) tells how it went
+function sendFile(blob, name, text, said) {
+  if (APP) { appShareFile(blob, name, text).catch(() => said(t('No se pudo compartir.', "Couldn't share it."), true)); return; }
+  const ext = name.split('.').pop();
   let file = null;
   try { file = new File([blob], name, { type: blob.type || (ext === 'jpg' ? 'image/jpeg' : 'video/' + ext) }); } catch (e) { file = null; }
   if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], text: shareText() }).catch(e => { if (!e || e.name !== 'AbortError') shareSave(blob, name); });
-  } else shareSave(blob, name);
+    navigator.share({ files: [file], text }).catch(e => { if (!e || e.name !== 'AbortError') saveFile(blob, name, said); });
+  } else saveFile(blob, name, said);
 }
-function shareSave(blob, name) {
-  if (APP) { appShareFile(blob, name).catch(() => { SHARE.err = t('No se pudo guardar.', "Couldn't save it."); shareRender(); }); return; }   // the phone's own sheet has «save»
+function saveFile(blob, name, said) {
+  if (APP) { appShareFile(blob, name).catch(() => said(t('No se pudo guardar.', "Couldn't save it."), true)); return; }   // the phone's own sheet has «save»
   const u = URL.createObjectURL(blob); SHARE.urls.push(u);
   const a = document.createElement('a'); a.href = u; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
-  SHARE.msg = t('Listo: se guardó en tus descargas.', 'Done: saved to your downloads.'); shareRender();
+  said(t('Listo: se guardó en tus descargas.', 'Done: saved to your downloads.'));
 }
 function canShareFiles(type) {
   if (APP) return true;
