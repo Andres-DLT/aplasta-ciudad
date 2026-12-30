@@ -7,7 +7,7 @@
 // One finger in a list that really scrolls (the menus' pages and sheets, the records, the share card) moves it as usual.
 (() => {
   const free = t => t && t.closest && t.closest('input, textarea, select');   // typing a code still works as usual
-  const menuBtn = t => t && t.closest && t.closest('#dui [data-a], #tlist button');   // the menus answer a click, not a press
+  const menuBtn = t => t && t.closest && t.closest('#dui [data-a], #tlist button, #foto button');   // the menus answer a click, not a press
   // the list under the finger, if it has more to show than fits: then a drag scrolls it
   const OVER = /(auto|scroll)/;
   const scrolls = t => {

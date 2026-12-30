@@ -122,6 +122,7 @@ const DUI_CSS = `
 #dui .col { display: flex; flex-direction: column; gap: 9px; }
 #dui .col .pb { font-size: 21px; }
 #dui .col .pb.main { font-size: 25px; }
+#dui .col .twin .pb { font-size: 18px; padding: 8px 6px; } #dui .col .twin .pb .ico { width: 22px; height: 22px; margin-top: -3px; }
 #dui .tgs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
 #dui .tg { border: 1.5px solid rgba(var(--inkr),0.5); background: rgba(var(--papr),0.9); border-radius: 12px; padding: 5px 9px; font-size: 15px; display: flex; align-items: center; gap: 5px; min-height: 42px; }
 #dui .tg .ico { width: 20px; height: 20px; }
@@ -193,7 +194,7 @@ function duiScreen() {
     if (UI.scr === 'evo' && typeof evoHtml === 'function') return 'evo';   // evolucion.js
     return null;
   }
-  if (scene === 'pause' && !NET.lock) return 'pause';
+  if (scene === 'pause' && !NET.lock) return FOTO.on ? null : 'pause';   // foto.js: its own buttons over the picture
   if ((scene === 'over' || scene === 'results') && PL.n <= 1 && !NET.on) return 'end';
   return null;
 }
@@ -334,7 +335,8 @@ function modsHtml() {
 function pauseHtml() {
   let h = '<div class="over"><div class="card"><h3 style="text-align:center">' + t('Pausa', 'Paused') + '</h3><div class="col">';
   h += btn('pb main', t('Seguir', 'Resume'), () => { scene = 'play'; }, ' data-first="1"');
-  h += btn('pb', inCamp() ? t('Reintentar nivel', 'Retry level') : t('Reiniciar ciudad', 'Restart city'), () => { reset(); scene = 'play'; });
+  const again = btn('pb', inCamp() ? t('Reintentar nivel', 'Retry level') : t('Reiniciar ciudad', 'Restart city'), () => { reset(); scene = 'play'; });
+  h += fotoOk() ? '<div class="twin">' + btn('pb', dico('foto') + ' ' + t('Modo foto', 'Photo mode'), fotoOpen, ' data-key="foto"') + again + '</div>' : again;   // foto.js: side by side, so the card keeps its height
   if (typeof tutOn === 'function' && tutOn()) h += btn('pb', t('Saltar el tutorial', 'Skip the tutorial'), () => { scene = 'play'; tutSkip(); });   // tutorial.js
   h += btn('pb', t('Menú principal', 'Main menu'), toTitle) + '</div><div class="tgs">';
   h += btn('tg' + (SND.music > 0 && !muted ? '' : ' off'), dico('music') + t('Música', 'Music'), () => { if (muted) setMuted(false); toggleMusic(); });

@@ -156,6 +156,7 @@
 <script src="instalar.js"></script>
 <script src="slowmo.js"></script>
 <script src="share.js"></script>
+<script src="foto.js"></script>
 <script src="racha.js"></script>
 <script src="ganar.js"></script>
 <script src="nivel.js"></script>
@@ -220,7 +221,8 @@ function fit() {
   const touch = document.body.classList.contains('touch');
   // touch controls on a tall screen: the picture sits higher, the stick and buttons get the space below it
   const tall = touch && innerHeight > innerWidth * 1.15;
-  const menu = !['play', undefined].includes(document.body.dataset.scene); // in the menus the big buttons go under the picture (menu.js)
+  const foto = typeof FOTO !== 'undefined' && FOTO.on;   // foto.js: the picture as big as it fits, its buttons above and under it
+  const menu = !foto && !['play', undefined].includes(document.body.dataset.scene); // in the menus the big buttons go under the picture (menu.js)
   WIDE.on = HIRES && touch && innerWidth > innerHeight;
   let k, sw, sh, left, top;
   if (WIDE.on) {
@@ -231,10 +233,16 @@ function fit() {
     left = Math.floor((innerWidth - sw) / 2); top = Math.floor((innerHeight - sh) / 2);
     const ins = safeInsets();
     WIDE.l = Math.max(0, ins[0] - left) / k; WIDE.r = Math.max(0, ins[1] - (innerWidth - left - sw)) / k;
+  } else if (foto && tall && HIRES) {   // foto.js: an upright phone takes an upright photo, between its buttons
+    const ins = safeInsets(), top0 = Math.ceil(ins[2]) + 58, ah = Math.max(200, innerHeight - top0 - 150 - ins[3]);
+    k = ah / RH; WIDE.l = WIDE.r = 0;
+    VIEWW = Math.max(RH * 0.5, Math.min(384, innerWidth / k));
+    sw = Math.round(VIEWW * k); sh = Math.round(RH * k);
+    left = Math.floor((innerWidth - sw) / 2); top = top0;
   } else {
     VIEWW = 384; WIDE.l = WIDE.r = 0;
     const m = Math.max(10, Math.min(28, Math.floor(Math.min(innerWidth, innerHeight) * 0.03)));
-    const room = tall ? (menu ? innerHeight * 0.58 : Math.min(250, innerHeight * 0.4)) : 0;
+    const room = tall ? (foto ? Math.min(170, innerHeight * 0.3) : menu ? innerHeight * 0.58 : Math.min(250, innerHeight * 0.4)) : 0;
     const f = Math.min((innerWidth - 2 * m) / RW0, (innerHeight - 2 * m - room) / RH);
     k = Math.floor(f);
     if (f < 1) k = Math.max(0.5, Math.min(1, innerWidth / RW0, innerHeight / RH)); // a small screen: drop the margin first
@@ -243,7 +251,7 @@ function fit() {
     left = Math.max(0, Math.floor((innerWidth - sw) / 2));
     // an upright phone with a notch: the picture starts below it, and the menus leave room for the game's name too (ui.js)
     const under = tall ? safeInsets()[2] : 0;
-    top = Math.max(under ? Math.ceil(under) + (menu ? 50 : 6) : 0, Math.floor((innerHeight - room - sh) / 2));
+    top = Math.max(under ? Math.ceil(under) + (menu || foto ? 50 : 6) : foto && tall ? 58 : 0, Math.floor((innerHeight - room - sh) / 2));
   }
   stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
   stage.style.left = left + 'px'; stage.style.top = top + 'px';
@@ -395,14 +403,16 @@ const scenes = {
     draw() { hudClear(false); if (!renderer) { drawNoGL(); return; } if (PL.n > 1 && NET.on && NET.L) { renderNet(); drawHudNet(); } else if (PL.n > 1) { renderSplit(); slowDraw(hud); drawHud2(); slowDrawText(hud); } else { renderWorld(true); slowDraw(hud); drawPlayHud(); slowDrawText(hud); } },
   },
   pause: {
-    update() {
+    update(dt) {
       ambience(false, false);
+      if (FOTO.on) { fotoStep(dt); return; }   // foto.js: the photo mode is the pause, framed by hand
+      if (pressed('KeyF') && fotoOk()) { fotoOpen(); return; }
       if (pressed('KeyP')) { if (NET.lock) netResume(); else scene = 'play'; return; }
       if (pressed('KeyV')) toggleCalm();
       if (pressed('KeyR') && !NET.lock) { reset(); scene = 'play'; return; }
       menuStep();   // menu.js: SEGUIR, REINICIAR, SONIDO, CÁMARA, MENÚ PRINCIPAL; Escape goes back to play
     },
-    draw() { scenes.play.draw(); hudXform(true); if (renderer) drawPauseHud(); },
+    draw() { if (FOTO.on) { fotoDraw(); return; } scenes.play.draw(); hudXform(true); if (renderer) drawPauseHud(); },
   },
   over: {
     update(dt) {
@@ -444,6 +454,7 @@ function step() { // false: online, the other phone's keys for this step are not
   uiT += STEP;
   hudBox(scene !== 'play');   // the menus lay out on their own box
   if (net) { detOn(); seed = NET.rs[0]; vseed = NET.rs[1]; if (NET.trace) { NET.tr = []; NET.trace.set(NET.L.f, { s: vseed, c: NET.tr }); NET.trace.delete(NET.L.f - 400); } }   // the random numbers as the last step left them, whatever ran in between
+  if (FOTO.on && scene !== 'pause') fotoClose();   // the round left the pause some other way (the TV, a phone that dropped)
   try { scenes[scene].update(STEP); } finally { if (net) { detOff(); NET.rs[0] = seed; NET.rs[1] = vseed; } }
   if (net) netAfterStep();
   if (scene === 'play') slowStep();   // slowmo.js: a massive collapse slows time (never online)
