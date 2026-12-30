@@ -204,7 +204,7 @@ begin
     return json_build_object('ok', false, 'err', 'secs'); end if;
   if p_score is null or p_score < 1 or p_score > public.ac_max_score(p_mode, p_secs, p_level, p_pct) then return json_build_object('ok', false, 'err', 'score'); end if;
   if p_pct is null or p_pct < 0 or p_pct > 100 then return json_build_object('ok', false, 'err', 'pct'); end if;
-  if base = 'campaign' and (p_level is null or p_level < 1 or p_level > 6) then return json_build_object('ok', false, 'err', 'level'); end if;
+  if base = 'campaign' and (p_level is null or p_level < 1 or p_level > 9) then return json_build_object('ok', false, 'err', 'level'); end if;
   if base = 'daily' then
     d := coalesce(p_day, 0);
     if d < lo or d > hi then return json_build_object('ok', false, 'err', 'day'); end if;
