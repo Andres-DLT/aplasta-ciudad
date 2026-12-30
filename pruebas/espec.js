@@ -54,7 +54,7 @@ async function req(id, text, fn) {
 }
 const none = a => !a.length || a.slice(0, 6).join(' · ') + (a.length > 6 ? ' · y ' + (a.length - 6) + ' más' : '');
 
-const HUELLA = '10:18dhjef.1hu3wpf.19nsnmf';   // LIN-8: la versión de la sala, la huella de sus dos partidas y la de las misiones y sorpresas
+const HUELLA = '11:m1xio7.186u3h2.svkfe0';   // LIN-8: la versión de la sala, la huella de sus dos partidas y la de las misiones y sorpresas
 const CITIES = ['cdmx', 'nyc', 'tokyo', 'paris', 'rio', 'cairo', 'gdl', 'london', 'rome'];
 const CIUDADES = [1810, 1776, 1964, 1889, 1565, 2560, 1542, 1859, 753];   // un número de cada una
 const PHONES = [[844, 390], [667, 375], [667, 280], [568, 320], [800, 304], [915, 412], [390, 844], [360, 640], [320, 568], [1024, 768]];
@@ -641,7 +641,7 @@ async function main() {
         if (F.ops.some(o => o[0] === 'grayscale')) { let col = 0; for (let k = 0; k < da.length; k += 4) col = Math.max(col, Math.abs(da[k] - da[k + 1]) + Math.abs(da[k + 1] - da[k + 2])); if (col > 30) bad.push(F.es + ': queda color'); }
         if (F.bars) { const top = a.getContext('2d').getImageData(0, 0, W, 2).data; if (Math.max(...top.filter((v, k) => k % 4 !== 3)) > 10) bad.push(F.es + ': sin barras'); }
       }
-      const esquina = on => { FOTO.f = 0; FOTO.mark = on; const c = fotoMake(), x = c.getContext('2d').getImageData(Math.round(c.width * 0.7), Math.round(c.height * 0.88), Math.round(c.width * 0.28), Math.round(c.height * 0.1)).data; let n = 0; for (let k = 0; k < x.length; k += 4) n += x[k] > 235 && x[k + 1] > 235 && x[k + 2] > 235; return n; };
+      const esquina = on => { FOTO.f = 0; FOTO.mark = on; const c = fotoMake(), x = c.getContext('2d').getImageData(Math.round(c.width * 0.7), Math.round(c.height * 0.88), Math.round(c.width * 0.28), Math.round(c.height * 0.1)).data; let n = 0; for (let k = 0; k < x.length; k += 4) n += x[k] > 220 && x[k + 1] > 220 && x[k + 2] > 220; return n; };   // the mark is white at 88 %: over a darker or bluer city it lands a little under 235
       const m1 = esquina(true), m0 = esquina(false); if (m1 < m0 + 200) bad.push('la marca no sale en la foto: ' + m0 + ' → ' + m1);
       FOTO.f = 0; FOTO.mark = true; fotoApply(); await fotoShoot(); if (!FOTO.res || FOTO.res.blob.type !== 'image/jpeg' || FOTO.res.blob.size < 20000) bad.push('la foto no salió: ' + (FOTO.res ? FOTO.res.blob.type + ' ' + FOTO.res.blob.size : 'nada'));
       if (!document.querySelector('#foto .res img') || !document.activeElement || !document.activeElement.matches('#foto .res .go')) bad.push('la tarjeta de la foto no sale lista');
