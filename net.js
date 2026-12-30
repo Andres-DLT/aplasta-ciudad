@@ -28,7 +28,7 @@ const NET = {
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
-const NET_V = 9;
+const NET_V = 10;
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -552,7 +552,7 @@ body.paint #netask button.no { background: rgba(246,239,224,0.94); color: #33261
 function ownP() { return PL.list[NET.me] || PL.list[0]; }
 function renderNet() {
   if (!renderer) return;
-  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente();
+  syncBlocks(); syncDebris(); syncArmy(); syncProps(); syncStreet(); syncGente(); syncFlood();
   collectSprites(); challengeSprites(); poseBoss();
   const given = [];
   for (const p of PL.list) {

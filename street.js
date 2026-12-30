@@ -125,7 +125,7 @@ function themeSkyline() {
 function resetStreet() {
   if (!ST.ready) return;
   themeSkyline();
-  ST.items.length = 0; ST.movers.length = 0; ST.spray.length = 0; ST.nb = 0; ST.nc = 0;
+  ST.items.length = 0; ST.movers.length = 0; ST.spray.length = 0; ST.nb = 0; ST.nc = 0; if (ST.swept) ST.swept.length = 0;   // agua.js: what was afloat
   let s = (CITY.num * 2654435761) | 0;
   const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const free = (x, z, rad) => !blockedAt(x, z, rad) && !LAMPS.list.some(l => Math.hypot(l.x - x, l.z - z) < 2.2) && !ST.items.some(i => Math.hypot(i.x - x, i.z - z) < i.r + rad + 0.6)

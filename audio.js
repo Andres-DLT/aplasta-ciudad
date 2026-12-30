@@ -315,7 +315,7 @@ function loseSound() { // four notes down, the last one wavers and fades
 // ---- where a sound is: pan, distance and the echo ----------------------------------------------------------------------
 // how much of each sound goes to the city's echo (big ones carry)
 const VERB = { boom: 0.6, collapse: 0.55, roar: 0.5, stomp: 0.45, siren: 0.7, jet: 0.5, laser: 0.5, ray: 0.55, shell: 0.45, shot: 0.3,
-  cry_hi: 0.5, cry_lo: 0.5, order: 0.5, ouch: 0.1, bark: 0.3, skid: 0.25, whistle: 0.2, wings: 0.15, clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
+  cry_hi: 0.5, cry_lo: 0.5, order: 0.5, ouch: 0.1, bark: 0.3, skid: 0.25, whistle: 0.2, wings: 0.15, clang: 0.4, missile: 0.35, step: 0.2, mechStep: 0.3, punchHit: 0.25, crash: 0.25, glass: 0.2, car: 0.3, splash: 0.25, tsunami: 0.5, honk: 0.35, alarm: 0.4, tree: 0.25, zap: 0.35 };
 // the least time between two of the same sound, so a burst of hits doesn't pile into noise
 const GAP = { cry_hi: 0.8, cry_lo: 0.8, order: 5, empty: 0.4, radio: 6, ouch: 0.14, bark: 0.3, skid: 0.35, whistle: 0.25, whiz: 0.1, wings: 0.4, tree: 0.05, shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
 // what the player must hear over any crash, and how much louder than it is made
@@ -427,6 +427,14 @@ function sfx(name, v) {
         sndNoise(1.4, 0.25 * v, 0.3, { type: 'highpass', f0: 2500 });                               // the spray falling back
         for (let i = 0; i < 6; i++) { const f = sndRnd(350, 900); sndOsc('sine', f, f * 2, 0.06, 0.08 * v, 0.2 + sndRnd(0, 0.8), { atk: 0.004 }); } // bubbles
         break;
+      case 'tsunami': // agua.js: the swell coming in from far off, the wave breaking over the quay, the water rushing up the streets
+        sndNoise(2.2, 0.5 * v, 0, { type: 'lowpass', f0: 180, f1: 900, glide: 2.0, atk: 1.7 });
+        sndOsc('sine', 38, 55, 2.2, 0.35 * v, 0, { atk: 1.6 });
+        sndNoise(0.5, 0.75 * v, 2.0, { type: 'lowpass', f0: 2400, f1: 400, dirt: true }); sndThump(70, 28, 1.2, 0.8 * v, 2.0);
+        sndNoise(4.5, 0.42 * v, 2.05, { type: 'bandpass', f0: 1400, f1: 500, glide: 4.2, q: 0.6, atk: 0.08 });     // the rush up the streets
+        sndNoise(3.2, 0.22 * v, 2.2, { type: 'highpass', f0: 3200, atk: 0.2 });                                      // the spray
+        for (let i = 0; i < 9; i++) { const f = sndRnd(250, 700); sndOsc('sine', f, f * 2.2, 0.07, 0.06 * v, 2.3 + sndRnd(0, 3), { atk: 0.004 }); }   // things bobbing
+        duckMusic(0.5, 3.5); break;
       case 'zap': // the chain of lightning: a sharp electric snap and a buzz
         sndNoise(0.04, 0.5 * v, 0, { type: 'highpass', f0: 2500 });
         sndOsc('sawtooth', sndRnd(900, 1500), 180, 0.18, 0.08 * v, 0, { lp: 5000 });
