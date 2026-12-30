@@ -246,7 +246,7 @@ THEMES.gdl = {
   cars: [[1.2, 1.2, 1.22], [0.14, 0.14, 0.16], [0.75, 0.2, 0.18], [0.3, 0.4, 0.6], [0.62, 0.64, 0.68], [0.95, 0.85, 0.3]],
   skyHide: () => true,
   bounds: [-96, 96, -94, 62],
-  start: [GD.x(560), GD.z(0)],   // the Plaza Tapatía: the Centro's streets are too narrow to come up in (game.js toOpenSpot)
+  start: [GD.x(560), GD.z(-170)],   // just south of the Plaza Tapatía, looking up it: the Centro's streets are too narrow to come up in (game.js toOpenSpot)
   tint(b) {
     const A = ARCH[b.key];
     if (A && A.paintAll) return { c: A.paintAll };

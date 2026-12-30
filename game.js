@@ -74,8 +74,8 @@ function roomAt(x, z, r) { // how many of the eight ways out are clear for 14 un
 }
 function toOpenSpot(m, r) {
   const B = CITY.T && CITY.T.bounds; if (!B) return;   // the first city starts in the sea, always clear
-  const S = CITY.T.start;   // a city too built up near the usual place says where its open ground is (map-gdl.js)
-  for (const [ax, az] of [[m.x, m.z]].concat(S ? [S] : [])) {
+  const S = CITY.T.start;   // a city too built up near the usual place says where its open ground is (map-gdl.js): there first, each player at its own offset
+  for (const [ax, az] of (S ? [[S[0] + m.x, S[1]]] : []).concat([[m.x, m.z]])) {
     const x0 = clamp(ax, B[0], B[1]), z0 = clamp(az, B[2], B[3]);
     for (let R = 0; R <= 60; R += 2) for (let k = 0; k < (R ? 16 : 1); k++) {
       const x = x0 + Math.sin(k * Math.PI / 8) * R, z = z0 - Math.cos(k * Math.PI / 8) * R;
