@@ -561,7 +561,7 @@ async function main() {
     const r = await p.evaluate(async () => { const bad = [], W = 96, H = 54;
       const prom = (c, x0) => { const d = c.getContext('2d').getImageData(0, 0, W, H).data; return d; };
       for (let i = 0; i < FOTO_FILT.length; i++) {
-        FOTO.f = i; FOTO.mark = i % 2 === 0; fotoApply(); const F = FOTO_FILT[i], c = fotoMake();
+        FOTO.f = i; FOTO.mark = false; fotoApply(); const F = FOTO_FILT[i], c = fotoMake();
         if (c.width !== canvas.width * (canvas.height >= 1000 ? 1 : Math.min(5, Math.ceil(1080 / canvas.height))) || c.width / c.height - canvas.width / canvas.height > 0.01) bad.push(F.es + ': tamaño ' + c.width + 'x' + c.height + ' de ' + canvas.width + 'x' + canvas.height);
         const a = document.createElement('canvas'); a.width = W; a.height = H; a.getContext('2d').drawImage(c, 0, 0, W, H);
         const b = document.createElement('canvas'); b.width = W; b.height = H; const g = b.getContext('2d'); g.filter = fotoCss(F) || 'none'; g.drawImage(canvas, 0, 0, W, H); g.filter = 'none'; fotoDeco(g, W, H);   // como lo pinta el navegador
@@ -570,6 +570,8 @@ async function main() {
         if (F.ops.some(o => o[0] === 'grayscale')) { let col = 0; for (let k = 0; k < da.length; k += 4) col = Math.max(col, Math.abs(da[k] - da[k + 1]) + Math.abs(da[k + 1] - da[k + 2])); if (col > 30) bad.push(F.es + ': queda color'); }
         if (F.bars) { const top = a.getContext('2d').getImageData(0, 0, W, 2).data; if (Math.max(...top.filter((v, k) => k % 4 !== 3)) > 10) bad.push(F.es + ': sin barras'); }
       }
+      const esquina = on => { FOTO.f = 0; FOTO.mark = on; const c = fotoMake(), x = c.getContext('2d').getImageData(Math.round(c.width * 0.7), Math.round(c.height * 0.88), Math.round(c.width * 0.28), Math.round(c.height * 0.1)).data; let n = 0; for (let k = 0; k < x.length; k += 4) n += x[k] > 235 && x[k + 1] > 235 && x[k + 2] > 235; return n; };
+      const m1 = esquina(true), m0 = esquina(false); if (m1 < m0 + 200) bad.push('la marca no sale en la foto: ' + m0 + ' → ' + m1);
       FOTO.f = 0; FOTO.mark = true; fotoApply(); await fotoShoot(); if (!FOTO.res || FOTO.res.blob.type !== 'image/jpeg' || FOTO.res.blob.size < 20000) bad.push('la foto no salió: ' + (FOTO.res ? FOTO.res.blob.type + ' ' + FOTO.res.blob.size : 'nada'));
       if (!document.querySelector('#foto .res img') || !document.activeElement || !document.activeElement.matches('#foto .res .go')) bad.push('la tarjeta de la foto no sale lista');
       return bad; });
