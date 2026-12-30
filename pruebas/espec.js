@@ -100,7 +100,7 @@ async function main() {
   });
 
   // ---- MEN: los menús
-  const SCREENS = ['main', 'mode', 'mon', 'set', 'friends', 'net', 'controls', 'records', 'mods', 'install', 'postales'];
+  const SCREENS = ['main', 'mode', 'mon', 'set', 'friends', 'net', 'controls', 'records', 'mods', 'install', 'postales', 'evo'];
   const goto = (p, s) => p.evaluate(s => { while (UI.from.length) goBack(); if (s === 'mode' || s === 'mon') openScr('pick', { what: s }); else if (s !== 'main') openScr(s); }, s);
   await req('MEN-1', 'Cada pantalla abre y Atrás regresa a la anterior', async () => {
     const p = await open('', { touch: true }), bad = []; for (const s of SCREENS.slice(1)) { await goto(p, s); await wait(350); const a = await p.evaluate(() => { const x = UI.scr; goBack(); return x; }); await wait(200); const b = await p.evaluate(() => UI.scr); if (a === 'main' || b !== 'main') bad.push(s + ': ' + a + ' → ' + b); } bad.push(...p.errs); await p.shut(); return none(bad);
@@ -108,7 +108,7 @@ async function main() {
   await req('MEN-2', 'Nada se sale de su botón ni de la pantalla, en los dos idiomas', async () => {
     const bad = []; for (const [w, h] of [[320, 568], [390, 844], [667, 280], [844, 390]]) for (const lang of ['es', 'en']) {
       const p = await open('render=cheap&lang=' + lang, { vp: { width: w, height: h }, touch: true }); await slow(p); await p.evaluate(() => { DUI.hintOff = true; setMode('time'); });
-      for (const s of ['main', 'mode', 'mon', 'set', 'mods', 'install', 'postales']) { await goto(p, s); await wait(260); bad.push(...(await p.evaluate(() => [...document.querySelectorAll('#dui button, #dui .row, #dui h3')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 2 || r.right > innerWidth + 1 || r.left < -1); }).map(e => e.textContent.trim().slice(0, 24)))).map(x => w + 'x' + h + ' ' + lang + ' ' + s + ': ' + x)); }
+      for (const s of ['main', 'mode', 'mon', 'set', 'mods', 'install', 'postales', 'evo']) { await goto(p, s); await wait(260); bad.push(...(await p.evaluate(() => [...document.querySelectorAll('#dui button, #dui .row, #dui h3')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 2 || r.right > innerWidth + 1 || r.left < -1); }).map(e => e.textContent.trim().slice(0, 24)))).map(x => w + 'x' + h + ' ' + lang + ' ' + s + ': ' + x)); }
       await p.shut(); } return none([...new Set(bad)]);
   });
   await req('MEN-9', 'La tarjeta del final cabe entera, con todos sus avisos, en teléfonos chicos y en los dos idiomas', async () => {
@@ -314,6 +314,51 @@ async function main() {
       await fin('G.destroyed = goalTotal() * 0.86; M.hp = 0; state.score = 900001;'); await lee(L === 'es' ? '^Te faltó 4 % de la ciudad$' : '^You were 4% of the city short$', 'por poco'); await fin('NIV.pts = { reptil: 100 }; G.destroyed = goalTotal() * 0.3; M.hp = 0; state.score = 200000;'); await lee(L === 'es' ? '^A 1,200 puntos de KAIJU$' : '^1,200 points behind KAIJU$', 'la tabla'); await fin("localStorage.setItem(topKey(), '[{\"s\":100300,\"p\":50}]'); G.destroyed = goalTotal() * 0.3; M.hp = 0; state.score = 100000;"); await lee(L === 'es' ? '^A 300 puntos de tu récord$' : '^300 points short of your record$', 'mi récord'); await fin('NIV.pts = { reptil: 230 }; G.destroyed = goalTotal() * 0.2; M.hp = 0; state.score = 900001;'); await lee(L === 'es' ? '^\\d+ para el nivel 3$' : '^\\d+ to level 3$', 'el nivel'); await fin('NIV.pts = { reptil: 230 }; G.destroyed = goalTotal() * 0.2; M.hp = 0; state.score = 900001;', 'campaign'); await lee(L === 'es' ? '^\\d+ para subir a Reptil al nivel 3$' : '^\\d+ to take Reptile to level 3$', 'el nivel, en la campaña'); await fin('NIV.pts = { reptil: 9000, pulpo: 300 }; G.destroyed = goalTotal(); state.score = 900001;'); await lee(L === 'es' ? '^20 para subir a Pulpo al nivel 3$' : '^20 to take Octopus to level 3$', 'otro monstruo'); bad.push(...p.errs); await p.shut(); } return none(bad);
   });
 
+  await req('NIV-5', 'El ADN sale de los puntos de cada monstruo y se gasta en tres poderes que cuentan solo en partidas de un jugador, menos el reto diario; se conserva y no baja el nivel', async () => {
+    const p = await hand('mode=time'); const bad = await p.evaluate(() => { const o = [], sin = f => { const u = EVO.up; EVO.up = Object.create(null); const r = f(); EVO.up = u; return r; };
+      NIV.pts = { reptil: 1000, golem: 100 }; if (evoAdn('reptil') !== 100 || evoAdn('pulpo') !== 0) o.push('ADN: ' + evoAdn('reptil') + ' ' + evoAdn('pulpo'));
+      if (evoBuyUp('golem', 1) || evoAdn('golem') !== 10) o.push('compra sin ADN');
+      if (!evoBuyUp('reptil', 0) || !evoBuyUp('reptil', 2) || !evoBuyUp('reptil', 2)) o.push('no compra'); if (evoAdn('reptil') !== 40) o.push('gastó mal: le quedan ' + evoAdn('reptil'));
+      if (nivOf('reptil') !== nivOfPts(1000)) o.push('bajó de nivel');
+      monKind = 'reptil';
+      for (const m of ['time', 'free', 'campaign']) { mode = m; reset(); const a = [PERK.punch, PERK.hp], b = sin(() => { reset(); return [PERK.punch, PERK.hp]; }); reset(); if (!(a[0] > b[0] * 1.07 && a[1] > b[1] * 1.13)) o.push(m + ': no cuenta ' + a + ' / ' + b); if (Math.abs(state.hp - maxHp()) > 0.01 || Math.abs(maxHp() - tune.monsterHp * MK().hp * PERK.hp) > 0.01) o.push(m + ': la vida no sigue'); }
+      for (const m of ['daily', 'coop', 'vs']) { mode = m; reset(); if (PERK.punch !== 1 || PERK.hp !== 1 || PERK.cost !== 1) o.push(m + ': cuenta y no debe'); }
+      mode = 'time'; reset(); NIV.pts.reptil = 99999; for (let i = 0; i < 9; i++) evoBuyUp('reptil', 1); if (evoRank('reptil', 1) !== 3) o.push('el especial llega a ' + evoRank('reptil', 1)); reset(); if (!(PERK.cost < 0.77 && PERK.rage > 1.17)) o.push('el especial no gasta menos: ' + PERK.cost + ' ' + PERK.rage);
+      return o; });
+    const a = await p.evaluate(() => EVO_UPS.map((u, i) => evoRank('reptil', i)).join() + ' ' + evoSpent('reptil')); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game); const b = await p.evaluate(() => EVO_UPS.map((u, i) => evoRank('reptil', i)).join() + ' ' + evoSpent('reptil')); if (a !== b) bad.push('al volver a abrir: ' + a + ' → ' + b);
+    await p.evaluate(() => localStorage.setItem('aplasta-ciudad-evolucion', '{"sp":{"reptil":"x","golem":-3},"up":{"reptil":[9,"a",-1],"__proto__":[3,3,3],"constructor":[3,3,3]},"own":{"pulpo":["oro","sombra"]},"sk":{"reptil":"sombra","pulpo":"sombra"}}')); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.game);
+    const c = await p.evaluate(() => [EVO_UPS.map((u, i) => evoRank('reptil', i)).join('-'), evoSpent('reptil'), evoSpent('golem'), evoSkin('reptil'), evoSkin('pulpo'), (EVO.own.pulpo || []).join('-'), evoRank('constructor', 0)].join()); if (c !== '3-0-0,0,0,orig,sombra,sombra,0') bad.push('con datos dañados: ' + c);
+    bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('NIV-6', 'Cada aspecto cambia los colores del monstruo y nada más, se quita al volver al original, y la parodia conserva los suyos', async () => {
+    const p = await hand('mode=time&evento=no'); const bad = await p.evaluate(() => { const o = [];
+      const firma = R => { const L = []; R.root.traverse(n => { if (n.isMesh && !(R.nivG || []).includes(n) && n.material.uniforms && n.material.uniforms.uBase) L.push(n.material.uniforms.uBase.value.toArray().map(x => x.toFixed(3)).join(' ')); }); return L; };
+      for (const k of ['reptil', 'cangrejo', 'golem', 'pulpo', 'ala', 'escarabajo', 'gorila']) {
+        NIV.pts[k] = 6000; monKind = k; reset(); scene = 'play'; game.step(3, true); const R = monster, n0 = firma(R), m0 = R.root.children.length, prev = new Set(), mats = () => { const L = []; R.root.traverse(n => { if (n.isMesh) L.push(n.material.uuid); }); return L.join(); }, own = mats();
+        for (const s of EVO_SKINS.slice(1)) { if (!evoBuySkin(k, s.id)) { o.push(k + ' no compra ' + s.id); continue; } game.step(2, true); const n = firma(R); if (n.length !== n0.length) o.push(k + ' ' + s.id + ': cambian las piezas'); const dif = n.filter((x, i) => x !== n0[i]).length; if (dif < n.length * 0.5) o.push(k + ' ' + s.id + ': cambia poco (' + dif + ' de ' + n.length + ')'); const f = n.join('|'); if (prev.has(f)) o.push(k + ' ' + s.id + ': igual a otro'); prev.add(f); if (R.root.children.length !== m0) o.push(k + ' ' + s.id + ': más dibujos'); }
+        M.hurtT = 0.25; game.step(1, true); game.step(1, true); M.hurtT = 0; game.step(2, true);
+        evoBuySkin(k, 'orig'); game.step(2, true); if (mats() !== own) o.push(k + ' no vuelve al original'); if (evoAdn(k) !== 600 - EVO_SKINS.reduce((a, s) => a + s.cost, 0)) o.push(k + ' gastó ' + evoSpent(k));
+        evoBuySkin(k, 'magma'); if (evoAdn(k) !== 600 - EVO_SKINS.reduce((a, s) => a + s.cost, 0)) o.push(k + ' volvió a cobrar'); evoBuySkin(k, 'orig');
+      }
+      const par = Object.keys(MON).filter(k => MON[k].parody); if (!par.length) o.push('sin parodia'); for (const k of par) { NIV.pts[k] = 6000; if (evoBuySkin(k, 'sombra') || evoSkin(k) !== 'orig' || evoSpent(k)) o.push(k + ': la parodia cambia de color'); }
+      return o; }); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+  await req('NIV-7', 'La pantalla de evolución se abre desde el monstruo y la portada, compra con un toque y cabe en teléfono y computadora, en los dos idiomas', async () => {
+    const bad = []; for (const [w, h] of [[390, 844], [844, 390], [667, 280], [1024, 768]]) for (const L of ['es', 'en']) {
+      const p = await open('render=cheap&mode=time&lang=' + L, { vp: { width: w, height: h }, touch: w < 1000, init: () => { if (localStorage.getItem('ya')) return; localStorage.setItem('ya', '1'); localStorage.setItem('aplasta-ciudad-tutorial', '1'); localStorage.setItem('aplasta-ciudad-partidas', '9'); localStorage.setItem('aplasta-ciudad-pista-jugar', '1'); localStorage.setItem('aplasta-ciudad-monstruo', 'reptil'); localStorage.setItem('aplasta-ciudad-niveles', '{"reptil":2000}'); } }); await slow(p);
+      const n = w + 'x' + h + ' ' + L + ': ', sale = () => p.evaluate(() => [...document.querySelectorAll('#dui button, #dui .row, #dui h3, #dui .adn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 2 || r.right > innerWidth + 1 || r.left < -1); }).map(e => e.textContent.trim().slice(0, 24)));
+      if (!(await p.locator('#dui .chip.evochip.can').first().isVisible().catch(() => false))) bad.push(n + 'la portada no lo ofrece'); bad.push(...(await sale()).map(x => n + 'portada: ' + x));
+      await goto(p, 'mon'); await wait(300); const ch = p.locator('#dui .chip.evochip'); if (!(await ch.count())) { bad.push(n + 'el monstruo no lo ofrece'); await p.shut(); continue; }
+      await ch.first().click(); await p.waitForSelector('#dui .page.evo .adn b', { timeout: 8000 }).catch(() => bad.push(n + 'no abre'));
+      const a = await p.evaluate(() => (document.querySelector('#dui .page.evo .adn b') || {}).textContent); if (a !== '200') bad.push(n + 'ADN ' + a);
+      bad.push(...(await sale()).map(x => n + 'evolución: ' + x));
+      await p.locator('#dui .page.evo .row').first().click(); await p.waitForFunction(() => evoRank('reptil', 0) === 1, null, { timeout: 5000 }).catch(() => bad.push(n + 'no compró'));
+      await p.locator('#dui .page.evo .row', { hasText: L === 'es' ? 'Sombra' : 'Shadow' }).click(); await p.waitForFunction(() => evoSkin('reptil') === 'sombra', null, { timeout: 5000 }).catch(() => bad.push(n + 'no se puso la sombra'));
+      const t = await p.evaluate(() => document.querySelector('#dui .page.evo').innerText); if (!(L === 'es' ? /Poderes[\s\S]*Aspecto/.test(t) && /165/.test(t) : /Powers[\s\S]*Look/.test(t) && /DNA/.test(t) && !/Poderes|Aspecto/.test(t))) bad.push(n + 'dice: ' + t.slice(0, 80).replace(/\s+/g, ' '));
+      await p.evaluate(() => goBack()); await wait(250); if (await p.evaluate(() => UI.scr) !== 'pick') bad.push(n + 'Atrás no regresa al monstruo');
+      bad.push(...p.errs.map(e => n + e)); await p.shut(); } return none(bad);
+  });
+
   // ---- REG: la regla de cada día en el reto diario (reglas.js)
   await req('REG-1', 'El reto diario trae cada día una regla distinta, la misma para todos; en los demás modos no hay ninguna', async () => {
     const p = await hand('mode=daily'); const bad = await p.evaluate(() => { const o = [], S = new Set(); let d = 20261201; for (let k = 0; k < 400; k++) { const a = reglaDe(d), b = reglaDe(dayAfter(d)); S.add(a); if (!REGLAS[a] || a === b) o.push(d + ' repite ' + a); if (dayBefore(dayAfter(d)) !== d) o.push('las fechas no cuadran en ' + d); d = dayAfter(d); } if (S.size !== 8) o.push('salen ' + S.size); mode = 'time'; reset(); const v = [tune.roundTime, tune.comboNeed, tune.walkSpeed].join();
@@ -359,6 +404,25 @@ async function main() {
     // si el servidor todavía no conoce la tabla nueva, la partida espera en el teléfono y entra sola después
     const s = await p.evaluate(async () => { let hay = false; const llega = []; window.fetch = async (u, o) => { const b = JSON.parse(o.body); if (hay && u.endsWith('ac_submit')) llega.push(b.p_mode + ' ' + b.p_score); return { ok: true, json: async () => !hay && /2$/.test(b.p_mode) ? { ok: false, err: 'mode' } : { ok: true, rank: 1, total: 1, best: 5, improved: true, top: [] } }; }; WR.me.pend = []; WR.boards = {}; WR.last = null; const ro = { v: 2, mode: 'time', monster: 'reptil', score: 777, pct: 50, secs: 100, day: 0 }, mark = { r: ro, s: 'send' }; await wrSend(ro, mark); WR.last = mark; const linea = wrEndLine()[0]; if (!WR.el) wrOpen('list'); else wrRender(); await new Promise(f => setTimeout(f, 300)); const hoja = WR.el.textContent; hay = true; await wrFlush(); return { linea, abre: /abre pronto/.test(hoja), espera: mark.s, llega: llega.join(), quedan: WR.me.pend.length }; });
     const bad = []; if (!/ABRE PRONTO/.test(s.linea) || !s.abre || s.espera !== 'soon' && s.espera !== 'saved' || s.llega !== 'time2 777' || s.quedan) bad.push('sin tabla en el servidor: ' + JSON.stringify(s)); if (r.pide !== 'time 300000,time2 1234') bad.push('manda ' + r.pide); if (r.a !== 'true/false' || r.b !== 'false/true' || r.c !== 'true/false') bad.push('muestra ' + [r.a, r.b, r.c]); if (r.viejo !== '300000 300000' || r.antes !== '300000') bad.push('tocó la anterior: ' + r.viejo + ' ' + r.antes); if (r.hoy !== '1234' || r.lugar !== 1) bad.push('la de ahora: ' + r.hoy + ', puesto ' + r.lugar); bad.push(...p.errs); await p.shut(); return none(bad);
+  });
+
+  await req('GUA-5', 'Cada partida entra también a la tabla de su ciudad y a la de la semana; la hoja de récords las muestra, y sin ellas en el servidor todo sigue igual', async () => {
+    const p = await open('render=cheap&mode=time&wrurl=' + encodeURIComponent('http://localhost:' + PORT) + '&wrkey=x', { init: () => { localStorage.setItem('aplasta-ciudad-tutorial', '1'); localStorage.setItem('aplasta-ciudad-mundial', '{"nick":"KAIJU","token":"t","pend":[]}'); } });
+    const r = await p.evaluate(async () => { const pide = [], hay = { place: true }; window.fetch = async (u, o) => { const f = u.split('/').pop(), b = JSON.parse(o.body); pide.push(f + ' ' + [b.p_mode, b.p_place, b.p_week, b.p_monster].join(',')); if (f.endsWith('_place') && !hay.place) return { ok: false, status: 404 };
+        return { ok: true, json: async () => f === 'ac_submit' ? { ok: true, rank: 3, total: 9, best: 50000, improved: false } : f === 'ac_submit_place' ? { ok: true, week: { rank: 1, total: 4, best: 50000, up: true }, city: { rank: 2, total: 5, best: 50000, up: true } } : { ok: true, signed: true, total: 1, top: [{ r: 1, n: f === 'ac_board_place' ? 'SEMANA' : 'MUNDO', s: 5, m: 'reptil' }], ends: f === 'ac_board_place' && b.p_week ? '2027-01-04T00:00:00Z' : null } }; };
+      const fin = async () => { cityNum = 1776; reset(); state.score = 50000; state.city = 50; state.t = 200; wrRoundEnd(state); for (let i = 0; i < 40 && !(WR.last && WR.last.s !== 'send' && (WR.last.pl || !hay.place)); i++) await new Promise(f => setTimeout(f, 50)); await new Promise(f => setTimeout(f, 200)); };
+      await fin(); const envia = pide.filter(x => /submit/.test(x)).join(' | '), linea = wrEndLine()[0];
+      pide.length = 0; scene = 'title'; wrOpen('list'); await new Promise(f => setTimeout(f, 200)); const tiene = !!WR.el.querySelector('[data-k="w-1"]') && !!WR.el.querySelector('select[data-k="place"]');
+      WR.el.querySelector('[data-k="w-1"]').click(); await new Promise(f => setTimeout(f, 200)); const sel = WR.el.querySelector('select[data-k="place"]'); sel.value = 'cdmx'; sel.dispatchEvent(new Event('change')); await new Promise(f => setTimeout(f, 200));
+      const hoja = WR.el.textContent, mon = WR.el.querySelector('select[data-k="mon"]').hidden, tablas = pide.join(' | ');
+      WR.el.querySelector('[data-k="t-daily"]').click(); await new Promise(f => setTimeout(f, 100)); const diario = !!WR.el.querySelector('[data-k="w-1"]'); wrClose();
+      hay.place = false; pide.length = 0; WR.boards = {}; WR.me.pend = []; await new Promise(f => setTimeout(f, 3200)); await fin(); const sin = [WR.last.s, !!WR.last.pl, WR.me.pend.length, wrEndLine()[0]].join(); WR.place = 'nyc'; WR.week = true; wrOpen('list'); WR.week = true; WR.el.querySelector('[data-k="w-1"]').click(); await new Promise(f => setTimeout(f, 300)); const nota = WR.el.textContent; wrClose();
+      return { envia, linea, tiene, hoja, mon, tablas, diario, sin, nota, pl: themeOf(1776) }; });
+    const bad = []; if (r.envia !== 'ac_submit time2,,,reptil | ac_submit_place time2,' + r.pl + ',,reptil' || !/^[a-z]{2,12}$/.test(r.pl)) bad.push('envía: ' + r.envia); if (!/NÚMERO 1 DE LA SEMANA/.test(r.linea)) bad.push('la línea final: ' + r.linea);
+    if (!r.tiene || r.diario) bad.push('los botones de semana y ciudad: ' + r.tiene + ' ' + r.diario); if (!/SEMANA/.test(r.hoja) || !/Tabla nueva el /.test(r.hoja) || !r.mon) bad.push('la hoja: ' + r.hoja.slice(0, 160));
+    if (!/ac_board_place time2,,1/.test(r.tablas) || !/ac_board_place time2,cdmx,1/.test(r.tablas)) bad.push('pide: ' + r.tablas);
+    if (!/^saved,false,0,/.test(r.sin) || /SEMANA/.test(r.sin)) bad.push('sin las tablas nuevas: ' + r.sin); if (!/abre pronto/.test(r.nota)) bad.push('sin las tablas nuevas, la hoja: ' + r.nota.slice(0, 160));
+    bad.push(...p.errs); await p.shut(); return none(bad);
   });
 
   // ---- RET: retar a un amigo
