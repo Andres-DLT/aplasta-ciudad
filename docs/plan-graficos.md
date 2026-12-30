@@ -48,9 +48,9 @@ Paso 2 (tarea aparte, si Andrés la quiere): portar los shaders a TSL y cargar `
 - [x] `herramientas/texturas-ia/`: prompts y script para generarlas con IA en la RTX 5090; el juego las usa si están en `tex/`
 
 ## 6. Cerrar
-- [ ] Pruebas completas en local y CI verde
-- [ ] Capturas: iPhone vertical y horizontal, computadora, día y noche, en `/mnt/project-files/aplasta-ciudad/graficos/`
-- [ ] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar
+- [x] Pruebas completas en local y CI verde
+- [x] Capturas: iPhone vertical y horizontal, computadora, día y noche, en `/mnt/project-files/aplasta-ciudad/graficos/`
+- [x] Sí de Andrés → integrar con `main`, subir `CACHE`, publicar (versión 50, junto con el fuego que se propaga)
 
 ## Notas
 - La física cambia el orden del azar visual de los escombros, que entra en la huella del modo en línea: `NET_V` sube
