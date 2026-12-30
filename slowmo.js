@@ -146,6 +146,7 @@ function slowGrab(dst, half) {   // the game's canvas (kept between frames) into
   if (dst.width !== w || dst.height !== h) { dst.width = w; dst.height = h; }
   const c = dst.getContext('2d');
   const sh = Math.min(ch, cw * h / w), sy = (ch - sh) / 2;   // a very wide picture: the middle of it
+  if (renderer.present) renderer.present();   // webgpu.js: the frame onto the canvas before it is read
   try { c.drawImage(canvas, sx, sy, cw, sh, 0, 0, w, h); return true; } catch (e) { return false; }
 }
 // after each drawing of play (index.html)

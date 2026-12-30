@@ -221,6 +221,7 @@ function fotoMake() {   // the picture as it stands on screen, at the screen's o
   const src = canvas, w0 = src.width, h0 = src.height, F = fotoFilt();
   const small = document.createElement('canvas'); small.width = w0; small.height = h0;
   const gs = small.getContext('2d', { willReadFrequently: true });
+  if (renderer.present) renderer.present();   // webgpu.js: the frame onto the canvas before it is read
   gs.drawImage(src, 0, 0);
   fotoPixels(gs, w0, h0, F.ops);
   const up = h0 >= 1000 ? 1 : Math.min(5, Math.ceil(1080 / h0));

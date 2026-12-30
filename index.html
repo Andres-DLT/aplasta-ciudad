@@ -97,6 +97,8 @@
 <div id="stage"><canvas id="game"></canvas><canvas id="hud"></canvas></div>
 <script src="nativa.js"></script>
 <script src="vendor/three.js"></script>
+<script src="webgpu-glsl.js"></script>
+<script src="webgpu.js"></script>
 <script src="detmath.js"></script>
 <script src="config.js"></script>
 <script src="calidad.js"></script>
@@ -197,12 +199,45 @@ hudCanvas.width = RW; hudCanvas.height = RH;
 const hud = hudCanvas.getContext('2d');
 hud.imageSmoothingEnabled = false;
 let renderer = null;
-try {
+// WebGPU where the browser has it (webgpu.js draws the same shaders, translated), WebGL everywhere else. ?webgpu=0 or
+// =1 chooses; tests by hand (?manual=1) and robots get WebGL unless they ask; a device where WebGPU failed while drawing
+// keeps to WebGL until webgpu.js changes (WEBGPU_REV).
+const GPU_KEY = 'aplasta-ciudad-webgpu-fallo', GPU_ASK = params.get('webgpu');
+function makeGL(w, h) {
   // a computer's own graphics card where it has one (calidad.js decides how much to draw with it); LIGEROS keeps to the saving one
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: CAL.mode === 'ligeros' ? 'low-power' : 'high-performance' });
-  renderer.setPixelRatio(1);
-  renderer.setSize(RW, RH, false);
-  renderer.setClearColor(0x000000, 1);
+  const r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: CAL.mode === 'ligeros' ? 'low-power' : 'high-performance' });
+  r.setPixelRatio(1);
+  r.setSize(w || RW, h || RH, false);
+  r.setClearColor(0x000000, 1);
+  return r;
+}
+function wantGPU() {
+  if (GPU_ASK === '0' || !navigator.gpu || typeof WebGPUDraw === 'undefined') return false;
+  if (GPU_ASK === '1') return true;
+  if (params.get('manual') === '1' || navigator.webdriver) return false;
+  try { if (localStorage.getItem(GPU_KEY) === String(WEBGPU_REV)) return false; } catch (e) { /* no storage */ }
+  return true;
+}
+function gpuFallback(msg, broken) {
+  console.warn('WebGPU: ' + msg);
+  window.GPU_ERR = msg;
+  if (GPU_ASK === '1') return;   // a test asked for WebGPU: it reads the error
+  if (broken) {   // it was already drawing, and the canvas stays WebGPU's: the page opens again with WebGL
+    try { localStorage.setItem(GPU_KEY, String(WEBGPU_REV)); } catch (e) { /* no storage */ }
+    location.reload();
+    return;
+  }
+  try { renderer = makeGL(canvas.width, canvas.height); } catch (e) { renderer = null; }
+}
+try {
+  if (wantGPU()) {
+    renderer = new WebGPUDraw(canvas, { powerPreference: CAL.mode === 'ligeros' ? 'low-power' : 'high-performance' });
+    renderer.setPixelRatio(1);
+    renderer.setSize(RW, RH, false);
+    renderer.setClearColor(0x000000, 1);
+    renderer.onfail = msg => gpuFallback(msg, true);
+    renderer.init().catch(e => gpuFallback(e.message, false));
+  } else renderer = makeGL();
 } catch (e) { renderer = null; }
 // The notch and the rounded corners: where the page may draw but should not put words or buttons (CSS px: left,
 // right, top, bottom). ?safe=47,47,0,21 stands in for a phone's in tests.

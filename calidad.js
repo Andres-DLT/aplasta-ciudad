@@ -37,7 +37,7 @@ function calGuess() {
   CAL.webgpu = CAL_P.get('webgpu') !== '0' && !!navigator.gpu;
   try {
     const gl = renderer && renderer.getContext(), ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
-    CAL.gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : '') || '');
+    CAL.gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : renderer && renderer.gpuName) || '');
   } catch (e) { CAL.gpu = ''; }
   const g = CAL.gpu.toLowerCase();
   let lv, top = 3;

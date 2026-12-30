@@ -85,6 +85,7 @@ function postPhoto(key, name) {
     const W = 320, H = 200, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'), sw = canvas.width, sh = canvas.height;
     const k = Math.max(W / sw, H / sh), cw = W / k, ch = H / k;   // the middle of the picture, cut to the card
+    if (renderer.present) renderer.present();   // webgpu.js: the last picture back on the canvas, to read it
     g.drawImage(canvas, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, W, H);
     c.toBlob(blob => {
       if (!blob) return;
