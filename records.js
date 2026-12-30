@@ -13,12 +13,14 @@ const WR_CFG = { url: SERVER.url, key: SERVER.key };   // servidor.js; the table
   if (params.get('wrkey')) WR_CFG.key = params.get('wrkey');
 })();
 const WR_MODES = ['campaign', 'time', 'free', 'daily'];
+// the tables by city and by week (supabase/lugares.sql): the same modes but the daily challenge, which is a table of its own each day
+const WR_PLACE_MODES = ['campaign', 'time', 'free'];
 // The second table began when the combo changed (emocion.js): its points are not the ones from before. The first one stays as it
 // was, to look at, and a round that was waiting on this device since then still goes to it.
 const WR_NOW = 2;
 function wrMode(m, v) { return v === WR_NOW ? m + '2' : m; }   // how the server calls that table's modes
 const WR_KEY = 'aplasta-ciudad-mundial';
-const WR = { me: null, last: null, boards: {}, old: false, busy: false, flushT: 0, el: null, tab: 'time', mon: '', view: 'list', msg: '' };
+const WR = { me: null, last: null, boards: {}, old: false, busy: false, flushT: 0, el: null, tab: 'time', mon: '', place: '', week: false, view: 'list', msg: '' };
 function wrOn() { return !!(WR_CFG.url && WR_CFG.key) && !MANUAL; }
 function wrLoad() {
   try { const o = JSON.parse(localStorage.getItem(WR_KEY) || 'null'); if (o && typeof o === 'object') return { nick: o.nick || '', token: o.token || '', pend: Array.isArray(o.pend) ? o.pend.slice(0, 8) : [] }; } catch (e) { /* no storage */ }
@@ -46,7 +48,7 @@ async function wrCall(fn, body) {
 // ---- a finished round -----------------------------------------------------------------------------------------------
 function wrRound(st) {
   return { v: WR_NOW, mode, monster: monKind, score: Math.round(st.score), pct: Math.round(st.city * 10) / 10, secs: Math.round(st.t * 10) / 10,
-    level: mode === 'campaign' ? st.level : null, city: cityNum, day: mode === 'daily' ? today() : 0 };
+    level: mode === 'campaign' ? st.level : null, city: cityNum, day: mode === 'daily' ? today() : 0, place: (typeof themeOf === 'function' && themeOf(cityNum)) || '' };
 }
 function wrSendable(st) { return wrOn() && camp !== RETO.camp && !(HX.rule && mode !== 'daily') && PL.n === 1 && !NET.on && WR_MODES.includes(mode) && st.score > 0; }
 function wrRoundEnd(st) { // game.js: a round of one player just ended (after the local records)
@@ -71,6 +73,7 @@ async function wrSend(r, mark) {
     if (j.ok) {
       WR.boards = {};   // the tables changed
       if (mark) Object.assign(mark, { s: 'saved', rank: j.rank, total: j.total, best: j.best, up: j.improved });
+      await wrSendPlace(r, mark);
       return true;
     }
     if (j.err === 'auth') { WR.me.token = ''; wrSave(); wrQueue(r); if (mark) mark.s = 'need'; return false; }   // the table doesn't know this device any more: it waits for a name
@@ -79,6 +82,13 @@ async function wrSend(r, mark) {
     if (mark) mark.s = 'no';   // the server didn't take it (a score or a round it doesn't believe)
     return true;
   } catch (e) { wrQueue(r); if (mark) mark.s = 'later'; return false; }
+}
+async function wrSendPlace(r, mark) { // the same round, to its city's table and the week's. If they can't be reached, the world table has it
+  if ((r.v || 1) !== WR_NOW || !r.place || !/^[a-z]{2,12}$/.test(r.place) || !WR_PLACE_MODES.includes(r.mode)) return;
+  try {
+    const j = await wrCall('ac_submit_place', { p_token: WR.me.token, p_mode: wrMode(r.mode, WR_NOW), p_monster: r.monster, p_score: r.score, p_pct: r.pct, p_secs: r.secs, p_level: r.level, p_place: r.place });
+    if (j.ok) { WR.boards = {}; if (mark) mark.pl = { week: j.week, city: j.city }; if (WR.el) wrRender(); }
+  } catch (e) { /* not there yet, or no connection: only the world table has it */ }
 }
 async function wrFlush() { // send what waits on this device, a few seconds apart
   if (!wrOn() || !wrSigned() || WR.flushing || !WR.me.pend.length) return;
@@ -98,14 +108,16 @@ setInterval(wrFlush, 120000);
 addEventListener('online', () => setTimeout(wrFlush, 1500));
 
 // ---- the boards, kept for half a minute ------------------------------------------------------------------------------
-function wrBoardKey(m, mon) { return wrMode(m, WR.old ? 1 : WR_NOW) + '|' + (mon || '') + '|' + (m === 'daily' ? today() : 0); }
-function wrBoard(m, mon, force) {
-  const k = wrBoardKey(m, mon), b = WR.boards[k];
+function wrBoardKey(m, mon, pl, wk) { return wrMode(m, WR.old ? 1 : WR_NOW) + '|' + (mon || '') + '|' + (m === 'daily' ? today() : 0) + (pl || wk ? '|' + (pl || '') + '|' + (wk ? 1 : 0) : ''); }
+function wrBoard(m, mon, force, pl, wk) { // pl, wk: one city's table and this week's (supabase/lugares.sql), with no monster
+  const byPlace = !WR.old && WR_PLACE_MODES.includes(m) && !!(pl || wk);
+  const k = byPlace ? wrBoardKey(m, '', pl, wk) : wrBoardKey(m, mon), b = WR.boards[k];
   if (b && !force && (b.loading || performance.now() - b.at < 30000)) return b;
   const nb = WR.boards[k] = { loading: true, at: performance.now(), data: b && b.data, err: false };
-  wrCall('ac_board', { p_mode: wrMode(m, WR.old ? 1 : WR_NOW), p_monster: mon || null, p_day: m === 'daily' ? today() : 0, p_token: WR.me.token || null })
-    .then(j => { nb.loading = false; nb.at = performance.now(); if (j.ok) { nb.data = j; nb.err = false; if (WR.me.token && !j.signed) { WR.me.token = ''; wrSave(); } } else nb.err = j.err === 'mode' ? 'soon' : 'net'; wrRender(); })
-    .catch(() => { nb.loading = false; nb.at = performance.now(); nb.err = 'net'; wrRender(); });
+  (byPlace ? wrCall('ac_board_place', { p_mode: wrMode(m, WR_NOW), p_place: pl || '', p_week: wk ? 1 : 0, p_token: WR.me.token || null })
+    : wrCall('ac_board', { p_mode: wrMode(m, WR.old ? 1 : WR_NOW), p_monster: mon || null, p_day: m === 'daily' ? today() : 0, p_token: WR.me.token || null }))
+    .then(j => { nb.loading = false; nb.at = performance.now(); if (j.ok && Array.isArray(j.top)) { nb.data = j; nb.err = false; if (WR.me.token && !j.signed) { WR.me.token = ''; wrSave(); } } else nb.err = j.err === 'mode' || j.err === 'place' ? 'soon' : 'net'; wrRender(); })   // an answer with no table counts as none
+    .catch(e => { nb.loading = false; nb.at = performance.now(); nb.err = byPlace && /http 404/.test(String(e)) ? 'soon' : 'net'; wrRender(); });   // 404: the server doesn't have these tables yet
   return nb;
 }
 
@@ -116,6 +128,12 @@ function wrEndLine() { // [text, colour] under the round's figures, or null
   const blink = Math.floor(uiT * 4) % 2 ? COL.yellow : COL.white;   // [text, colour, stands out]
   if (L.s === 'send') return [t('TABLA MUNDIAL: ENVIANDO TU PARTIDA…', 'WORLD TABLE: SENDING YOUR ROUND…'), COL.gray];
   if (L.s === 'saved') {
+    const W = L.pl && L.pl.week, C = L.pl && L.pl.city, cn = cityLabel(L.r.city);   // the week's table and the city's (lugares.sql), when they answered
+    if (!(L.up && L.rank === 1)) {
+      if (W && W.up && W.rank === 1) return [t('¡ERES EL NÚMERO 1 DE LA SEMANA EN ' + MODE_NAME[L.r.mode] + '!', "YOU'RE THIS WEEK'S NUMBER 1 IN " + tr(MODE_NAME[L.r.mode]) + '!'), blink, true];
+      if (C && C.up && C.rank === 1) return [t('¡ERES EL NÚMERO 1 EN ' + cn + '!', "YOU'RE NUMBER 1 IN " + tr(cn) + '!'), blink, true];
+      if (!L.up && W && W.up) return [t('TABLA DE LA SEMANA: PUESTO ' + W.rank + ' DE ' + W.total, "THIS WEEK'S TABLE: PLACE " + W.rank + ' OF ' + W.total), blink, true];
+    }
     if (L.up && L.rank === 1) return [t('¡ERES EL NÚMERO 1 DEL MUNDO EN ' + MODE_NAME[L.r.mode] + '!', "YOU'RE NUMBER 1 IN THE WORLD IN " + tr(MODE_NAME[L.r.mode]) + '!'), blink, true];
     if (L.up) return [t('¡NUEVO RÉCORD MUNDIAL TUYO! PUESTO ' + L.rank + ' DE ' + L.total, 'YOUR NEW WORLD RECORD! PLACE ' + L.rank + ' OF ' + L.total), blink, true];
     return [t('TABLA MUNDIAL: PUESTO ' + L.rank + ' DE ' + L.total + ' · TU MEJOR: ' + L.best, 'WORLD TABLE: PLACE ' + L.rank + ' OF ' + L.total + ' · YOUR BEST: ' + L.best), COL.gray];
@@ -197,7 +215,7 @@ function wrOpen(view) {
     el.addEventListener('click', e => { if (e.target === el) wrClose(); });
     down.clear(); hit.clear();
   }
-  WR.tab = wrTab(); WR.mon = ''; WR.msg = ''; WR.old = false;
+  WR.tab = wrTab(); WR.mon = ''; WR.msg = ''; WR.old = false; WR.week = false; WR.place = '';
   wrView(view || 'list');
 }
 function wrClose() { WR.old = false; if (WR.el) { WR.el.remove(); WR.el = null; } down.clear(); hit.clear(); sfx('ui_back'); }
@@ -210,15 +228,22 @@ function wrRender(focus) {
     if (WR.old) h += '<p class="head">' + t('Tabla anterior, con el combo de antes', 'The table before the new combo') + '</p>';
     h += '<div class="tabs">' + WR_MODES.filter(m => !WR.old || m !== 'daily').map(m => '<button data-k="t-' + m + '" class="' + (m === WR.tab ? 'on' : '') + '">' + wrTabName(m) + '</button>').join('') + '</div>';
     h += '<select data-k="mon" aria-label="' + t('Monstruo', 'Monster') + '"><option value="">' + t('Todos los monstruos', 'All monsters') + '</option>' + MON_ORDER.map(k => '<option value="' + k + '"' + (k === WR.mon ? ' selected' : '') + '>' + wrEsc(wrCap(tr(MON[k].tag))) + '</option>').join('') + '</select>';
+    const byPl = !WR.old && WR_PLACE_MODES.includes(WR.tab), pl = byPl ? WR.place : '', wk = byPl && WR.week;
+    if (byPl) {   // the tables by city and by week (lugares.sql)
+      h += '<div class="tabs two"><button data-k="w-0" class="' + (wk ? '' : 'on') + '">' + t('De siempre', 'All time') + '</button><button data-k="w-1" class="' + (wk ? 'on' : '') + '">' + t('Esta semana', 'This week') + '</button></div>';
+      h += '<select data-k="place" aria-label="' + t('Ciudad', 'City') + '"><option value="">' + t('Todas las ciudades', 'All cities') + '</option>' + REAL_CITIES.filter(c => THEMES[c.key] && THEMES[c.key].label).map(c => '<option value="' + c.key + '"' + (c.key === pl ? ' selected' : '') + '>' + wrEsc(t(THEMES[c.key].label[0], THEMES[c.key].label[1])) + '</option>').join('') + '</select>';
+    }
+    h = h.replace('<select data-k="mon"', pl || wk ? '<select hidden data-k="mon"' : '<select data-k="mon"');   // a city's table and the week's keep each player's best, with any monster
     if (WR.tab === 'daily') h += '<p class="sub">' + reglaToday() + '</p>';   // reglas.js
-    const b = wrBoard(WR.tab, WR.mon), d = b.data;
+    const b = wrBoard(WR.tab, WR.mon, false, pl, wk), d = b.data;
+    if (wk && d && d.ends) { const e = new Date(d.ends); if (!isNaN(e)) h += '<p class="sub">' + t('Tabla nueva el ', 'New table on ') + wrEsc(e.toLocaleString(LANG === 'en' ? 'en-US' : 'es-MX', { weekday: 'long', hour: 'numeric', minute: '2-digit' })) + '</p>'; }
     if (!d) h += '<p class="note">' + (b.err ? wrErr(b.err) : t('Cargando…', 'Loading…')) + '</p>';
     else if (!d.top.length) h += '<p class="note">' + t('Nadie ha entrado a esta tabla todavía. ¡Sé el primero!', 'Nobody is on this table yet. Be the first!') + '</p>';
     else {
       h += '<ol>' + d.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span class="r">' + wrEsc(r.r) + '</span><span class="n">' + wrEsc(r.n) + '</span><span class="m">' +
         wrEsc(MON[r.m] ? wrCap(tr(MON[r.m].tag)) : '') + (r.l ? ' · ' + t('N', 'L') + wrEsc(r.l) : '') + '</span><span class="s">' + wrEsc(r.s) + '</span></li>').join('') + '</ol>';
       if (d.me && !d.top.some(r => r.me)) h += '<p class="mine">' + t('Tu puesto: ', 'Your place: ') + d.me.r + t(' de ', ' of ') + d.total + ' · ' + d.me.s + '</p>';
-      else h += '<p class="sub">' + d.total + (d.total === 1 ? t(' jugador', ' player') : t(' jugadores', ' players')) + (WR.tab === 'daily' ? t(' hoy', ' today') : '') + '</p>';
+      else h += '<p class="sub">' + d.total + (d.total === 1 ? t(' jugador', ' player') : t(' jugadores', ' players')) + (WR.tab === 'daily' ? t(' hoy', ' today') : wk ? t(' esta semana', ' this week') : '') + '</p>';
     }
     if (wrSigned()) h += '<div class="foot"><span>' + t('Juegas como ', 'Playing as ') + '<b>' + wrEsc(WR.me.nick) + '</b></span><button data-k="rename" class="lite">' + t('Cambiar', 'Change') + '</button></div><button data-k="forget" class="link">' + t('Borrar mis datos', 'Delete my data') + '</button>';
     else h += '<div class="foot"><button data-k="join" class="go">' + t('Guardar mi nombre', 'Save my name') + '</button></div>' +
@@ -255,6 +280,7 @@ function wrWire(el) {
     const k = b.dataset.k;
     if (k === 'x') wrClose();
     else if (k.startsWith('t-')) { WR.tab = k.slice(2); sfx('ui_change'); wrRender(); }
+    else if (k.startsWith('w-')) { WR.week = k === 'w-1'; sfx('ui_change'); wrRender(); }
     else if (k === 'join' || k === 'rename' || k === 'forget') { sfx('ui_open'); wrView(k); }
     else if (k === 'old') { WR.old = !WR.old; if (WR.tab === 'daily') WR.tab = 'time'; sfx('ui_change'); wrRender(); }
     else if (k === 'erase') wrErase(b);
@@ -263,8 +289,10 @@ function wrWire(el) {
     else if (k === 'local') { wrClose(); if (WR_MODES.includes(WR.tab) && WR.tab !== mode && !twoP()) setMode(WR.tab); openScr('records'); }
     if (b.type !== 'submit') e.preventDefault();
   }));
-  const sel = el.querySelector('select');
+  const sel = el.querySelector('select[data-k="mon"]');
   if (sel) sel.addEventListener('change', () => { WR.mon = sel.value; wrRender(); });
+  const pls = el.querySelector('select[data-k="place"]');
+  if (pls) pls.addEventListener('change', () => { WR.place = pls.value; sfx('ui_change'); wrRender(); });
   const form = el.querySelector('form');
   if (form) form.addEventListener('submit', e => { e.preventDefault(); wrSign(); });
   const nick = el.querySelector('[data-k="nick"]');
@@ -317,7 +345,7 @@ const WR_CSS = `
 #wr button:disabled { opacity: 0.6; }
 #wr .x { min-width: 40px; padding: 0; }
 #wr .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-#wr .tabs button { padding: 0 4px; font-size: 12px; min-height: 36px; }
+#wr .tabs button { padding: 0 4px; font-size: 12px; min-height: 36px; } #wr .tabs.two { grid-template-columns: repeat(2, 1fr); }
 #wr .tabs button.on, #wr button.go { background: rgba(150,40,20,0.95); color: #ffd34a; box-shadow: inset 0 2px 0 #ffd34a, 0 2px 0 #05020a; }
 #wr select { min-height: 38px; border-radius: 10px; border: 2px solid #05020a; background: #2a1440; color: #fff; padding: 0 8px; }
 #wr ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -335,7 +363,7 @@ const WR_CSS = `
 #wr label { display: flex; flex-direction: column; gap: 4px; color: #ffb070; font-size: 12px; }
 #wr input { font-size: 22px; letter-spacing: 0.18em; text-transform: uppercase; text-align: center; padding: 8px; border-radius: 8px; border: 2px solid #05020a; background: #f6efe0; color: #33261c; }
 #wr button.link { background: none; border: none; box-shadow: none; color: #ffb070; text-decoration: underline; min-height: 32px; align-self: center; }
-@media (max-width: 380px) { #wr .tabs { grid-template-columns: repeat(2, 1fr); } #wr li { grid-template-columns: 2em 1fr 5em; } #wr li .m { display: none; } }
+@media (max-width: 380px) { #wr .tabs { grid-template-columns: repeat(2, 1fr); } #wr .tabs.two { grid-template-columns: repeat(2, 1fr); } #wr li { grid-template-columns: 2em 1fr 5em; } #wr li .m { display: none; } }
 @media (max-height: 460px) { #wr .card { padding: 10px; gap: 6px; } #wr li { padding: 3px 8px; } #wr button { min-height: 34px; } }
 body.paint #wr { background: rgba(var(--inkr, 51,38,28),0.3); font: 19px/1.25 "Patrick Hand", "Comic Sans MS", cursive; letter-spacing: 0; color: var(--ink, #33261c); }
 body.paint #wr .card { background: var(--card, #f6efe0); border: 2px solid var(--ink, #33261c); border-radius: 26px 20px 28px 18px; box-shadow: 0 12px 30px rgba(var(--inkr, 51,38,28),0.3); }

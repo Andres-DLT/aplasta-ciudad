@@ -28,7 +28,7 @@ const NET = {
 // The version of the round. Two phones only stay in step with the same one: raise it whenever anything that happens in a
 // round changes (pruebas/espec.js LIN-8 keeps a fingerprint of the round, and fails until this goes up).
 // The room's channel, and the messages 'join' and 'ver', stay as they are for good: they are how two versions tell each other.
-const NET_V = 8;
+const NET_V = 9;
 const NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const NET_P2P = NET_Q.get('p2p') !== '0';   // tests: ?p2p=0 plays through the server only
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -195,7 +195,7 @@ function linkReady() {
 }
 function sendLobby() {
   NET.lobbyT = netNow();
-  const o = { t: 'lobby', kind: NET.kind, lv: nivOf(NET.kind) };   // lv: nivel.js, only for how it looks
+  const o = { t: 'lobby', kind: NET.kind, lv: nivOf(NET.kind), sk: typeof evoSkin === 'function' ? evoSkin(NET.kind) : 'orig' };   // lv: nivel.js, sk: evolucion.js, only for how it looks
   if (NET.role === 'host') Object.assign(o, { mode: NET.mode, city: NET.city, night: NET.night, lvl: NET.lvl });
   netSend(o, 'ctl');
 }
@@ -233,7 +233,7 @@ function netRecv(o, via) {
   if (t === 'bye') { peerLost('bye'); return; }
   if (t === 'lobby') {
     if (NET.state === 'linking') linkReady();
-    if (MON[o.kind]) NET.other = o.kind; NET.otherLv = o.lv | 0;
+    if (MON[o.kind]) NET.other = o.kind; NET.otherLv = o.lv | 0; NET.otherSk = typeof o.sk === 'string' ? o.sk : 'orig';
     if (NET.role === 'guest' && o.mode) { NET.mode = netModeOk(o.mode); NET.city = o.city | 0 || NET.city; NET.night = !!o.night; NET.lvl = netLvl(o.lvl); }
     return;
   }
@@ -468,7 +468,7 @@ function netItems(L, row, y) { // the lobby's rows (menu.js titleItems, UI.scr =
   y = row(L, y, 'nmode', 'MODO', NET_MODE_NAME[NET.mode], host ? () => netModeStep(1) : null, host ? netModeStep : null);
   y = row(L, y, 'nkind', 'TU MONSTRUO', MON[NET.kind].tag, () => netKindStep(1), netKindStep);
   if (host && NET.mode === 'camp2') y = row(L, y, 'nlvl', 'NIVEL', (NET.lvl + 1) + ' DE ' + CAMP_LEVELS.length, netLvlStep, CAMPS.two.lvl ? netLvlStep : null);
-  else if (host) { y = row(L, y, 'ncity', 'CIUDAD', cityShort(NET.city), () => netCityStep(1), netCityStep); y = row(L, y, 'nsky', 'CIELO', NET.night ? 'NOCHE' : 'ATARDECER', netSkyStep, netSkyStep); }
+  else if (host) { y = row(L, y, 'ncity', 'CIUDAD', cityShort(NET.city), () => netCityStep(1), netCityStep); y = row(L, y, 'nsky', 'CIELO', NET.night ? 'NOCHE' : 'EL SUYO', netSkyStep, netSkyStep); }
   else if (ready) { L.push({ t: 'text', label: 'J1 ELIGE Y EMPIEZA', x: LX, y: y + 2, w: LW, h: 10 }); y += 14; }
   row(L, y + 2, 'leave', 'SALIR DE LA SALA', '', () => { goBack(); });
   return L;
