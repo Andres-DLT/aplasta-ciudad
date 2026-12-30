@@ -58,6 +58,9 @@ const DT_SIGNS = {
   paris: [[0.55, 0.12, 0.14], [0.18, 0.32, 0.24], [0.16, 0.2, 0.34], [0.5, 0.36, 0.2]],
   rio: [[0.2, 0.6, 0.55], [0.95, 0.6, 0.2], [0.9, 0.3, 0.3], [0.3, 0.45, 0.85]],
   cairo: [[0.25, 0.55, 0.4], [0.85, 0.5, 0.2], [0.3, 0.4, 0.75], [0.8, 0.25, 0.25]],
+  gdl: [[0.95, 0.35, 0.5], [0.2, 0.55, 0.45], [0.95, 0.7, 0.2], [0.3, 0.4, 0.8], [0.6, 0.44, 0.86]],
+  london: [[0.12, 0.2, 0.16], [0.5, 0.1, 0.12], [0.14, 0.16, 0.28], [0.62, 0.5, 0.2]],
+  rome: [[0.3, 0.42, 0.26], [0.55, 0.16, 0.14], [0.6, 0.45, 0.2], [0.18, 0.24, 0.36]],
 };
 function dtTrim(sup, x, y, z, sx, sy, sz, tint, o) { return sup && sup.alive !== undefined ? addProp('trim', [sup], x, y, z, sx, sy, sz, tint, o) : null; }
 // the face of a block looks onto open air (a street, a yard), not onto the wall of the building next door
@@ -124,6 +127,7 @@ function dtDress(b, d) {
   if (city === 'paris' && A.haus) dtParis(b, f, h, h2);
   if (city === 'rio' && b.ny >= 3) dtRioBalconies(b, f, glass);
   if (city === 'cdmx' && !glass && b.ny >= 3 && h < 0.5) dtBalconies(b, f, DT_IRON, 1);
+  if ((city === 'gdl' || city === 'rome') && !glass && b.ny >= 2 && h < 0.55) dtBalconies(b, f, DT_IRON, 1);   // the iron balconies of the Centro and of Monti
   if (city === 'cairo') dtCairo(b, f, h, h2);
   dtRoof(b, city, glass, h, h2, h3);
 }
