@@ -830,6 +830,7 @@ function poseMonster() {
   else R.skin.mat.uniforms.uBase.value.set(lerp(sk[0], 1, f), lerp(sk[1], 0.45, f), lerp(sk[2], 0.4, f));
 }
 function placeCamera() {
+  if (FOTO.on) { fotoPlace(); return; }   // foto.js: the photo's own camera
   const a = ALPHA;
   camera.position.set(lerp(cam.prev[0], cam.pos[0], a) + cam.shx, lerp(cam.prev[1], cam.pos[1], a) + cam.shy, lerp(cam.prev[2], cam.pos[2], a) + cam.shz);
   const lk = slowLook([lerp(cam.lprev[0], cam.look[0], a), lerp(cam.lprev[1], cam.look[1], a), lerp(cam.lprev[2], cam.look[2], a)]);   // slowmo.js: toward a big collapse
@@ -866,7 +867,7 @@ function renderWorld(showMonster) {
   placeCamera();
   renderShadows(worldScene, cam.look);
   styleBegin();
-  if (typeof cityCut === 'function') cityCut(showMonster && scene !== 'title', M);
+  if (typeof cityCut === 'function') cityCut(showMonster && scene !== 'title' && !FOTO.on, M);   // a photo shows the buildings whole
   renderer.render(worldScene, camera);
   if (typeof cityCut === 'function') cityCut(false);
   styleEnd(camera);

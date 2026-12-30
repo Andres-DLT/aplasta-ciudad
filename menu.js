@@ -155,6 +155,7 @@ function pauseItems() {
   L.push({ id: 'go', t: 'big', label: 'SEGUIR', x: LX, y: PY + 2, w: LW, h: 26, act: () => { scene = 'play'; } });
   let y = PY + 33;
   y = row(L, y, 'again', inCamp() ? 'REINTENTAR NIVEL' : 'REINICIAR CIUDAD', '', () => { reset(); scene = 'play'; });
+  if (fotoOk()) y = row(L, y, 'foto', 'MODO FOTO', '', fotoOpen);   // foto.js
   if (typeof tutOn === 'function' && tutOn()) y = row(L, y, 'skiptut', 'SALTAR EL TUTORIAL', '', () => { scene = 'play'; tutSkip(); });   // tutorial.js
   y = soundRows(L, y);
   y = row(L, y, 'calm', 'CÁMARA', calm ? 'TRANQUILA' : 'CON TEMBLOR', () => { calm = !calm; }, () => { calm = !calm; });
@@ -476,7 +477,7 @@ const TLIST_CSS = `
 let tlist = null, tlistSig = '';
 function tallTouch() { return document.body.classList.contains('touch') && innerHeight > innerWidth * 1.15; }
 function syncTouchList() {
-  const show = tallTouch() && MENU_SCENES.includes(scene) && !(typeof duiActive === 'function' && duiActive());
+  const show = tallTouch() && MENU_SCENES.includes(scene) && !FOTO.on && !(typeof duiActive === 'function' && duiActive());
   if (!show) { if (tlist && !tlist.hidden) { tlist.hidden = true; tlistSig = ''; } return; }
   if (!tlist) {
     const st = document.createElement('style'); st.textContent = TLIST_CSS; document.head.appendChild(st);

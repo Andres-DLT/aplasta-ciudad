@@ -518,6 +518,93 @@ async function main() {
     const p = await hand('mode=vs'), r = await p.evaluate(() => { mode = 'vs'; PL.kinds = ['gorila', 'reptil']; PL.round = null; cityNum = 2560; reset(); scene = 'play'; const k = [new Set(['KeyK']), new Set()]; buildInputs = () => { PL.inp = k.map(d => ({ d, h: new Set() })); }; game.step(200, false); const [a, b] = PL.list.map(q => q.M); b.x = a.x + Math.sin(a.yaw) * 10; b.z = a.z + Math.cos(a.yaw) * 10; let run = 0, most = 0, froze = false; for (let f = 0; f < 900; f++) { a.rage = 100; b.hp = 100; game.step(1, false); if (b.stunT > 0) { run++; most = Math.max(most, run); froze = froze || b.frzT > 0; } else run = 0; } return [froze, most / 60 < 1.6, most]; }); await p.shut(); return r[0] && r[1] || JSON.stringify(r);
   });
 
+  // ---- FOT: el modo foto (foto.js)
+  const FOTO_PAUSA = () => { DUI.hintOff = true; TUT.done = true; tipRounds = 3; setMode('time'); startPlay(); game.step(150, true); scene = 'pause'; game.step(3, true); };
+  await req('FOT-1', 'Desde la pausa, el botón Modo foto congela la partida, mueve su propia cámara y al volver todo sigue igual', async () => {
+    const p = await hand('seed=1810&lang=es'), r = await p.evaluate(FOTO_PAUSA_S => { eval(FOTO_PAUSA_S)();
+      const foto = () => JSON.stringify([state.t, state.score, Math.floor(state.city * 100), M.x, M.z, M.hp, cam.yaw, cam.pitch, cam.pos, uiT > 0]), a = foto(), b0 = document.querySelector('#dui [data-key="foto"]');
+      if (!b0) return 'la pausa no tiene el botón';
+      b0.click(); game.step(2, true); if (!FOTO.on || scene !== 'pause' || document.getElementById('foto').hidden) return 'no abrió';
+      if (document.getElementById('dui') && !document.getElementById('dui').hidden) return 'la tarjeta de pausa sigue encima';
+      const T0 = FOTO.T.slice(), y0 = FOTO.yaw, d0 = FOTO.dist, e0 = camera.position.toArray();
+      for (const k of ['KeyW', 'ArrowLeft', 'KeyK']) game.hold(k, true); game.step(60, true); for (const k of ['KeyW', 'ArrowLeft', 'KeyK']) game.hold(k, false);
+      const moved = Math.hypot(FOTO.T[0] - T0[0], FOTO.T[2] - T0[2]), e1 = camera.position.toArray();
+      if (moved < 5 || Math.abs(FOTO.yaw - y0) < 0.5 || FOTO.dist > d0 * 0.6) return 'las teclas no movieron la cámara: ' + [moved, FOTO.yaw - y0, FOTO.dist / d0].map(x => x.toFixed(2));
+      if (Math.hypot(e1[0] - e0[0], e1[1] - e0[1], e1[2] - e0[2]) < 3) return 'la imagen no cambió de lugar';
+      game.press('KeyF'); game.step(1, true); if (FOTO.f !== 1 || !canvas.style.filter) return 'F no cambia el filtro';
+      game.press('Escape'); game.step(2, true);
+      if (FOTO.on || scene !== 'pause' || canvas.style.filter || !document.getElementById('foto').hidden) return 'Escape no vuelve a la pausa';
+      const b = foto(); if (a !== b) return 'la partida cambió: ' + a + ' → ' + b;
+      game.press('KeyF'); game.step(1, true); if (!FOTO.on) return 'F en la pausa no lo abre'; game.press('Space'); game.step(1, true);
+      game.press('KeyP'); game.step(2, true); return scene === 'play' || 'no vuelve a jugar: ' + scene; }, '(' + FOTO_PAUSA + ')');
+    const e = p.errs; await p.shut(); return r === true ? none(e) : r;
+  });
+  await req('FOT-2', 'La cámara libre responde al ratón, a dos dedos y al control, y nunca baja del suelo ni se sale del mapa', async () => {
+    const p = await hand('seed=1776&lang=es', { vp: { width: 1024, height: 768 } }); await p.evaluate(s => { eval(s)(); fotoOpen(); game.step(1, true); }, '(' + FOTO_PAUSA + ')');
+    const bad = [], st = () => p.evaluate(() => ({ yaw: FOTO.yaw, dist: FOTO.dist, T: FOTO.T.slice() }));
+    let a = await st(); await p.mouse.move(500, 380); await p.mouse.down(); await p.mouse.move(640, 380, { steps: 6 }); await p.mouse.up(); let b = await st(); if (Math.abs(b.yaw - a.yaw) < 0.2) bad.push('arrastrar con el ratón no gira');
+    a = b; await p.mouse.move(500, 380); await p.mouse.down({ button: 'right' }); await p.mouse.move(500, 520, { steps: 6 }); await p.mouse.up({ button: 'right' }); b = await st(); if (Math.hypot(b.T[0] - a.T[0], b.T[2] - a.T[2]) < 2) bad.push('el clic derecho no mueve');
+    a = b; await p.mouse.wheel(0, -400); await wait(100); b = await st(); if (b.dist > a.dist * 0.9) bad.push('la rueda no acerca');
+    const dedos = await p.evaluate(() => { const pad = document.querySelector('#foto .pad'), ev = (t, id, x, y) => pad.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: id === 1 }));
+      const d0 = FOTO.dist; ev('pointerdown', 1, 450, 380); ev('pointerdown', 2, 550, 380); for (let i = 1; i <= 5; i++) { ev('pointermove', 1, 450 - i * 30, 380); ev('pointermove', 2, 550 + i * 30, 380); } ev('pointerup', 1, 300, 380); ev('pointerup', 2, 700, 380);
+      const d1 = FOTO.dist, hid0 = document.getElementById('foto').classList.contains('hide'); ev('pointerdown', 3, 500, 300); ev('pointerup', 3, 500, 300); const hid1 = document.getElementById('foto').classList.contains('hide'); ev('pointerdown', 4, 500, 300); ev('pointerup', 4, 500, 300);
+      return [d1 < d0 * 0.6, !hid0 && hid1, !document.getElementById('foto').classList.contains('hide')]; });
+    if (!dedos[0]) bad.push('pellizcar no acerca'); if (!dedos[1] || !dedos[2]) bad.push('tocar la imagen no oculta y vuelve a mostrar los botones');
+    const lim = await p.evaluate(() => { const out = [], mira = n => { const e = camera.position, T = FOTO.T; if (e.y < 0.79) out.push(n + ': bajo el suelo ' + e.y.toFixed(2)); if ([T[0], T[2]].some(v => Math.abs(v) > 135.01) || T[1] < 0 || T[1] > 90) out.push(n + ': fuera del mapa ' + T.map(v => v.toFixed(0))); if (FOTO.dist < 3 || FOTO.dist > 170) out.push(n + ': distancia ' + FOTO.dist); };
+      for (const [n, keys] of [['abajo', ['KeyQ', 'ArrowUp', 'KeyK']], ['lejos', ['KeyS', 'KeyA', 'KeyL', 'ArrowDown']], ['arriba', ['KeyE', 'KeyW', 'KeyD', 'ShiftLeft']]]) { for (const k of keys) game.hold(k, true); game.step(900, false); for (const k of keys) game.hold(k, false); game.step(1, true); mira(n); }
+      FOTO.lens = 0; game.press('KeyT'); game.step(1, true); if (camera.fov !== tune.camFov) out.push('el control (T) no cambia la lente: ' + camera.fov);
+      game.press('KeyJ'); game.step(1, true); if (!FOTO.busy && !FOTO.res) out.push('A (J) no toma la foto'); return out; });
+    bad.push(...lim, ...p.errs); await p.shut(); return none(bad);
+  });
+  await req('FOT-3', 'La foto guardada se ve igual que la pantalla: el filtro, la viñeta, las barras y la marca; del tamaño de la imagen y como JPG', async () => {
+    const p = await hand('seed=1889&lang=es', { vp: { width: 1024, height: 768 } }); await p.evaluate(s => { eval(s)(); fotoOpen(); game.step(1, true); }, '(' + FOTO_PAUSA + ')');
+    const r = await p.evaluate(async () => { const bad = [], W = 96, H = 54;
+      const prom = (c, x0) => { const d = c.getContext('2d').getImageData(0, 0, W, H).data; return d; };
+      for (let i = 0; i < FOTO_FILT.length; i++) {
+        FOTO.f = i; FOTO.mark = i % 2 === 0; fotoApply(); const F = FOTO_FILT[i], c = fotoMake();
+        if (c.width !== canvas.width * (canvas.height >= 1000 ? 1 : Math.min(5, Math.ceil(1080 / canvas.height))) || c.width / c.height - canvas.width / canvas.height > 0.01) bad.push(F.es + ': tamaño ' + c.width + 'x' + c.height + ' de ' + canvas.width + 'x' + canvas.height);
+        const a = document.createElement('canvas'); a.width = W; a.height = H; a.getContext('2d').drawImage(c, 0, 0, W, H);
+        const b = document.createElement('canvas'); b.width = W; b.height = H; const g = b.getContext('2d'); g.filter = fotoCss(F) || 'none'; g.drawImage(canvas, 0, 0, W, H); g.filter = 'none'; fotoDeco(g, W, H);   // como lo pinta el navegador
+        const da = prom(a), db = prom(b); let s = 0; for (let k = 0; k < da.length; k += 4) s += Math.abs(da[k] - db[k]) + Math.abs(da[k + 1] - db[k + 1]) + Math.abs(da[k + 2] - db[k + 2]);
+        const dif = s / (W * H * 3); if (dif > 9) bad.push(F.es + ': se aleja de la pantalla en ' + dif.toFixed(1));
+        if (F.ops.some(o => o[0] === 'grayscale')) { let col = 0; for (let k = 0; k < da.length; k += 4) col = Math.max(col, Math.abs(da[k] - da[k + 1]) + Math.abs(da[k + 1] - da[k + 2])); if (col > 30) bad.push(F.es + ': queda color'); }
+        if (F.bars) { const top = a.getContext('2d').getImageData(0, 0, W, 2).data; if (Math.max(...top.filter((v, k) => k % 4 !== 3)) > 10) bad.push(F.es + ': sin barras'); }
+      }
+      FOTO.f = 0; FOTO.mark = true; fotoApply(); await fotoShoot(); if (!FOTO.res || FOTO.res.blob.type !== 'image/jpeg' || FOTO.res.blob.size < 20000) bad.push('la foto no salió: ' + (FOTO.res ? FOTO.res.blob.type + ' ' + FOTO.res.blob.size : 'nada'));
+      if (!document.querySelector('#foto .res img') || !document.activeElement || !document.activeElement.matches('#foto .res .go')) bad.push('la tarjeta de la foto no sale lista');
+      return bad; });
+    const dl = p.waitForEvent('download', { timeout: 15000 }).catch(() => null); await p.evaluate(() => document.querySelector('#foto .res [data-k="save"]').click()); const d = await dl;
+    if (!d || !/^aplasta-ciudad-\d{8}-\d{6}\.jpg$/.test(d.suggestedFilename())) r.push('no se descargó: ' + (d && d.suggestedFilename()));
+    const fin = await p.evaluate(() => { game.press('Escape'); game.step(1, true); const a = !FOTO.res && FOTO.on; game.press('Escape'); game.step(1, true); return a && !FOTO.on; }); if (!fin) r.push('Escape no cierra la tarjeta y luego el modo');
+    r.push(...p.errs); await p.shut(); return none(r);
+  });
+  await req('FOT-4', 'En el celular parado la foto sale vertical, y parado o acostado los botones no tapan la imagen, la isla ni la muesca', async () => {
+    const bad = []; for (const [w, h, safe, isla] of [[402, 874, '0,0,62,34', [[138, 11, 264, 48]]], [874, 402, '62,62,0,21', [[11, 138, 48, 264], [826, 138, 863, 264]]], [360, 640, '0,0,24,0', []]]) {
+      const p = await hand('seed=1810&lang=es&touch=1&safe=' + safe, { vp: { width: w, height: h }, touch: true }), donde = w + 'x' + h;
+      const r = await p.evaluate(([s, isla, tall]) => { eval(s)(); const st0 = stage.getBoundingClientRect(); fotoOpen(); game.step(2, true); const out = [], S = stage.getBoundingClientRect();
+        if (tall && !(VIEWW < RH)) out.push('la foto no es vertical: ' + VIEWW + 'x' + RH);
+        if (tall && (S.height < innerHeight * 0.5 || S.left < -1 || S.right > innerWidth + 1)) out.push('la imagen es chica o se sale: ' + [S.left, S.top, S.width, S.height].map(Math.round));
+        if (Math.abs(camera.aspect - S.width / S.height) > 0.02) out.push('la imagen se estira: ' + camera.aspect.toFixed(2) + ' contra ' + (S.width / S.height).toFixed(2));
+        for (const e of document.querySelectorAll('#foto .top button, #foto .shot, #foto .filt')) { const r = e.getBoundingClientRect(); if (!r.width) continue;
+          if (isla.some(i => r.left < i[2] && r.right > i[0] && r.top < i[3] && r.bottom > i[1])) out.push('tapado por la isla: ' + (e.textContent.trim() || e.dataset.k));
+          if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push('fuera de la pantalla: ' + (e.textContent.trim() || e.dataset.k));
+          if (tall && (r.bottom > S.top + 2 && r.top < S.bottom - 2)) out.push('tapa la foto: ' + (e.textContent.trim().slice(0, 16) || e.dataset.k)); }
+        if (VW / VH - S.width / S.height > 0.02) out.push('la foto no tiene la forma de la imagen');
+        game.press('Escape'); game.step(2, true); const st1 = stage.getBoundingClientRect(); if (Math.abs(st1.height - st0.height) > 1 || Math.abs(st1.width - st0.width) > 1 || VIEWW !== (WIDE.on ? VIEWW : 384)) out.push('al volver la imagen no regresa a su tamaño');
+        return out; }, ['(' + FOTO_PAUSA + ')', isla, h > w]);
+      bad.push(...r.map(x => donde + ': ' + x), ...p.errs.map(x => donde + ': ' + x)); await p.shut(); } return none(bad);
+  });
+  await req('FOT-5', 'Funciona en estilo PS1, con dos jugadores y en inglés; en línea no se ofrece', async () => {
+    const bad = [];
+    const p = await hand('seed=1776&lang=en&style=ps1'); bad.push(...await p.evaluate(s => { eval(s)(); const out = []; UI.items = buildItems(); const it = UI.items.find(i => i.id === 'foto'); if (!it) return ['PS1: la pausa no lo ofrece'];
+      it.act(); game.step(2, true); if (!FOTO.on) out.push('PS1: no abre'); const c = fotoMake(); if (c.height < 1000) out.push('PS1: la foto sale chica ' + c.width + 'x' + c.height);
+      const words = [...document.querySelectorAll('#foto button, #foto .ttl')].map(e => e.textContent.trim() || e.getAttribute('aria-label')).join(' | '); if (/[ñ¿¡]|Volver|Monstruo|Marca|Lente|Foto/.test(words)) out.push('en inglés queda español: ' + words.slice(0, 120)); fotoClose();
+      setMode('coop'); reset(); scene = 'play'; game.step(60, true); scene = 'pause'; game.step(2, true); fotoOpen(); game.step(2, true); if (!FOTO.on) out.push('2 jugadores: no abre');
+      fotoSetMon(false); game.step(2, true); if (PL.list.some(q => q.R.root.visible)) out.push('2 jugadores: «sin monstruo» deja uno'); fotoMake(); game.press('Escape'); game.step(1, true); scene = 'play'; game.step(3, true); if (PL.list.some(q => !q.R.root.visible)) out.push('2 jugadores: al volver falta un monstruo');
+      NET.on = true; const off = !fotoOk(); NET.on = false; if (!off) out.push('en línea se ofrece'); return out; }, '(' + FOTO_PAUSA + ')'), ...p.errs);
+    await p.shut(); return none(bad);
+  });
+
   // ---- LIN: sala en línea
   const calma = p => p.evaluate(() => { const d = drawFrame; let k = 0; drawFrame = () => { if (++k % 40 === 0) d(); }; });   // desde que abre: si no, el dibujo de J1 no deja cargar a J2 en una máquina sin tarjeta gráfica
   const room = async (o = {}) => { const vp = { width: 560, height: 260 }, h = await open('lang=es&render=cheap&' + (o.hq || BROKER), { vp, touch: true, init: o.hinit, con: o.hcon }); await calma(h); if (o.espera) { await h.evaluate(() => { openScr('net'); netHost(); }); await wait(o.espera); } await h.evaluate(() => { DUI.hintOff = true; if (!NET.on) { openScr('net'); netHost(); } openScr('lobby'); }); const code = await h.evaluate(() => NET.code), g = await open('lang=es&render=cheap&sala=' + code + '&' + (o.gq || BROKER), { vp, touch: true, con: o.gcon }); await calma(g); if (!o.raw) await Promise.all([h, g].map(p => p.waitForFunction(() => NET.state === 'ready', null, { timeout: 120000 }))); return { h, g, code, end: async () => { await h.shut(); await g.shut(); } }; };

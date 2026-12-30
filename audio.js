@@ -320,7 +320,7 @@ const VERB = { boom: 0.6, collapse: 0.55, roar: 0.5, stomp: 0.45, siren: 0.7, je
 const GAP = { cry_hi: 0.8, cry_lo: 0.8, order: 5, empty: 0.4, radio: 6, ouch: 0.14, bark: 0.3, skid: 0.35, whistle: 0.25, whiz: 0.1, wings: 0.4, tree: 0.05, shot: 0.03, crash: 0.06, glass: 0.07, hit: 0.05, step: 0.06, beep: 0.08, boom: 0.04, collapse: 0.1, honk: 0.4, car: 0.05, zap: 0.06, ui_move: 0.03, ui_change: 0.04, ui_ok: 0.06, ui_open: 0.06, ui_back: 0.06 };
 // what the player must hear over any crash, and how much louder than it is made
 const CLEAR = { combo: 5, comboDown: 2.5, mision: 3.2, premio: 2.4, ready: 3.6, beep: 3.5, win: 1.3, ui_move: 2.4, ui_change: 2.4, ui_ok: 2.4, ui_open: 2.4, ui_back: 2.4 };
-const GLOBAL = new Set(['ready','mision', 'premio', 'apagon', 'combo', 'comboDown', 'titan', 'titanOut', 'fury', 'beep', 'siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet']); // heard the same everywhere
+const GLOBAL = new Set(['ready','mision', 'premio', 'apagon', 'combo', 'comboDown', 'titan', 'titanOut', 'fury', 'beep', 'siren', 'win', 'lose', 'ui_move', 'ui_change', 'ui_ok', 'ui_open', 'ui_back', 'jet', 'foto']); // heard the same everywhere
 function placeOf(name) { // { gain, pan, lp } for the sound being built
   const out = { gain: 1, pan: 0, lp: 0 };
   if (GLOBAL.has(name) || typeof M === 'undefined' || !M) return out;
@@ -522,6 +522,7 @@ function sfx(name, v) {
       case 'ui_change': sndOsc('square', 880, 880, 0.03, 0.05 * v, 0, { lp: 3000, atk: 0.001 }); sndOsc('square', 1175, 1175, 0.04, 0.05 * v, 0.035, { lp: 3000, atk: 0.001 }); break;
       case 'ui_open': sndOsc('triangle', 660, 990, 0.09, 0.11 * v, 0, { atk: 0.002 }); sndOsc('sine', 1320, 1320, 0.08, 0.03 * v, 0.05); break;
       case 'ui_back': sndOsc('triangle', 990, 620, 0.09, 0.11 * v, 0, { atk: 0.002 }); break;
+      case 'foto': sndNoise(0.025, 0.22 * v, 0, { type: 'bandpass', f0: 4200, q: 1.4 }); sndNoise(0.04, 0.16 * v, 0.075, { type: 'bandpass', f0: 2400, q: 1.2 }); sndOsc('square', 2200, 1400, 0.02, 0.03 * v, 0.07, { lp: 5000 }); break;   // foto.js: the shutter
       case 'ui_ok': sndOsc('triangle', 784, 784, 0.07, 0.09 * v, 0, { atk: 0.002 }); sndOsc('triangle', 1175, 1175, 0.12, 0.09 * v, 0.06, { atk: 0.002 }); break;
       default: break;
     }
